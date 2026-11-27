@@ -1,13 +1,23 @@
 """Check total and approximate cold linear power from the Cobaya emulator.
 
-The Eisenstein-Hu option supplies P_cb = P_mm (T_cb/T_cbnu)^2 for the
-same massive-neutrino cosmology. This small flat-LCDM, mnu=0.06 eV check
-verifies that the provider supplies both fields; it does not measure the
-approximation error. compare_cold_total_power.py measures that separately
-with CAMB and the project's likelihood.
+The likelihood needs two linear power spectra: total matter P_mm (Cobaya
+field delta_tot) and cold matter P_cb, baryons plus cold dark matter
+without neutrinos (field delta_nonu). The emulator predicts P_mm; its
+Eisenstein-Hu option derives P_cb = P_mm (T_cb/T_cbnu)^2, where T_cb and
+T_cbnu are the Eisenstein-Hu transfer functions of the cold and of the
+total matter for the same massive-neutrino cosmology.
+
+This small flat-LCDM, mnu = 0.06 eV check asks the Cobaya provider (the
+theory component that answers the likelihood's requests) for both fields
+and requires finite values. It does not measure the approximation error;
+compare_cold_total_power.py measures that separately with CAMB and the
+project's likelihood.
 
 Run from activated Cocoa; EMULATOR_CODE_DIR and EMULATOR_DATA_DIR may
-select candidate checkouts. Results go below chains/matter_emulator_prior.
+select candidate checkouts. The result goes to
+chains/matter_emulator_prior/support.txt, one line per field. Exit status
+1 means at least one field is missing or nonfinite; the line marked
+UNSUPPORTED names it and the provider's error.
 """
 
 import os
@@ -43,6 +53,9 @@ from emulmps.emulmps import emulmps
 
 
 if __name__ == "__main__":
+    # A minimal Cobaya model: the emulator theory block and the dummy
+    # likelihood "one" (a constant), so nothing but the power spectra is
+    # computed. The parameter values are a Planck-like flat LCDM point.
     model = get_model(info_or_yaml_or_file={
         "params": {
             "As_1e9": 2.1,
@@ -96,6 +109,8 @@ if __name__ == "__main__":
                 var_pair=(field, field),
                 nonlinear=False,
             )
+            # P(z, k) on two redshifts and two wavenumbers (1/Mpc): enough
+            # to see whether the field exists and returns finite numbers.
             values = power.P([0.0, 0.5], [0.01, 0.1])
             if not np.all(np.isfinite(values)):
                 raise ValueError("Provider returned nonfinite power.")

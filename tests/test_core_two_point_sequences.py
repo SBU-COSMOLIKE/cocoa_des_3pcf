@@ -1,7 +1,7 @@
 """Restore the real DES Y3 core after unannounced notebook state changes.
 
-These checks use the existing ordinary-core extension, not a mock or the
-new three-point extension. Three multipoles and two/three smooth source
+These checks use the existing ordinary-core extension, not a mock or this
+project's three-point extension. Three multipoles and two/three smooth source
 curves suffice to expose source-count, IA, interpolation and selector
 contamination. Reference arrays come from separate clean interpreters.
 The reused interpreter keeps old adapter instances while replacing raw
@@ -10,7 +10,8 @@ core state, including deliberately incomplete configurations.
 The numerical controls are small, explicit test settings. Their equality
 checks establish restoration, not a converged survey prediction. A tiny
 constant baryon suppression file is generated only to verify that a
-previously loaded contamination is removed; it is not a feedback model.
+contamination loaded earlier in the same process is removed; it is not a
+feedback model.
 """
 
 import os

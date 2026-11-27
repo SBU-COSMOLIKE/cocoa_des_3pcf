@@ -1,8 +1,28 @@
 """Check shared-pixel Map3 polarization on tiny spherical catalogues.
 
+Map3 of three source bins (i, j, k) is the third moment of the aperture
+mass, a cubic quantity in the shear fields. When all bins share pixels,
+masks and weights, a mixed moment can be recovered from auto moments of
+sums and differences of fields, as a product xy follows from squares in
+((x + y)^2 - (x - y)^2)/4. This "polarization" identity needs auto
+measurements of 20 combined fields for four bins: each bin alone, the six
+pairwise sums, the six pairwise differences and the four triple sums.
+polarized_map3 in scripts/measure_full_joint_mpi.py implements it and is
+executed here from the script's source.
+
 No production map is opened. Direct triangle enumeration supplies an
-independent oracle, including the source-permutation normalization. The
+independent reference, including the source-permutation normalization:
+TreeCorr cross-correlations of the separate catalogues with
+algo='triangle' and LogSAS binning (side-angle-side triangle bins). The
 multipole check tests cubic linearity, not angular-truncation convergence.
+
+Tolerances: 2e-12 relative for dyadic shears (small multiples of 1/1024,
+exactly representable, so only the algebra is tested); 3e-7 for random
+shears, because TreeCorr stores weighted shears in single precision; 2e-11
+for the multipole cubic reconstruction. The cache checks require exact
+equality: resumed, shuffled or partial requests must reproduce the
+uninterrupted values bit for bit, and a new map (shears doubled) must give
+exactly 8 times the moments, with no value left from the previous map.
 """
 import os
 for name in ('OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS',

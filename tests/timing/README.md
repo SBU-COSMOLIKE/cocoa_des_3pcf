@@ -30,7 +30,7 @@ evaluations:
 
 ## Run on a quiet machine <a name="run"></a>
 
-We assume Cocoa is activated with `source start_cocoa.sh`, the current
+The commands assume Cocoa is activated with `source start_cocoa.sh`, the current
 directory is `Cocoa/`, and the project extension is built. The driver
 sets the thread counts itself; other running programs change the times,
 so use a quiet machine.
@@ -104,7 +104,7 @@ Compare them with a current run only after stating both boundaries:
 | File reads, imports, initialization | Outside the interval | Outside the timed points (the model is built once, before the warm-up) |
 | Likelihood | Not evaluated | Inside `other` |
 
-A median from the old records is therefore not the old value of `full` or
+A median from the dated records is therefore not an earlier value of `full` or
 of `other`; the two workloads time different code. The records stay as
 evidence of the implementation they measured:
 

@@ -85,7 +85,8 @@ def retained_inputs():
         "refined_h2": second,
     }
     # Execute only the retention assignments and loop from the full-refinement
-    # cell. The surrounding Cobaya creation and physical derivatives stay paused.
+    # cell. The surrounding Cobaya model creation and physical derivatives
+    # are not executed.
     notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
     retention = []
     for cell in notebook["cells"]:

@@ -25,14 +25,22 @@ import pytest
 
 PROJECT = Path(__file__).resolve().parents[1]
 
-# The two-entry asymmetric covariance of the red-team probe: its triangles
-# hold 1.5 and 0.1, and its two symmetric completions give different chi2.
+# A two-entry asymmetric covariance: its triangles hold 1.5 and 0.1, so
+# its two symmetric completions (copy the upper or the lower triangle)
+# give different chi2.
 ASYMMETRIC = np.array([[2.0, 1.5], [0.1, 2.0]])
 SYMMETRIC = np.array([[2.0, 0.8], [0.8, 2.0]])
 
 
 def init(compiled, data, covariance, compression=None):
-    """Install one small joint dataset with every row selected."""
+    """Install one small joint dataset with every row selected.
+
+    Arguments:
+      compiled = the project extension;
+      data, covariance = the measurement and its covariance;
+      compression = optional [nmode, nrow] linear compression matrix;
+        None installs the uncompressed dataset.
+    """
     compiled.init_joint_data(
         data=np.ascontiguousarray(data, dtype=np.float64),
         covariance=np.ascontiguousarray(covariance, dtype=np.float64),

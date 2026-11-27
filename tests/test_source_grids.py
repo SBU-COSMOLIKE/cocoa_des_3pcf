@@ -131,7 +131,12 @@ def test_reconstruction_refuses_undeclared_or_invalid_source_changes(problem):
 
 @pytest.mark.parametrize("adapter", ("production", "notebook"))
 def test_explicit_legacy_source_axis_is_bitwise_identical(compiled, adapter):
-    """The default constructor and an explicit copy of z retain the old arithmetic."""
+    """The default constructor and an explicit copy of z give identical bits.
+
+    Without source_z the model samples the sources on the power-table
+    redshifts z. Passing source_z equal to a copy of z must take the same
+    arithmetic path, so the two models must agree bit for bit.
+    """
     tables, _ = toy_tables()
     original = physics_model(compiled=compiled, tables=tables, kernel_nz=9,
                              table_boost=1, fit_nz=5, adapter=adapter)

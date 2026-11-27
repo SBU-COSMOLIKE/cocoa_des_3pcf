@@ -42,6 +42,7 @@ def components(count, edges):
     roots = list(range(count))
 
     def root(i):
+        """Follow the parent links from vertex i to its component's root."""
         while roots[i] != i:
             i = roots[i]
         return i

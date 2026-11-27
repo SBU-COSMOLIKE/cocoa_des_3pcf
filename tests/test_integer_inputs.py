@@ -2,8 +2,9 @@
 
 The notebook route copies its inputs, so it accepts integer arrays of any
 width (NumPy's default int64, for example) after a range check and
-converts them to the C int. The production route borrows the buffer and
-keeps requiring int32. A dtype refusal ends the process, so the refusals
+converts them to the C int. The production route borrows the buffer
+(reads the caller's memory without a copy), so it requires int32. A dtype
+refusal ends the process, so the refusals
 run in child interpreters and the test reads their diagnostics.
 """
 
@@ -29,7 +30,15 @@ calibration = np.array([0.01, -0.02])
 
 
 def xi(route, sign, bins):
-    """Evaluate xi_from_power on one route with the shared inputs."""
+    """Evaluate xi_from_power on one route with the shared inputs.
+
+    Arguments:
+      route = compiled.notebook or compiled.production;
+      sign = +1 for a xi+ row, -1 for a xi- row, one entry per row;
+      bins = the two source bins of each row.
+    Returns:
+      the xi values of the two rows.
+    """
     namespace = {}
     exec(INPUTS, namespace)
     return route.xi_from_power(
@@ -46,7 +55,8 @@ def test_notebook_route_converts_int64(compiled):
     reference = xi(compiled.notebook, sign.astype(np.int32), bins.astype(np.int32))
     converted = xi(compiled.notebook, sign.astype(np.int64), bins.astype(np.int64))
     assert np.array_equal(reference.view(np.uint64), converted.view(np.uint64))
-    # The production route gives the same numbers for int32 inputs.
+    # The production route gives the same numbers for int32 inputs, to
+    # rounding (rtol 1e-14).
     production = xi(compiled.production, sign.astype(np.int32), bins.astype(np.int32))
     assert np.allclose(production, reference, rtol=1.0e-14, atol=0.0)
 

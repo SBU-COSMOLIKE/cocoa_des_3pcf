@@ -76,7 +76,14 @@ print("model built")
     ("without_reset", "installed for 2 bins but 3 are declared"),
 ])
 def test_source_count_follows_the_stored_table(case, message):
-    """The refusal names the count of the table actually stored."""
+    """The refusal names the count of the table actually stored.
+
+    Arguments:
+      case = "after_reset" (initial_setup, then everything except the
+        source table is installed again) or "without_reset" (a third bin
+        is declared without a matching table);
+      message = the text the native refusal must contain.
+    """
     result = subprocess.run(
         args=[sys.executable, "-B", "-c", PROGRAM.format(tests=str(TESTS), case=case)],
         capture_output=True, text=True, check=False, timeout=120,
@@ -89,11 +96,11 @@ def test_source_count_follows_the_stored_table(case, message):
 
 # Two installers write the one source table, redshift.shear_zdist_table:
 # the ordinary core (set_source_sample) and the 3pcf bridge
-# (core.set_source_sample). Each used to keep its own private record of
-# the table's bin count, so after the other installer replaced the table
-# its record was out of date; a 3 -> 2 -> 3 sequence then read past the
-# allocation and crashed. The count now lives with the table
-# (redshift.shear_zdist_table_nbin), and either order must succeed.
+# (core.set_source_sample). Both read the bin count stored with the table,
+# redshift.shear_zdist_table_nbin. A private copy of the count in either
+# installer would go out of date when the other one replaced the table,
+# and a 3 -> 2 -> 3 sequence would then read past the allocation. The
+# sequence runs in both orders and must succeed.
 MIXED = """
 import sys
 sys.path[:0] = [{tests!r}]

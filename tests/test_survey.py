@@ -80,6 +80,8 @@ def test_ascii_inputs_round_trip_bitwise(tmp_path):
     matrix = root @ root.T + 5.0 * np.eye(5)
 
     # Step 2: write with the converter, read with the likelihood's readers.
+    # view(np.uint64) compares the stored bits, so a value written with too
+    # few digits would fail even if it agreed to 1e-15.
     convert.write_vector(tmp_path / "v.datavector", values)
     convert.write_covariance(tmp_path / "c.cov", matrix)
     np.testing.assert_array_equal(read_vector(tmp_path / "v.datavector", 5).view(np.uint64),
@@ -88,6 +90,8 @@ def test_ascii_inputs_round_trip_bitwise(tmp_path):
     np.testing.assert_array_equal(read.view(np.uint64), matrix.view(np.uint64))
 
     # Step 3: a missing upper-triangle entry or a wrong length is refused.
+    # splitlines(keepends=True) keeps each line's newline, so joining all
+    # lines but the last rewrites the file with one entry removed.
     lines = (tmp_path / "c.cov").read_text().splitlines(keepends=True)
     (tmp_path / "short.cov").write_text("".join(lines[:-1]))
     with pytest.raises(ValueError, match="exactly once"):

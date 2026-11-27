@@ -39,7 +39,10 @@ import cosmolike_notebook_utils.fisher as cnu  # noqa: E402
 from cobaya.model import get_model  # noqa: E402
 from cobaya.yaml import yaml_load_file  # noqa: E402
 
+# LMAX = the Legendre cutoff of the published theory configuration, the
+# reference this study compares the default map_lmax = 20 against.
 LMAX = 50
+# OpenMP threads of the native likelihood in this one process.
 THREADS = 6
 NOTEBOOK = PROJECT / "notes/intrinsic_alignments/EXAMPLE_FISHER_IA.ipynb"
 
@@ -68,7 +71,8 @@ def derivatives(example, steps):
     defaults = yaml_load_file(str(PROJECT / "likelihood/joint_shear.yaml"))
     settings["map_lmax"] = LMAX
     settings["projection_settings"] = dict(defaults["projection_settings"], lmax=LMAX)
-    # As in the notebook: dark energy opened for the stencil coordinates.
+    # As in the notebook: w and wa become sampled parameters (they are
+    # fixed in the example yaml), so the stencil can displace them.
     info["params"]["w"] = {"prior": {"min": -2.0, "max": -0.3}, "ref": -1.0}
     info["params"]["wa"] = {"prior": {"min": -2.0, "max": 2.0}, "ref": 0.0}
     fiducial["w"] = -1.0
@@ -102,6 +106,14 @@ def errors(fisher, names, gradient):
 
 
 def main():
+    """Compare map_lmax = 20 and LMAX derivatives and forecasts for NLA and TATT.
+
+    For each case the saved map_lmax = 20 result of EXAMPLE_FISHER_IA must
+    use the same parameter steps; otherwise the study stops and asks for
+    that notebook to be rerun. The new derivatives are saved, and the
+    column changes and forecast ratios are printed. Nothing is asserted:
+    the printed ratios are the result of the study.
+    """
     steps, priors = notebook_settings()
     output = PROJECT / "chains/fisher_lmax50"
     output.mkdir(parents=True, exist_ok=True)

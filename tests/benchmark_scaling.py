@@ -48,14 +48,26 @@ import time
 import numpy as np
 
 
+# Thread-count variables of every linear-algebra (BLAS) library NumPy may
+# load. Each child sets all of them to 1, so only OpenMP threads vary and
+# the timing does not depend on which BLAS is installed.
 BLAS = ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS",
         "BLIS_NUM_THREADS", "NUMEXPR_NUM_THREADS")
 
+# The Cobaya name of the project likelihood in every numbered example.
 LIKELIHOOD = "des_3pcf.joint_shear"
 
 
 def parse(argv):
-    """Read the command line; --child is the internal one-process mode."""
+    """Read the command line; --child is the internal one-process mode.
+
+    --tolerance is the largest allowed difference between a data vector
+    at any thread count and the one at the first thread count, relative
+    to the largest entry of that vector. The default 1e-12 is far above
+    double-precision rounding and far below any physical change.
+    --child n (n > 0) runs one timing process with n OpenMP threads; the
+    parent starts these children itself.
+    """
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--yaml", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
@@ -106,6 +118,8 @@ def saved_points(model, arguments, digest):
         np.savez(path, names=np.array(names), values=values,
                  seed=arguments.seed, yaml_sha256=digest)
 
+    # One {parameter name: value} dictionary per drawn row; zip pairs the
+    # i-th name with the i-th value of the row.
     points = []
     for row in values:
         points.append(dict(zip(names, (float(value) for value in row))))
@@ -137,6 +151,8 @@ def child(arguments):
     calls = np.empty((len(points), len(components)), dtype=np.int64)
     vectors = []
     for index, point in enumerate(points):
+        # Cobaya's component timers are cumulative (call count n and total
+        # seconds time_sum), so this point's share is after minus before.
         before = [(c.timer.n, c.timer.time_sum) for c in components]
         start = time.perf_counter()
         result = model.logposterior(params_values=point, cached=False)
@@ -192,6 +208,8 @@ def summary(arguments):
             if np.array_equal(vectors[index], vectors[index - 1]):
                 raise ValueError(f"{threads} threads: points {index - 1} and "
                                  f"{index} gave the same vector.")
+        # scale = largest absolute entry of each reference vector; the
+        # agreement is the largest entry difference relative to it.
         scale = np.max(np.abs(reference), axis=1)
         difference = np.max(np.abs(vectors - reference), axis=1)
         if np.any((scale == 0) & (difference != 0)):

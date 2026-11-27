@@ -58,6 +58,7 @@ def evaluate_with_cutoff(mmax, lmax=None):
       mmax = the opening-angle multipole cutoff handed to the likelihood
           as map_mmax; the aperture plan is rebuilt for each value, so
           every cutoff needs its own model.
+      lmax = optional Legendre cutoff map_lmax; None keeps the default.
     Returns:
       (vector, map_indices, covariance) = the full data vector, the
       positions of its Map3 rows, and the joint covariance the

@@ -1,8 +1,31 @@
 """Exercise the actual coordinator with fake MPI messages, never TreeCorr.
 
-Map zero is complete; map one has one completed task. Map three arrives
-later. Every fake task returns deterministic entries, testing checkpoint
-preservation and that workers are not released at intermediate messages.
+scripts/measure_full_joint_mpi.py measures the 480-entry joint vector (400
+xi rows, 80 Map3 rows) of every simulated map. Rank zero, the coordinator,
+gives whole maps to workers; each map is split into tasks, and every
+finished task's rows are saved to map_<number>.txt as a checkpoint, so an
+interrupted run resumes where it stopped. A map is ready for measurement
+when its .npy.ready marker file exists.
+
+The test takes the coordinator branch out of the script with the ast
+module (the parser of Python source), wraps it in a function and runs it
+with a fake communicator, clock and file tree:
+  - map zero is complete, map one has one completed task, map two has
+    none, and map three becomes ready only after the first send;
+  - only maps one, two and three are assigned, map one with its 29
+    remaining tasks, and a worker is never given a second map before its
+    last task returns;
+  - the saved rows of maps zero and one are kept, every map ends finite,
+    and the old COMPLETE.txt is renamed rather than overwritten;
+  - a shard (a run over a subrange of map numbers into its own folder)
+    leaves the main results byte-for-byte unchanged;
+  - an older measurement definition, an older vector header or a
+    different smoke_pixels value is refused before any metadata is
+    rewritten or any work is sent, and so is a folder without metadata;
+  - the merge branch refuses such shards before copying anything and
+    merges consistent ones.
+A failure names the assertion; look at the coordinator branch or the
+merge branch of the script.
 """
 import ast
 from collections import deque

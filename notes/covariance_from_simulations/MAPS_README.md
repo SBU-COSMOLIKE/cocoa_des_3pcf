@@ -3,11 +3,11 @@
 **Thanks to Rafael Gomes for supplying these CosmoGrid shear maps.** They
 support the covariance work associated with [Gomes et al.](https://arxiv.org/abs/2503.03964)
 and [his analysis code](https://github.com/rchgomes/3pcf_integrator).
-The local inventory settled at 15,997 map files on 21 November 2026. Every
-present map was measured by the coarse diagnostic. Three combinations of the
+The download holds 15,997 map files, and the coarse diagnostic measures
+every one of them. Three combinations of the
 observed labels are absent: run 168/cut 2/draws 7 and 19, and run 168/cut
-3/draw 19. There are 200 distinct run labels in this download. The producer
-confirmed on 23 November 2026 that the paper used 199 parent simulations and
+3/draw 19. There are 200 distinct run labels in this download. The producer (the
+author of the maps) confirms that the paper used 199 parent simulations and
 only `nreal0`; the download also contains repeated noise realizations. Its
 extra parent label still needs to be mapped to the published selection.
 
@@ -31,7 +31,7 @@ The first argument `datavector_2pt3pt` selects the measured vectors instead,
 and `all` selects both folders. The script keeps a file only after its
 SHA-256 matches the manifest, skips files already present with the right
 hash, and stops on an existing mismatched file, so an interrupted download
-can simply be restarted.
+can be restarted.
 
 The map archive is at `chains/rafael/maps_cov_512_v2/`, beside
 `chains/rafael/datavector_2pt3pt/`. The notebook reads the maps from that
@@ -60,7 +60,7 @@ python -m pip install --no-deps astropy-healpix==1.0.3
 
 The saved notebook outputs include the bounded map inspection and plots;
 the viewing notebook itself runs no covariance measurement. A separate
-[aperture-moment pilot](../../EXAMPLE_COVARIANCE_MAPS.ipynb) now studies a bounded
+[aperture-moment pilot](../../EXAMPLE_COVARIANCE_MAPS.ipynb) studies a bounded
 measurement from these maps.
 
 The numerical map files, including `indices_512.npy`, are ignored by Git.
@@ -86,9 +86,10 @@ Both contain C-order `float64` arrays of shape `(4, 2, 369190)`, occupying
 23,628,288 bytes including the NPY header. The likely axis interpretation is
 four source-redshift bins, two shear components, and retained pixels. The
 producer should confirm the source-bin order, component order, signs and
-coordinate basis. The initial inspection checked the first 4,096 pixels of each component
-in these two files. The later all-map diagnostic checked finite values
-throughout every present map while measuring it. These numerical checks do
+coordinate basis. One inspection checked the first 4,096 pixels of each
+component in these two files; the all-map diagnostic
+(`scripts/measure_covariance_maps.py`) checks for finite values throughout
+every map it measures and stops on the first nonfinite value. These numerical checks do
 not establish archive completeness or replace producer checksums. NPY contains array shape and type, but not these scientific
 conventions or a checksum supplied by the producer.
 
@@ -114,11 +115,11 @@ not specify the ordering.** The notebook compares both interpretations with `ast
 RING gives longitude from -61.17 to 99.40 degrees (wrapped at 180 degrees)
 and latitude from -67.84 to 5.45 degrees, with the recognizable DES southern
 footprint and equatorial extension. NESTED spans all longitudes and reaches
-+39.74 degrees in latitude with a disconnected pixel pattern. We therefore
-use `order="ring"` for these previews and interpret coordinates as RA/Dec
++39.74 degrees in latitude with a disconnected pixel pattern. The previews
+therefore use `order="ring"` and interpret coordinates as RA/Dec
 from the footprint match; compare Figure 1 of the
 [DES Y3 shape-catalog paper](https://academic.oup.com/mnras/article/504/3/4312/6211014).
-RING ordering is producer-confirmed (23 November 2026). The coordinate and
+RING ordering is producer-confirmed. The coordinate and
 shear-basis conventions remain distinct from the pixel-order declaration.
 
 The notebook plots the retained-pixel footprint and both components of two
@@ -148,7 +149,7 @@ The labels are identifiers, not source-bin indices, shear-component indices,
 resolution settings or version numbers. Source bins and components are axes
 inside each file; NSIDE 512 comes from the producer's description and the folder name.
 The `_v2` in the folder name is a release label, not a noise realization.
-We have not been given a change record explaining that release revision.
+No change record explaining that release revision is available.
 
 Two files differing only in `nreal` share the parent sky and cutout while
 changing the noise draw. Two files differing only in `ncut` select different
@@ -217,8 +218,8 @@ The [measurement driver](../../scripts/measure_covariance_maps.py) streams one
 map at a time, with OpenMP limited to four workers and BLAS to one. It saves
 16 coarse aperture moments per map and a small set of primary aperture
 values under `../chains/`; it never copies a map or writes a per-map figure.
-The first pass used cut zero, draws 0–3, and 48 run labels: 192 files. Its
-generated tables occupied less than 1 MB. The notes, notebooks, and driver
+The default bounded pass reads cut zero, draws 0–3, and 48 run labels: 192
+files, whose generated tables take less than 1 MB. The notes, notebooks, and driver
 are tracked; the downloaded arrays and generated measurements stay ignored.
 
 From Cocoa, measure the bounded sample:
@@ -249,16 +250,15 @@ manifest; confirm completion and integrity against the producer's record.
 The pilot integrates Gaussian tangential-shear filters at 30 and 60 arcminutes
 around 64 fixed centers, separately in all four source-bin slots. Its raw
 squared and cubed moments retain noise self-products. They are not the
-published catalogue or finite-triangle estimator. The initial 48-run test
-gave negative precision eigenvalues for the first- and second-order
-corrections. With all 200 primary run labels, the second-order precision is
+published catalogue or finite-triangle estimator. On the 48-run sample the
+first- and second-order corrections give negative precision eigenvalues. With all 200 primary run labels, the second-order precision is
 positive and its mean validation weight is closer to one, but that single
 average does not establish calibrated parameter errors. The all-map pass
 saved about 12 MB of tables, with no temporary map copies. Repeated draws dominated the measured fluctuations, and weak
 cross-draw shear correlations do not establish the assumed shared sky.
 The producer confirms repeated noise realizations on the same skies. The
-historical weak cross-draw signal remains a measurement diagnostic to
-understand; it does not overturn that provenance.
+weak cross-draw signal remains a measurement diagnostic to understand; it
+does not overturn that provenance.
 
 ## Compare with the released covariance
 
@@ -312,16 +312,15 @@ and explains why small shared pixel variance alone cannot classify a map as
 noise-only. These measurements help interpret the labels; they do not replace
 the producer's account of what was randomized.
 
-The completed eight-pair test finds a same-run cross signal consistent with
-zero, while the same-map signal is clearly positive. It challenges the
-fixed-sky interpretation under independent, uncorrelated pixel noise;
-it does not overturn the producer's subsequent confirmation of repeated noise
-on fixed skies. These historical label tests
-remain in the main map notebook.
+The eight-pair test finds a same-run cross signal consistent with zero,
+while the same-map signal is clearly positive. It challenges the fixed-sky
+interpretation under independent, uncorrelated pixel noise; it does not
+overturn the producer's confirmation of repeated noise on fixed skies. The
+label tests remain in the main map notebook.
 
 The [comparison note](../covariance_comparison/covariance_comparison.pdf)
 and its [notebook](../covariance_comparison/EXAMPLE_COVARIANCE_COMPARISON.ipynb)
-now focus only on two matrix comparisons. First, all 15,997 measured
+focus on two matrix comparisons. First, all 15,997 measured
 aperture vectors enter both the direct covariance and the
 second-, fourth- and sixth-order Eifler estimates, with the starting matrix fixed
 and no sample partition.
@@ -338,11 +337,12 @@ fit an initial point-transformed Gaussian model to 32 supplied maps and save
 64 new four-bin maps with a stated Gaussian noise model under
 `chains/gptg_method/maps/`. Their names begin `GPTG_DES_`; they are not
 the original downloaded realizations. The note explains the fit approximations,
-source-bin cross correlations, noise-corrected cubic moments and current
-covariance differences. These generated maps are not yet validated replacements
+source-bin cross correlations, noise-corrected cubic moments and the
+remaining covariance differences. These generated maps are not yet validated replacements
 for the supplied N-body simulations.
 
-New generated-map ensembles use float32 files and float64 calculations. The
+Generated-map ensembles use float32 files and float64 calculations. The
 64-map check found a maximum relative precision-direction change of 5.3e-8
-from storage rounding. The original float64 pilot remains a small reference
-for repeating that test; the downloaded inputs are never converted.
+from storage rounding. The float64 pilot (`generate_maps.py generate
+--float64-reference`) is a small reference for repeating that test; the
+downloaded inputs are never converted.

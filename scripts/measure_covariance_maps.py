@@ -1,14 +1,20 @@
-"""Measure a small aperture-moment diagnostic from Rafael's DES shear maps.
+"""Measure a small aperture-moment diagnostic from the CosmoGrid DES Y3 shear maps.
 
-This is a pilot for covariance estimation, not the published DES estimator.
-It integrates tangential shear around 64 fixed, nearly unmasked centers with
-30 and 60 arcminute Gaussian aperture filters. It then averages the squared
-and cubed aperture values over centers, separately in each of four source
-bins. Those 16 measurements retain noise self-products and use equal pixel
-weights; they are not the catalogue xi/finite-triangle Map3 measurements.
+The input maps are the downloaded CosmoGrid DES Y3 shear maps in
+chains/rafael/maps_cov_512_v2/ (data/README.md and the map download guide
+notes/covariance_from_simulations/MAPS_README.md describe them). This is a
+pilot for covariance estimation, not the published DES estimator. It
+integrates tangential shear around 64 fixed, nearly unmasked centers with 30
+and 60 arcminute Gaussian aperture filters: the aperture value at a center
+is the sum over pixels of the pixel area times Q(theta) times the tangential
+shear, with the filter Q(x) = x^2 exp(-x^2/2) / (4 pi R^2) at x = theta/R.
+It then averages the squared and cubed aperture values over centers,
+separately in each of four source bins. Those 16 measurements retain noise
+self-products and use equal pixel weights; they are not the catalogue
+xi/finite-triangle Map3 measurements.
 
 The RING pixel ordering is supported by the footprint inspection. The code
-ASSUMES equatorial components with g1 along east and g2 at +45 degrees
+assumes equatorial components with g1 along east and g2 at +45 degrees
 from east toward north. This shear-basis assumption needs producer confirmation.
 The run/cut/noise interpretation also remains conditional on that confirmation.
 
@@ -56,7 +62,7 @@ def aperture_weights(indices, nside=512):
     Equal-area HEALPix pixels approximate the angular integral. The Gaussian
     Q filter is truncated at four aperture radii, retaining 99.698% of its
     flat-sky radial weight. Disk counts reject footprint edges first; a
-    second check requires 99% of the truncated filter weight at BOTH radii.
+    second check requires 99% of the truncated filter weight at both radii.
     This also detects small mask holes near a filter's peak. The exact
     retained weight is saved; missing pixels are never filled with zero.
 
@@ -98,7 +104,8 @@ def aperture_weights(indices, nside=512):
                 weight = pixel_area * x**2 * np.exp(-0.5 * x**2)
                 weight /= 4. * np.pi * radius**2
                 weight[x > 4.] = 0.
-                # Integral of x^3 exp(-x^2/2)/2 from zero to four.
+                # Integral of x^3 exp(-x^2/2)/2 from zero to four: the
+                # weight of the filter truncated at 4R, 1 - 9 exp(-8) = 0.99698.
                 truncated_weight = 1. - 9. * np.exp(-8.)
                 if np.sum(a=weight) < 0.99 * truncated_weight:
                     covered = False

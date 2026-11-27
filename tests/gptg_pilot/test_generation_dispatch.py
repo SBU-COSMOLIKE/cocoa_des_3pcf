@@ -1,8 +1,25 @@
 """Compare one-process and coordinator generation without computing sky maps.
 
-Execute the actual entry point with a tiny saved-map calculation and fake MPI.
-The test covers seed ownership, ordered journal rows and a no-work resume.
+scripts/generate_ensemble_mpi.py generates the GPTG map ensemble (general
+point-transformed Gaussian fields, the simulated shear maps of
+notes/gptg_simulations/). With one MPI process, rank zero computes the maps
+itself; with several, rank zero is the coordinator that hands out map
+numbers and the other ranks compute. Each finished map adds one row to a
+journal, the text file comparison_measurements.txt, in map-number order.
+A resume reads the journal and skips completed maps.
+
+The test reads the script's main() with the ast module (the parser of
+Python source) and executes only that function in a dictionary of small
+stand-ins: a generate_one that writes a tiny array whose entries are the
+seed, a fake MPI communicator of size 1 or 2, and trivial setup and
+spectra functions. It then checks, for both sizes:
+  - the two maps get the first two comparison seeds, 341104759 and
+    341104760 (each map keeps its global seed whoever computes it);
+  - a second run computes nothing and leaves the journal bytes unchanged;
+  - ensemble.yaml records one generation worker;
+and finally that the one-rank and two-rank journals are byte-identical.
 The production one-map numerical function is not changed by this test.
+A failure points to the dispatch or resume logic of main().
 """
 import ast
 import hashlib

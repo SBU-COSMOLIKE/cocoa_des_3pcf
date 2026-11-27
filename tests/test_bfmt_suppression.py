@@ -85,7 +85,18 @@ def synthetic_rows(z, log10k):
 
 @pytest.mark.parametrize("h", [0.55, 0.722, 0.91, 1.0])
 def test_shifted_read_matches_numpy_interpolation(h):
-    """The index-arithmetic read equals np.interp of ln R_P at log10(h k)."""
+    """The index-arithmetic read equals np.interp of ln R_P at log10(h k).
+
+    The read uses index arithmetic on the uniform log10 k grid (position =
+    offset / spacing) instead of a search; np.interp is an independent
+    implementation of the same linear interpolation in ln R_P. The
+    tolerance 1e-13 allows only rounding differences, and the four values
+    of h (h = 1 included, where the shift vanishes) move the read point to
+    different places inside a grid cell.
+
+    Arguments:
+      h = dimensionless Hubble parameter H0 / (100 km/s/Mpc).
+    """
     z = np.linspace(start=0.0, stop=3.1, num=5)
     log10k = np.linspace(start=-5.0, stop=3.0, num=256)
     rows = synthetic_rows(z=z, log10k=log10k)
@@ -228,8 +239,11 @@ def test_cobaya_read_agrees_with_direct_bfmt_request():
         rows = model.provider.get_result("baryon_suppression")
         expected = np.stack([rows[value] for value in z])
 
-    # Compare where the xi rows draw their small-scale signal.
+    # Compare where the xi rows draw their small-scale signal (k in h/Mpc,
+    # the likelihood's unit).
     selected = (k > 0.05) & (k < 8.0)
     difference = np.max(np.abs(actual[:, selected] / expected[:, selected] - 1.0))
     assert difference < 1.0e-3
+    # The suppression must be active somewhere (at least 5%); otherwise two
+    # tables of ones would agree and the comparison would test nothing.
     assert np.min(actual[:, selected]) < 0.95

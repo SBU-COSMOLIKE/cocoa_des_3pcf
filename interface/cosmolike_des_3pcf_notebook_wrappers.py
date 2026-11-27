@@ -25,7 +25,7 @@ and component checks, or the model evaluations behind Fisher derivatives.
 A sampling run does not come through here; it runs the same yaml with
 cobaya-run.
 
-Two layers of state matter here:
+Three facts about the module state and its defaults:
 
 - The Cobaya model lives in this module (one at a time). configure()
   replaces it; every observable function evaluates it from scratch at
@@ -198,6 +198,10 @@ def _point(omegam, omegab, H0, ns, As_1e9, A1, A2, BTA, shear_photoz_bias,
         given[f"DES_M{index + 1}"] = None if M is None else M[index]
         given[f"DES_DZ_S{index + 1}"] = (
             None if shear_photoz_bias is None else shear_photoz_bias[index])
+    # requested = the arguments the call actually gave: the dictionary
+    # comprehension copies each (name, value) pair of given and its "if"
+    # clause drops the None entries; extra then adds the keyword
+    # parameters of added theory blocks.
     requested = {name: value for name, value in given.items() if value is not None}
     requested.update(extra)
 
@@ -350,8 +354,10 @@ def map3(omegam=None, omegab=None, H0=None, ns=None, As_1e9=None,
     Map3 is the third moment of the aperture mass, the shear field
     filtered by a compensated filter of radius R; the dataset uses equal
     radii on the three legs. Like the measurement, it is built from the
-    shear three-point function on the dataset's side-angle bins (the
-    finite-SAS estimator).
+    shear three-point function binned in side-angle-side (SAS) form: two
+    triangle side lengths and the opening angle between them, each in a
+    finite bin, so the prediction integrates over the same bins as the
+    measurement (the finite-SAS estimator).
 
     Arguments:
       as in datavector.

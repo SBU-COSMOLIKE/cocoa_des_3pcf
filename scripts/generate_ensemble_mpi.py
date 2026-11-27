@@ -1,24 +1,52 @@
-"""Resume the configured map ensemble using independent MPI generation workers.
+"""Generate (or resume) the GPTG shear-map ensemble with MPI workers.
 
-Rank zero owns journals and dispatches disjoint map numbers. Other ranks
-call the same generate_one calculation defined below. Maps keep their
-global seeds, float32 storage and atomic saves. Results are journaled in
-map-number order even when workers finish out of order. An interruption
-can leave a saved map ahead of its journal; resume remeasures that file.
+Each map is one synthetic DES Y3 sky: four source bins, two shear
+components, on the footprint pixels, drawn with the GPTG method of
+generate_maps.py (a Gaussian field, a fitted point transformation, shear
+from the transformed convergence, white shape noise). The ensemble has
+two groups, "comparison" and "validation", each with its own range of
+random seeds, so the same map number in the two groups is a different sky.
 
-Mixed laptop example: five MPI ranks = one coordinator + four workers,
-with three transform threads per worker. --gpu-workers 1 selects one Metal
-worker; --gpu-pipeline overlaps its CPU shear with next-bin scalar work.
-BLAS always one. Worker-count and overlap timing tests use fresh maps.
-One process computes directly, with no separate coordinator. The first launch
-copies the pilot calibration if the output folder has no frozen copy yet.
+How the work is shared. MPI runs several copies of this program (ranks).
+Rank zero is the coordinator: it hands out map numbers, one at a time,
+to the other ranks (the workers) and is the only rank that writes the
+journals, the text files <group>_measurements.txt with one line per
+finished map (number, seed, timings, and the 8 second and 8 third
+aperture moments measured on it). Every worker calls the same
+generate_one calculation defined below. A map's seed depends only on its
+global map number, never on the rank or the order of the work, so a rerun
+gives the same sky. Maps are stored as float32 and saved atomically
+(written to a temporary file, then renamed in one step). Journal lines
+are written in map-number order even when workers finish out of order.
+An interruption can leave a saved map ahead of its journal line; the
+resumed run reads that file back and measures it again. With one MPI
+process, rank zero computes the maps itself, with no separate
+coordinator.
 
---nside refines pixels inside the original footprint. The frozen harmonic
-cutoff and fitted transformation stay unchanged; this is an engineering
-test of finer pixels, not a calibration of new small-scale power. Independent
-pixel noise is rescaled to preserve its angular power. Use a separate output
-folder for each resolution. --calibration-dir makes the same inputs usable
-on another machine without copying the original large simulation archive.
+Laptop example with Apple's GPU: five MPI ranks = one coordinator + four
+workers, with three transform threads per worker. --gpu-workers 1 lets
+one worker run its scalar transforms on the GPU through Metal (Apple's
+GPU interface, used here through the MLX package); --gpu-pipeline
+overlaps that worker's CPU shear stage with the next bin's GPU work. BLAS
+always uses one thread. Timing tests of worker counts and overlap use
+freshly generated maps.
+
+Calibration. The first launch copies calibration.yaml and calibration.npz
+(written by generate_maps.py fit) into the output folder if no copy is
+there yet; every later launch reads that copy and refuses to continue if
+its SHA-256 hash changed, so one ensemble never mixes two calibrations.
+--calibration-dir names the folder to copy from, so another machine needs
+only those files, not the large simulation archive they were fitted to.
+
+--nside refines pixels inside the original footprint. The harmonic cutoff
+and the fitted transformation of the calibration stay unchanged; this is
+an engineering test of finer pixels, not a calibration of new small-scale
+power. Independent pixel noise is rescaled to preserve its angular power.
+Use a separate output folder for each resolution.
+
+The project README (section "Generating and measuring the covariance
+maps") gives the Slurm commands; scripts/EXAMPLE_GPTG_GENERATE_UOFA.sbatch
+is the submission file.
 """
 import os
 for name in ('OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS'):
@@ -67,6 +95,26 @@ def generate_one(
     the global map number, never the MPI rank or task order. An existing map
     is read and remeasured after an interrupted save-to-journal transition.
     No physics, transform settings or random draw ordering depends on MPI.
+
+    Arguments:
+      path = output .npy file of this map; seed = its random seed.
+      record, data = the calibration.yaml record and calibration.npz arrays
+        (target spectra, point-transform parameters, pixel noise sigma).
+      indices, geometry, ell, factor, nodes, weights = the footprint pixels
+        and transform tables returned by generate_maps.setup.
+      roots, variance = per-ell square roots of the Gaussian spectral
+        matrices and the target convergence variances (gaussian_spectra).
+      first, second = aperture weights applied to the two shear components.
+      workers = native transform threads.
+      precision, point_device, point_batch, gpu_sht, gpu_pipeline = the
+        arithmetic and device choices of main's command options.
+      diagnostics = optional list that receives per-bin stage timings.
+    Returns:
+      (generation seconds, measurement seconds, values[16]): values are
+      the second and third aperture moments of 4 bins x 2 components,
+      measured on the float32 pixels as saved.
+    Side effects:
+      writes path unless it already exists.
     """
     # Single precision applies to the large map/harmonic arrays. Calibration
     # integrals and the common random stream remain double precision.
@@ -280,6 +328,22 @@ def generate_one(
 
 
 def main():
+    """Parse the options, prepare the calibration and run the coordinator or a worker.
+
+    Every rank builds the same footprint and transform tables. Rank zero
+    then reads the journals, lists the maps still missing, checks the free
+    disk space and the recorded settings, and hands out the missing map
+    numbers; every other rank loops: receive one task, generate the map,
+    send its moments back, until it receives None. When the requested
+    limit equals both group sizes, rank zero finally runs
+    verify_ensemble and writes COMPLETE.txt.
+
+    Raises:
+      ValueError or OSError (before any map is generated) for invalid
+      counts, a changed NSIDE, harmonic cutoff or calibration hash, an
+      inconsistent journal, or too little disk space; argparse exits for
+      invalid option combinations.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--threads', type=int, default=4)
     parser.add_argument('--nside', type=int, default=None,
@@ -345,8 +409,10 @@ def main():
         parser.error('--gpu-workers must not exceed the number of generation ranks')
     os.environ['OMP_NUM_THREADS'] = str(args.threads)
     folder = args.output.resolve()
-    # Rank zero freezes the calibration before any worker reads it. This is
-    # the same first-launch preparation for one process and for many.
+    # Rank zero copies the calibration into the output folder before any
+    # worker reads it (only when no copy exists yet); the barrier makes
+    # every rank wait for that copy. One process and many follow the same
+    # preparation.
     if rank == 0:
         folder.mkdir(parents=True, exist_ok=True)
         for filename in ('calibration.yaml', 'calibration.npz'):
@@ -375,7 +441,8 @@ def main():
     )
     index_name = f'indices_{nside}.npy'
     # Refuse a changed geometry before initializing large worker arrays or
-    # opening journals. The original ensemble's metadata predates this key.
+    # opening journals. An ensemble.yaml without the nside or lmax key reads
+    # as the calibration values.
     if (folder / 'ensemble.yaml').exists():
         previous = yaml.safe_load((folder / 'ensemble.yaml').read_text())
         if previous.get('nside', calibration_nside) != nside:
@@ -385,14 +452,18 @@ def main():
     if (folder / index_name).exists():
         np.testing.assert_array_equal(np.load(folder / index_name), indices)
     fit_hash = hashlib.sha256((folder / 'calibration.npz').read_bytes()).hexdigest()
+    # reserve = 50 GB of disk that must stay free after all remaining maps.
+    # The two seed starts are fixed and far apart, so the comparison and
+    # validation groups never share a seed.
     reserve = 50_000_000_000
     counts = [('comparison', args.comparison_count, 341104759),
               ('validation', args.validation_count, 441104759)]
     # With one MPI process, rank zero also computes maps. Otherwise only
     # worker ranks allocate the transform tables; the coordinator stays light.
     if size == 1 or rank != 0:
-        # Own the small calibration arrays so the noise rescaling cannot
-        # modify the frozen file or another worker's input state.
+        # Copy the small calibration arrays into a dictionary owned by this
+        # rank, so the noise rescaling cannot modify the calibration file or
+        # another worker's input state.
         with np.load(folder / 'calibration.npz') as saved:
             data = {name: saved[name] for name in saved.files}
         data['noise_sigma'] = data['noise_sigma']*noise_scale
@@ -563,7 +634,7 @@ def main():
                 worker_rank = 0
             else:
                 # Blocking MPI receive can spin a CPU. Poll with a short sleep so
-                # the coordinator does not compete with the twelve compute cores.
+                # the coordinator does not compete with the workers' cores.
                 while not comm.Iprobe(source=MPI.ANY_SOURCE):
                     time.sleep(.02)
                 status = MPI.Status()

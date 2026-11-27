@@ -21,8 +21,9 @@ import pytest
 
 PROJECT = Path(__file__).resolve().parents[1]
 CORE = PROJECT.parents[1] / "external_modules/code/cosmolike_core"
-# The existing feedback fixture imports its neighboring helper by filename.
-# Include that directory so this file also runs alone, outside full collection.
+# data_vector/test_feedback.py imports its neighboring helper module by file
+# name. Include that directory so this file also runs alone, outside full
+# collection.
 sys.path.insert(0, str(PROJECT / "tests/data_vector"))
 
 from data_vector.test_feedback import paired_input
@@ -118,7 +119,7 @@ def projected(*, model, parameters):
 
 @pytest.fixture(autouse=True)
 def reset_after_case(compiled):
-    """This fixture clears global inputs even after an assertion fails.
+    """This pytest setup function clears global inputs even after an assertion fails.
 
     Pytest resumes the code after yield during cleanup. A failure can therefore
     leave no source or response override for the following test.
@@ -473,7 +474,7 @@ int resubmit_prefix_view(
 
 @pytest.fixture(scope="module")
 def alias_helper(compiled, tmp_path_factory):
-    """This fixture compiles a small caller using the public C types.
+    """This pytest setup function compiles a small caller using the public C types.
 
     The C compiler determines every struct offset. Python passes only scalars
     and array addresses, so a future public layout edit cannot cause a test
@@ -649,10 +650,14 @@ def test_simultaneous_python_builds_share_one_owned_model(compiled):
     assert core.model_generation() == before + 1
 
 
-# A second consumer of threepcf_bridge_refresh takes the refresh that
-# model_from_core needs. With no model cached yet, model_from_core must then
-# refuse instead of handing out an empty owner. The refusal ends the
-# process, so the sequence runs in a child interpreter.
+# threepcf_bridge_refresh (cosmolike/3pcf/threepcf_core_bridge.h) returns the
+# assembled model input once after the core's inputs change, and NULL while
+# they stay the same; a non-NULL return snapshots the new inputs, so the
+# change is reported only to the first caller. model_from_core must be that
+# caller. Here the compiled helper resubmit_feedback_view calls the refresh
+# first (and returns status 0). With no model cached yet, model_from_core
+# must then refuse instead of handing out an empty owner. The refusal ends
+# the process, so the sequence runs in a child interpreter.
 SECOND_CONSUMER = """
 import ctypes
 import sys
@@ -681,7 +686,13 @@ print("model built")
 
 
 def test_second_refresh_consumer_is_refused(alias_helper):
-    """model_from_core stops when another caller consumed its refresh."""
+    """model_from_core stops when another caller consumed its refresh.
+
+    The child prints "helper status 0" after the helper took the refresh
+    and would print "model built" only if model_from_core returned. A pass
+    needs the first line, a nonzero exit status, no second line and the
+    native message naming the single-consumer rule.
+    """
     program = SECOND_CONSUMER.format(
         tests=str(PROJECT / "tests"), data_vector=str(PROJECT / "tests/data_vector"),
         helper=alias_helper._name)

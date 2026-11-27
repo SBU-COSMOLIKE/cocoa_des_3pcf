@@ -2,10 +2,15 @@
 
 Cases 3 (NLA) and 4 (TATT) score synthetic vectors written by
 scripts/make_synthetic_datavectors.py: the model's mean at each example
-yaml's fiducial point. If the theory, the row geometry or the likelihood
-defaults change without rerunning that script, the vectors go out of date
-and the fiducial chi2 is no longer zero (it was 0.076 after the side-bin
-change). This test catches that.
+yaml's fiducial point. NLA and TATT are the two intrinsic-alignment
+models of the examples. Evaluating the same model at the same point must
+then give chi2 = 0 up to rounding.
+
+If the theory, the row geometry or the likelihood defaults change
+without rerunning that script, the vectors are out of date and the
+fiducial chi2 is no longer zero. A failure therefore means: find the
+change that moved the mean and, when it is deliberate, rerun
+scripts/make_synthetic_datavectors.py.
 """
 
 from pathlib import Path
@@ -28,7 +33,11 @@ CHI2_BOUND = 1.0e-8
 
 @pytest.mark.parametrize("case", [3, 4])
 def test_synthetic_vector_gives_zero_chi2_at_its_fiducial(case):
-    """Evaluate the case at its fiducial point; chi2 must vanish."""
+    """Evaluate the case at its fiducial point; chi2 must vanish.
+
+    Arguments:
+      case = number of the EXAMPLE_EVALUATE<case>.yaml example (3 or 4).
+    """
     from cobaya.model import get_model
     from cobaya.yaml import yaml_load_file
 
@@ -42,6 +51,9 @@ def test_synthetic_vector_gives_zero_chi2_at_its_fiducial(case):
     info["theory"]["camb"]["path"] = str(COCOA / "external_modules/code/CAMB")
 
     # Step 2: chi2 of the model mean against the loaded synthetic vector.
+    # last_datavector is the mean the likelihood computed at this point;
+    # compute_joint_chi2 scores it with the data vector, mask and
+    # covariance that the likelihood loaded into the compiled interface.
     with get_model(info_or_yaml_or_file=info) as model:
         model.logposterior(params_values=point, cached=False)
         mean = model.likelihood["des_3pcf.joint_shear"].last_datavector

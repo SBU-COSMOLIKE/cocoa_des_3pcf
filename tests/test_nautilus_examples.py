@@ -59,8 +59,9 @@ def test_cobaya_loads_project_likelihood_defaults(example):
     assert (PROJECT / "data" / data_file).is_file()
 
 
-# The dataset of each numbered case (real data plain, simulated or synthetic
-# vectors with the _sim suffix).
+# The dataset of each numbered case. Cases 1 and 2 read the real DES Y3
+# measurement (plain name); cases 3-5 read simulated or synthetic data
+# vectors, marked by the _sim suffix.
 DATASETS = {1: "des_y3_joint1.dataset", 2: "des_y3_joint2.dataset",
             3: "des_y3_joint3_sim.dataset", 4: "des_y3_joint4_sim.dataset",
             5: "des_y3_joint5_sim.dataset"}
@@ -77,6 +78,12 @@ def test_joint_likelihood_initializes_without_generating_covariance(number):
     Case 5 needs an independently trained compression file and is separate.
     Case 1 keeps 307 rows after the DES Y3 xi scale cuts and compresses them
     to 96 (16 published MOPED modes plus the 80 Map3 rows); the others keep 480.
+
+    The xi weights of each of the 400 xi rows (32 angular nodes per bin)
+    must sum to one; rtol 2e-15 allows only the rounding of that sum.
+
+    Arguments:
+      number = the numbered case, 1 to 4.
     """
     from cobaya.likelihoods.des_3pcf.joint_shear import joint_shear
     import cosmolike_des_3pcf_interface as ci

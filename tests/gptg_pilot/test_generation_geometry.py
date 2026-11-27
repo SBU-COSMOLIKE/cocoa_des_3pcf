@@ -3,6 +3,20 @@
 No map generation, harmonic solve or TreeCorr measurement runs here. The
 parent/child relation is exact in HEALPix NESTED indexing; map files remain
 in RING order. A temporary ensemble also exercises the public header audit.
+
+HEALPix numbers its pixels in two orders. RING runs along rings of equal
+latitude; NESTED numbers the children of a pixel consecutively, so a
+pixel at resolution NSIDE = 16 has the parent index (its NESTED index)
+// 16 at NSIDE = 4, because each coarse pixel splits into (16/4)^2 = 16
+fine pixels. The checks:
+  - setup() refines four parent pixels from NSIDE 4 to 16: the children
+    map back to their parents, are distinct, sorted, and the geometry
+    covers all 12 NSIDE^2 pixels of the sphere;
+  - at NSIDE 4 the pixel list is unchanged, and resolutions 0, 2 and 6
+    are refused;
+  - the per-pixel noise scaling keeps the angular noise power fixed;
+  - verify_ensemble accepts one journaled map and refuses journal rows
+    in a group whose configured count is zero.
 """
 import os
 for name in ('OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS',
@@ -24,6 +38,7 @@ from verify_ensemble import verify_ensemble
 # allocation set above. This also covers the nested aperture-module import.
 assert os.environ["OMP_NUM_THREADS"] == "1"
 
+# Four parent pixels (RING indices at NSIDE 4) spread over the sphere.
 parents = np.array([0, 1, 20, 101], dtype=np.int64)
 children, geometry, ell, factor, nodes, weights = setup(
     lmax=3,
@@ -50,6 +65,8 @@ for invalid in (0, 2, 6):
 
 # A finer pixel has smaller solid angle. Preserve angular noise power by
 # multiplying the component standard deviation by the NSIDE ratio.
+# Noise power = sigma^2 times the pixel solid angle 4 pi/(12 NSIDE^2), so
+# going from NSIDE 512 to 2048 (ratio 4) needs sigma -> 4 sigma.
 sigma = np.array([0.035, 0.04])
 np.testing.assert_allclose((4*sigma)**2/(12*2048**2), sigma**2/(12*512**2))
 

@@ -1,9 +1,13 @@
 """Describe the survey rows and read the ASCII inputs of the likelihood.
 
-The joint vector is ordered as xi_plus, xi_minus, then third-order
-aperture moments. A row of the latter carries three source labels and
-three filter radii: permuting labels without the corresponding radii
-would define a different observable.
+The joint vector is ordered as xi_plus, xi_minus, then the third-order
+aperture-mass moments Map3. xi_+ and xi_- are the shear two-point
+correlation functions of one source-bin pair in one angular bin. A Map3
+row is the average of the product of three aperture masses, each the
+shear field filtered by a compensated filter of one radius around a
+point, so it carries three source labels and three filter radii:
+permuting the labels without the corresponding radii would define a
+different observable.
 
 The inputs follow lsst_y1. The .dataset file names ASCII files in data/:
 data_file and mask_file ("index value" per line), cov_file ("i j value"
@@ -122,6 +126,9 @@ def read_covariance(path, size):
         raise ValueError(f"{path} must hold lines 'i j value'.")
     i = table[:, 0].astype(np.int64)
     j = table[:, 1].astype(np.int64)
+    # upper = one integer key per unordered pair, min(i, j) * size +
+    # max(i, j); counting the distinct keys detects an entry given twice,
+    # also when it appears once as (i, j) and once as (j, i).
     upper = np.minimum(i, j) * size + np.maximum(i, j)
     if (np.any(i != table[:, 0]) or np.any(j != table[:, 1]) or np.any(i < 0)
             or np.any(j < 0) or np.any(i >= size) or np.any(j >= size)
@@ -130,6 +137,9 @@ def read_covariance(path, size):
     matrix = np.zeros((size, size))
     matrix[i, j] = table[:, 2]
     matrix[j, i] = table[:, 2]
+    # symmetric_matrix (cosmolike_notebook_utils/fisher.py) checks the
+    # symmetry entry by entry, averages the two triangles and, with
+    # positive=True, refuses a matrix without a Cholesky factorization.
     return symmetric_matrix(matrix, name="Joint covariance", positive=True)
 
 
@@ -226,9 +236,11 @@ def survey_rows(nbin, aperture_radii, xi_edges=None):
 def _source_edge_arrays(native_z, native_low, native_high):
     """Check supplied cell edges without inferring widths from midpoint spacing.
 
-    The DES input includes a zero-valued observer row whose cell overlaps
-    the next cell. Preserve these supplied edges; they set outer support,
-    not a new histogram integration or cell-probability reconstruction.
+    The DES input includes a zero-valued observer row (the z = 0 line of
+    the n(z) file) whose cell overlaps the next cell. These supplied
+    edges are kept as given. They set only the outer support of the
+    PCHIP reconstruction; the cells are not integrated as a histogram
+    and their individual probabilities are not reconstructed.
     """
     low = np.asarray(native_low, dtype=np.float64)
     high = np.asarray(native_high, dtype=np.float64)
@@ -252,7 +264,7 @@ def shifted_sources(z, sources, shifts):
     """Apply n_i(z-delta_z_i) and normalize each shifted distribution.
 
     The shifts delta_z_i are the photo-z calibration parameters of the
-    DES source bins (dz1..dz4 in the example yamls): each sampled point
+    DES source bins (DES_DZ_S1..DES_DZ_S4 in the example yamls): each sampled point
     moves bin i's redshift distribution rigidly by delta_z_i before the
     lensing kernels are built. This function applies the shift on the
     caller's own grid and serves the forecast tests
@@ -318,8 +330,13 @@ def reconstructed_sources(
     second return value records the choices made, so a caller can
     store them with its outputs.
 
-    PCHIP is a declared positive, shape-preserving cubic reconstruction of
-    the midpoint samples, not an accuracy boost or a new calibration. Its
+    Two reconstructions exist. linear_midpoint interpolates linearly
+    between the measured midpoint samples. pchip_midpoint uses PCHIP
+    (piecewise cubic Hermite interpolation, scipy's PchipInterpolator):
+    a cubic between samples whose slopes are chosen so the curve never
+    overshoots its neighbours, hence stays nonnegative for nonnegative
+    samples. PCHIP is a modelling choice the user selects in the yaml; it
+    is not an accuracy setting and does not change the calibration. Its
     padding choice adds zero-valued endpoint samples and is recorded
     explicitly. zero_at_measured_edges uses the supplied outer FITS edges,
     intersected with z>=0, and a zero plateau to the background upper bound.

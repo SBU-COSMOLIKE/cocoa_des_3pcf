@@ -615,10 +615,13 @@ def test_production_like_background_sampling(compiled, background_observer,
     for name in ("ii", "ggi", "iii", "quadratic_tatt"):
         coarse = measurements[0]["observables"][name]["relative_error"]
         fine = measurements[-1]["observables"][name]["relative_error"]
-        # Initial measured maxima were 3.932e-5 and 2.128e-6 across two
-        # example configurations, one with these likelihood counts. The
-        # absolute limits retain roughly three times those values. Two halvings of the spacing predict a factor 1/16
-        # asymptotically; 0.12 allows finite-grid departures from that rate.
+        # The coarse relative errors measured when these bounds were set
+        # were at most 3.932e-5 and 2.128e-6 for two background settings,
+        # one of them the likelihood counts used here. The absolute limit
+        # 1.2e-4 keeps roughly three times the larger value. Two halvings
+        # of the spacing predict a factor 1/16 for an error that falls as
+        # the spacing squared; 0.12 allows finite-grid departures from
+        # that rate.
         assert coarse < 1.2e-4, (name, measurements)
         assert fine < 0.12 * coarse, (name, measurements)
         assert fine < 7.0e-6, (name, measurements)

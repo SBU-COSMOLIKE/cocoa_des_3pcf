@@ -2,7 +2,14 @@
 
 The scenario route builds Cobaya models of EXAMPLE_EVALUATE3.yaml on the
 xi-only dataset with the bfmt block and the likelihood key
-external_baryon_suppression (see EXAMPLE_FEEDBACK_SCENARIOS.ipynb).
+external_baryon_suppression (see EXAMPLE_FEEDBACK_SCENARIOS.ipynb). bfmt
+is the Cobaya theory block that supplies the baryonic suppression of the
+matter power, R_P(k, z) = P_hydro / P_DMO (DMO = dark-matter-only, the
+gravity-only prediction); with the key set, the likelihood uses
+P_DMO * R_P. A scenario is one named entry of
+configs/feedback_scenarios.yaml (for example FLAMINGO or BACCO) with its
+feedback parameters. The tests call the notebook's own functions through
+notebook_functions, so they check the code the notebook runs.
 The checks concentrate on mistakes that can produce plausible curves: a
 bfmt fallback to unity hidden by its logger, feedback state surviving into
 the gravity-only prediction, a changed FLAMINGO continuation leaking below
@@ -57,6 +64,10 @@ def catalog_entry(name):
 def test_theory_messages_catch_a_silenced_logger():
     """A logger set to CRITICAL cannot hide bfmt's error-to-unity message.
 
+    When bfmt cannot evaluate a point it logs an error and returns R_P = 1
+    (no suppression), which gives a plausible but wrong curve; the
+    notebook collects these messages to refuse such an evaluation.
+
     evaluate_scenario switches the bfmt logger to WARNING and attaches the
     collecting handler for one evaluation; this repeats those steps on a
     differently named logger, the way a colored Cobaya logger behaves.
@@ -81,7 +92,12 @@ def test_theory_messages_catch_a_silenced_logger():
 
 
 def test_scenario_information_switches_power_only_feedback():
-    """A scenario input adds bfmt and the key on the xi-only dataset, copying."""
+    """A scenario input adds bfmt and the key on the xi-only dataset, copying.
+
+    "Copying" means scenario_information returns a new Cobaya input and
+    leaves the example's dictionary unchanged, so one example can feed
+    several scenarios.
+    """
     wrapper = notebook_functions("EXAMPLE_FEEDBACK_SCENARIOS.ipynb")
 
     information, point = example_information()
@@ -155,7 +171,14 @@ def test_failed_scenario_leaves_the_gravity_only_rows_exact():
 
 
 def test_flamingo_tail_hold_changes_only_small_scales():
-    """The held-tail bfmt keeps R_P below the pivot and holds it above."""
+    """The held-tail bfmt keeps R_P below the pivot and holds it above.
+
+    The tail option holds R_P(k) constant above the pivot wavenumber
+    TAIL_PIVOT (a notebook constant). Below the pivot the responses with
+    and without the option must be bit-identical, so the changed
+    continuation cannot leak to larger scales. Nodes within 10% of the
+    pivot are left out of both comparisons, for the reason given below.
+    """
     wrapper = notebook_functions("EXAMPLE_FEEDBACK_SCENARIOS.ipynb")
 
     information, point = example_information()

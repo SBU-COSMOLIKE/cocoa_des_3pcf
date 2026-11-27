@@ -60,7 +60,7 @@ NZ_SOURCE_BIN_WIDTH = 0.01
 
 
 # ---------------------------------------------------------------------------
-# FITS readers (formerly in likelihood/survey.py)
+# FITS readers (only this script reads FITS; the likelihood reads ASCII)
 # ---------------------------------------------------------------------------
 def _columns(table, names, extension):
     """Raise ValueError if the table lacks one of the named columns."""
@@ -288,7 +288,14 @@ def write_moped_compression(mask):
 
 
 def main():
-    """Convert every upstream file the datasets use; refuse any mismatch."""
+    """Convert every upstream file the datasets use; refuse any mismatch.
+
+    Writes data/des_y3_real.datavector, des_y3_sim.datavector,
+    des_y3_joint.cov, des_y3_xi_scale_cut.mask, des_y3_xi_only.mask,
+    des_y3_source.nz and des_y3_moped_compression.npz. The synthetic
+    vectors of cases 3 to 5 are not written here:
+    scripts/make_synthetic_datavectors.py computes them from the model.
+    """
     # Step 1: the observed and the simulated measurements.
     sets = {
         "real": (OBSERVED / "dv/real_2pt_desy3_unblind_g2flip_matchElisa_2025Mar10.fits",

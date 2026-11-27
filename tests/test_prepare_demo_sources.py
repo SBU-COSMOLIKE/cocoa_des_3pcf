@@ -1,8 +1,11 @@
 """Test the source-processing cells students run in EXAMPLE_EVALUATE3.
 
-The small calculation now lives in the notebook. These checks execute its
-actual cells, compare hand-integrated areas and reproduce the bundled source
-samples. They do not run its Cobaya model, Fisher derivatives or any maps.
+The source preprocessing is taught in the notebook itself: negative n(z)
+samples are clipped to zero, and each curve is divided by its remaining
+(positive) trapezoidal area. These checks execute its actual cells, which
+the notebook marks with persistent cell IDs, compare hand-integrated areas
+and reproduce the bundled source samples. They do not run its Cobaya
+model, Fisher derivatives or any maps.
 """
 
 import json

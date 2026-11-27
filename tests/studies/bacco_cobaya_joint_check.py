@@ -20,7 +20,8 @@ import cosmolike_des_3pcf_interface as ci
 
 def main():
     """Check both probes, parameter restoration and the native power input."""
-    # Enable the same commented options a user enables in numbered case 2.
+    # Enable the same commented options a user enables in numbered case 4
+    # (EXAMPLE_EVALUATE4.yaml, the TATT case).
     lines = (PROJECT / "EXAMPLE_EVALUATE4.yaml").read_text(encoding="utf-8").splitlines()
     enabled = []
     theory_block = False

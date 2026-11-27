@@ -25,7 +25,7 @@ The tests are organized by the quantity being checked.
 
 ## Running the checks <a name="running"></a>
 
-We assume Cocoa is active, the component library has been built using the
+The commands assume Cocoa is active, the component library has been built using the
 [project instructions](../README.md#build), and the current directory is
 `Cocoa/`. Most tests create small arrays without DES data products or a
 Boltzmann solve. A few build the actual Cobaya model of a numbered
@@ -105,9 +105,9 @@ interface wrappers hold exactly the likelihood's joint vector and follow
 parameter changes. `test_nautilus_examples.py` runs the shared Nautilus
 driver on an analytic posterior and checks that every prior enters the
 posterior exactly once. Theory tables and the background come from one
-evaluation of one Cobaya model, so the retired cross-file check that the
-supplied bispectrum table and the background share their redshifts and
-$`\Omega_{\rm m}(z)`$ has no failure mode left to catch.
+evaluation of one Cobaya model, so the supplied bispectrum table and the
+background always share their redshifts and $`\Omega_{\rm m}(z)`$; no
+separate cross-file check is needed.
 
 **Sources and survey rows.** `test_prepare_demo_sources.py`,
 `test_source_grids.py`, `test_survey.py` and `test_estimator_geometry.py`
@@ -136,6 +136,60 @@ weak directions and joint observable-block substitutions. The scientific
 calculations are visible in `EXAMPLE_FISHER_ACCURACY.ipynb`.
 `test_coupling_high_orders.py` compares the geometric coupling with
 independent quadrature at the larger study orders.
+
+**Model state and the core bridge.** `test_bridge_cache.py` changes
+the intrinsic-alignment and feedback amplitudes, which belong to one
+query, and requires a new prediction without preparing the model's power,
+background, source and bispectrum tables again; physical scalar or table
+changes must still rebuild them. `test_background_fraction.py` checks
+which expansion history the matter fit and halo covariance use (the
+pressureless $`H(z)`$ identity or an explicit provider table) and that an
+earlier model keeps its own fraction. `test_supplied_baseline.py`
+replaces the absolute matter bispectrum B with analytic tables and checks
+off-grid values, that the tree-level, power and intrinsic-alignment
+pieces stay unchanged, and that each covariance family scales with the
+supplied B. `test_shared_variance.py` checks the shared smoothing through
+the project adapter on a controlled spectrum: state ownership, input
+selection and the numerical controls.
+`test_bridge_background_analytic.py` compares the bridge's distance
+derivative with the analytic geometry $`\chi=Lz/(1+qz)`$ and measures its
+effect on the intrinsic-alignment projection. `test_bridge_sizes.py`
+refuses table counts whose product overflows a C int before any array is
+read, `test_bridge_source_count.py` checks that a reset forgets the
+source-bin count of the old n(z) table, and `test_nz_table_bin_count.py`
+checks that the n(z) readers refuse a table whose bin count differs from
+the declared one.
+
+**Joint data and inputs.** `test_joint_data_sequences.py` loads dataset
+A, then a dataset B that differs in size, selected rows, compression and
+mock count, then A again, and requires the result a fresh interpreter
+gives for A alone, bit for bit; a refused dataset must leave no dataset.
+`test_joint_input_checks.py` refuses a covariance whose two triangles
+disagree, judged in correlation units so that a small Map3 block is
+checked on its own scale, and a compression trained on the same
+simulations as the finite-simulation covariance. `test_integer_inputs.py`
+checks the integer types of the two routes of `xi_from_power`: the
+notebook route converts any integer width after a range check, the
+production route requires int32. `test_y3_scale_cut_mask.py` rebuilds
+`data/des_y3_xi_scale_cut.mask` from the DES Y3 cosmic-shear scale cuts of
+the CosmoSIS standard library and the released rows (227 ξ rows kept,
+every Map3 row kept). `test_cnu_cache_and_inverse.py` checks shared
+`cosmolike_notebook_utils` functions: `stable_inverse` keeps the
+constrained directions when a parameter carries no information,
+`cache_record` keeps the checksum of every input when two share a file
+name, and `get_fom` refuses a Fisher matrix that is not positive
+definite.
+
+**Checks on the Cobaya model of an example.**
+`test_synthetic_datavectors.py` evaluates cases 3 (NLA) and 4 (TATT) at
+their fiducial points: the synthetic data vectors are the model's mean
+there, so χ² must vanish; a nonzero value means the vectors are out of
+date and `scripts/make_synthetic_datavectors.py` must be rerun.
+`test_map_multipole_truncation.py` evaluates `EXAMPLE_EVALUATE3.yaml` once
+per cutoff and checks that the default opening-angle cutoff
+`map_mmax = 20` reproduces the vector with the cutoff 100 of the
+published measurement within its bounds, and that the Legendre cutoff
+`map_lmax = 20` stays within the bounds of 50.
 
 **Timing controls.** `test_benchmark_scaling.py` runs the real timing
 driver ([the timing guide](timing/README.md)) on two points at one and
@@ -228,7 +282,7 @@ the likelihood requests linear cold power. It uses CAMB in both runs,
 retains the actual neutrino density and all other model choices, and keeps
 the measurement covariance fixed. Each command starts a fresh process, so a
 cached native table cannot conceal a changed spectrum. The three points are
-the current first example's fiducial and two changes of Omega_m to 0.25 and
+the first example's fiducial and two changes of Omega_m to 0.25 and
 0.40, all at mnu=0.06 eV. Other fiducial parameters stay fixed.
 
 Run from activated Cocoa, first with the true cold spectrum:
@@ -244,7 +298,8 @@ python projects/des_3pcf/tests/compare_cold_total_power.py --mode total --output
 ```
 
 The saved vectors, spectrum ratios, configuration and native/source revisions
-remain under `chains/`. The reported distance is the prediction difference
+remain under `chains/`. The reported distance is
+$`\Delta d^{\mathsf T} C^{-1} \Delta d`$, the prediction difference
 contracted with the covariance inverse, not the difference between two fits
 to the observed data. For a finite-simulation likelihood it remains a
 Gaussian covariance-distance diagnostic, not a change in that log-likelihood.
@@ -267,4 +322,6 @@ conversion even though this example's mean barely responds to that field.
 - [Matter-spectrum emulator accuracy test](data_vector/README.md#matter-spectrum-emulator-accuracy-test)
   covers the fixed comparison and its plots.
 - [FoM convergence](data_vector/README.md#fom-convergence)
-  covers numerical sensitivity of the Fisher forecast.
+  checks that the estimated Fisher figure of merit of $w_0$ and $w_a$
+  changes by less than 1% between the two highest Map3 triangle-boost
+  settings.

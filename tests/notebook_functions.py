@@ -30,16 +30,22 @@ def notebook_functions(filename):
     Raises:
       ValueError if the notebook has no definition cell.
     """
+    # An .ipynb file is JSON: a "cells" list, each cell with a "cell_type"
+    # ("code" or "markdown") and its "source" as a list of text lines.
     notebook = json.loads((PROJECT / filename).read_text(encoding="utf-8"))
     name = "notebook_" + Path(filename).stem
     module = types.ModuleType(name)
     module.PROJECT = PROJECT
     sys.modules[name] = module
+    # count = number of definition cells executed; zero means the notebook
+    # lost its marker line, which the check below reports.
     count = 0
     for index, cell in enumerate(notebook["cells"]):
         source = "".join(cell["source"])
         if "code" != cell["cell_type"] or not source.startswith(MARKER):
             continue
+        # compile names the cell in any traceback; exec runs it with the
+        # module's namespace, so every name it defines lands in the module.
         exec(compile(source, f"{filename}, cell {index}", "exec"), module.__dict__)
         count += 1
     if 0 == count:

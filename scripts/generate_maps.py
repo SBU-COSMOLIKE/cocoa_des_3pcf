@@ -1,13 +1,25 @@
-"""Fit and generate a bounded GPTG shear-map pilot on Rafael's DES footprint.
+"""Fit and generate a bounded GPTG shear-map pilot on the DES Y3 footprint.
 
-This is a research implementation of Zhong et al. (arXiv:2411.04759),
-not their released code or fitted model. Its first calibration uses a
-masked convergence reconstruction and an approximate E-minus-B spectrum.
-Forward comparisons expose the errors from those approximations. Generated
-maps must not be called validated DES simulations on the basis of this fit.
+GPTG (general point-transformed Gaussian, Zhong et al., arXiv:2411.04759)
+makes a non-Gaussian convergence map kappa in three steps: draw a
+correlated Gaussian field on the sphere, apply one monotone function to
+the value of every pixel (the point transformation), and rescale to the
+physical amplitude. The Gaussian spectra are chosen so that the
+transformed field has the target convergence power. The shear maps then
+follow from kappa in harmonic space, and white shape noise is added per
+pixel. The footprint is the HEALPix pixel list of the downloaded CosmoGrid
+DES Y3 maps (chains/rafael/maps_cov_512_v2/indices_512.npy).
+
+This is a research implementation of that method, not the authors'
+released code or fitted model. Its first calibration (the fit operation)
+uses a masked convergence reconstruction and an approximate E-minus-B
+spectrum. Forward comparisons expose the errors from those
+approximations. Generated maps must not be called validated DES
+simulations on the basis of this fit.
 
 Dependencies: numpy, scipy, ducc0, PyYAML, astropy and astropy-healpix.
-Use BLAS=1 and at most the currently authorized eight native transform workers. Run from this folder:
+Use one BLAS thread and between one and eight native transform workers
+(--workers; the command refuses more). Run from this folder:
   python generate_maps.py fit --runs 32
   python generate_maps.py generate --count 64
 The two commands are separate operations. Generated maps and fit products
@@ -34,15 +46,24 @@ import yaml
 
 PROJECT = Path(__file__).resolve().parents[1]
 OUTPUT = PROJECT / 'chains' / 'gptg_method'
-# Reuse the identical aperture estimator already applied to Rafael's maps.
+# Reuse the identical aperture estimator that measure_covariance_maps.py
+# applies to the downloaded CosmoGrid DES Y3 maps.
 sys.path.insert(0, str(PROJECT / 'scripts'))
 from measure_covariance_maps import aperture_weights
 
 
 def transform(gaussian, parameters):
-    """Evaluate Table 1's five-parameter unnormalized point transformation.
+    """Evaluate the five-parameter unnormalized point transformation.
 
-    The input is a unit-variance Gaussian field. logaddexp evaluates
+    The function is the five-parameter family of Zhong et al.
+    (arXiv:2411.04759): for a Gaussian value x and parameters
+    (a1, a2, b, x0, t),
+
+        y(x) = (exp(a1 x - a1^2/2) + b x) * exp((a2 - a1)/t * ln(1 + exp(t (x - x0)))),
+
+    so the logarithmic slope moves from a1 below x0 to a2 above it, over a
+    transition of width about 1/t. The input is a unit-variance Gaussian
+    field. logaddexp evaluates
     log(1+exp(x)) without overflowing. Normalization and physical amplitude
     are applied separately, with their Gaussian expectations held fixed.
     """
@@ -85,7 +106,13 @@ def transform_slope_sign(gaussian, parameters):
 
 
 def harmonic_indices(lmax):
-    """Name ell for the m-major triangular harmonic storage used by ducc0."""
+    """Name ell for the m-major triangular harmonic storage used by ducc0.
+
+    ducc0 stores the coefficients a_lm of a real field only for m >= 0,
+    m-major: first m = 0 with l = 0..lmax, then m = 1 with l = 1..lmax, and
+    so on. The returned array gives the ell of each stored position, so
+    ell-dependent factors can multiply the whole coefficient array at once.
+    """
     return np.concatenate([np.arange(m, lmax+1) for m in range(lmax+1)])
 
 
@@ -124,10 +151,16 @@ def setup(lmax, nside=512, indices=None, index_nside=512):
         indices = np.sort(target.nest2ring(nested))
     geometry = ducc0.healpix.Healpix_Base(nside, 'RING').sht_info()
     ell = harmonic_indices(lmax=lmax)
+    # factor converts convergence harmonics kappa_lm into E-mode shear
+    # harmonics: -sqrt((l + 2)(l - 1)/(l (l + 1))), zero for l < 2, where a
+    # spin-2 field has no modes.
     factor = np.zeros(len(ell))
     valid = ell >= 2
     factor[valid] = -np.sqrt((ell[valid]+2.)*(ell[valid]-1.) /
                             (ell[valid]*(ell[valid]+1.)))
+    # 160 Gauss-Hermite nodes of the probabilists' weight exp(-x^2/2);
+    # dividing by sqrt(2 pi) makes weights @ f(nodes) the expectation of
+    # f over a unit Gaussian.
     nodes, weights = roots_hermitenorm(160)
     weights /= np.sqrt(2*np.pi)
     return indices, geometry, ell, factor, nodes, weights
@@ -283,6 +316,13 @@ def fit(args):
         observed = (observed-observed.mean())/observed.std()
         quantiles = np.quantile(observed, probabilities)
         def residual(values):
+            """Return the quantile misfit plus a penalty on negative slopes.
+
+            The first block compares the normalized transform at the
+            Gaussian quantiles with the measured quantiles; the second is
+            20 times every negative slope on a wide grid, so a fit that
+            turns over in a tail costs more than a small quantile error.
+            """
             predicted = normalized_transform(gaussian_quantiles, values, nodes, weights)
             tail_slope = transform_slope_sign(np.linspace(-40., 40., 321), values)
             return np.concatenate([predicted-quantiles,
@@ -296,12 +336,17 @@ def fit(args):
         chosen = result.x
         family = 'five-parameter'
         if np.min(transform_slope_sign(np.linspace(-40., 40., 4001), chosen)) < -1.e-8:
-            # Table 1 also supplies a four-parameter family with b=0.
+            # The same paper also gives a four-parameter family with b = 0.
             # Its logarithmic derivative interpolates between positive a1
             # and a2, making it monotone for every real Gaussian input.
             # Record this model restriction; do not hide a turnover by
             # clipping generated tail values after drawing a map.
             def four_residual(values):
+                """Return the quantile misfit of the four-parameter family.
+
+                values = (a1, a2, x0, t); b is inserted as zero, so the
+                five-parameter transform evaluates the restricted family.
+                """
                 full = np.array([values[0], values[1], 0., values[2], values[3]])
                 return normalized_transform(
                     gaussian_quantiles,

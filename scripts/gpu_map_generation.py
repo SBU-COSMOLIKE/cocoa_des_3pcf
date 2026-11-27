@@ -2,9 +2,10 @@
 
 The GPU keeps the Gaussian sky, nonlinear point transform and scalar inverse
 solve on device. Only the resulting harmonic coefficients return to ducc0
-for spin-two shear. Random draws and frozen calibration retain the original
-CPU convention. This file is exercised by the comparison test before a
-production MPI worker is permitted to select it.
+for spin-two shear. Random draws and the fixed calibration (the copied
+calibration.npz of the ensemble) follow the same convention as the CPU
+generator in generate_ensemble_mpi.py. This file is exercised by the
+comparison test before a production MPI worker is permitted to select it.
 
 The optional pipeline changes the order of work, not the map equations:
   main thread / GPU: scalar bin 0 -> scalar bin 1 -> scalar bin 2 -> ...
@@ -63,7 +64,8 @@ def generate_gpu_map(sht, seed, record, data, roots, variance, ell, factor,
     white[:record['lmax']+1] = np.sqrt(2.)*white[:record['lmax']+1].real
     # roots has one 4x4 covariance square root per degree. Multiplying it
     # by white coefficients creates the chosen cross-bin angular spectra.
-    # Only after this double-precision draw do we round to complex64.
+    # The coefficients are rounded to complex64 only after this
+    # double-precision draw.
     alms = np.einsum('nij,nj->ni',roots[ell],white).T.astype(np.complex64)
     result = np.empty((4,2,len(indices)),dtype=np.float32)
     diagnostics = []
@@ -115,7 +117,7 @@ def generate_gpu_map(sht, seed, record, data, roots, variance, ell, factor,
             # stable log(1+exp(x)); it avoids overflowing an intermediate exp.
             # The mean and norm above are ensemble quantities, not this map's
             # measured mean or RMS. Per-map renormalization would erase part of
-            # the fluctuation we are trying to measure with a covariance.
+            # the fluctuation a covariance is meant to measure.
             a1,a2,b,x0,transition = data['parameters'][source].astype(np.float32)
             g = gaussian
             value = (mx.exp(float(a1)*g-float(a1*a1/2.))+float(b)*g)*mx.exp(

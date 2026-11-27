@@ -1,6 +1,6 @@
 """Direct native setup for supplied-array regression tests only.
 
-The production likelihood reads Cobaya products; these fixtures install
+The production likelihood reads Cobaya products; these helpers install
 small explicit arrays to isolate cache invalidation and interpolation.
 """
 import numpy as np
@@ -50,6 +50,8 @@ def two_point_spectra(
     are calculated in Python.
     """
 
+    # owned_tables returns C-contiguous float64 copies, so later edits of
+    # the caller's arrays cannot reach what the core received.
     checked = owned_tables(tables=tables)
     amplitude = ia.get("feedback_amplitude", 0.0)
     if metadata.get("paired_feedback_amplitude", 0.0) != amplitude:
@@ -102,7 +104,8 @@ def two_point_spectra(
     cold = []
     if "p_linear_cb" in checked:
         cold = np.log(checked["p_linear_cb"]).flatten(order="F")
-    # The old core stores [k,z], whereas the new tables store [z,k].
+    # The ordinary two-point core stores [k, z], while these tables store
+    # [z, k].
     # Fortran flattening of the latter gives exactly the former order.
     core.set_cosmology(
         omegam=checked["omega_m"],

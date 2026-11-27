@@ -49,7 +49,14 @@ def notebook_cells(filename):
 
 @pytest.mark.parametrize("filename", NOTEBOOKS)
 def test_cells_use_the_numbered_cobaya_path(filename):
-    """Reject a return to a separate forecast driver or workflow class.
+    """Require the notebook to build the numbered Cobaya model directly.
+
+    The listed names (FisherWorkflow, AccuracyStudy, run_3pcf, the
+    *_wrappers modules) are separate forecast drivers and wrapper layers
+    that this project does not use; none may appear in the notebook. Every
+    cell must parse, and the notebook must load an example yaml, build the
+    model with get_model, differentiate through cnu.differentiate and
+    close the model.
 
     Arguments:
       filename = one of the public Fisher notebook examples.
@@ -83,6 +90,13 @@ def test_notebook_prediction_and_absolute_derivatives(filename):
     The expected derivative follows analytically from a cubic polynomial.
     The fake interface has a nontrivial row selector, so this also checks that
     derivatives use the selected vector rather than the likelihood's full array.
+
+    cnu.differentiate uses the five-point stencil
+    [-f(2h) + 8 f(h) - 8 f(-h) + f(-2h)] / (12 h) at the step h and at h/2.
+    The stencil is exact for polynomials up to degree four, so both results
+    must equal the analytic derivative to rounding (atol 2e-14). The steps
+    are absolute offsets, so the negative fiducial DES_A1_1 = -0.33 and the
+    zero fiducial wa = 0 keep their meaning.
 
     Arguments:
       filename = notebook containing the get_dv function under test.
@@ -244,6 +258,8 @@ def test_joint_information_and_prior_are_counted_once():
         desired=result["fisher_two_point_likelihood"]
         + result["fisher_conditional_three_point"],
     )
+    # The Gaussian prior of width 0.2 on m1 adds 1/0.2^2 = 25 to its
+    # diagonal entry, once.
     np.testing.assert_allclose(
         actual=result["fisher_joint"],
         desired=expected + np.diag([0.0, 25.0]),

@@ -6,6 +6,18 @@ Only requests for linear delta_nonu power are replaced; background,
 neutrino density, total power, nuisance parameters and covariance stay
 fixed. The reported distance is delta_model.T @ precision @ delta_model,
 not a difference between two fits to the observed data.
+
+Here delta_model is the difference between the "total" and the "exact"
+predictions after the dataset mask and compression, and precision is the
+inverse of the joint covariance in the same rows. The "total" run requires
+the precision saved by the "exact" run to be identical, and its Cobaya
+configuration to be byte-identical, so the two runs differ only in the
+substituted spectrum. The three points are the example's fiducial and
+Omega_m = 0.25 and 0.40.
+
+Outputs under --output: the configuration, points, masked and full
+vectors, P_mm/P_cb - 1 tables, distances.txt (total run) and a
+provenance file with the native-library hash and the git revisions.
 """
 
 import argparse
@@ -45,8 +57,8 @@ if __name__ == "__main__":
     info.pop("output", None)
     info["params"]["mnu"] = {"value": 0.06}
     fiducial.pop("mnu", None)
-    # The exact same physical calculation feeds both routes. Refining
-    # CAMB avoids confusing a spectrum-computation error with this test.
+    # The exact same physical calculation feeds both routes: both runs use
+    # the example's own CAMB settings, printed below for the record.
     camb = info["theory"]["camb"]["extra_args"]
     name = next(iter(info["likelihood"]))
     configuration = yaml_dump(info)
@@ -63,6 +75,16 @@ if __name__ == "__main__":
     cold_requests = []
 
     def read_power(var_pair=("delta_tot", "delta_tot"), **kwargs):
+        """Return the provider's power, with cold power replaced in total mode.
+
+        Arguments:
+          var_pair = the pair of Cobaya fields requested, as in
+            get_Pk_interpolator;
+          kwargs = every other keyword of that call, passed through.
+        Returns:
+          the provider's interpolator; for a linear delta_nonu request in
+          "total" mode, the delta_tot interpolator instead.
+        """
         # This test-only substitution intercepts the provider request,
         # not the likelihood or native implementation. A new process for
         # each route prevents a cached native table hiding the change.
@@ -108,6 +130,8 @@ if __name__ == "__main__":
         np.testing.assert_array_equal(precision, np.load(output / "precision.npy"))
         reference = np.load(output / "exact_vectors.npy")
         difference = np.asarray(vectors) - reference
+        # einsum "ni,ij,nj->n": for each point n, the quadratic form
+        # difference[n] @ precision @ difference[n].
         distances = np.einsum("ni,ij,nj->n", difference, precision, difference)
         np.savetxt(output / "distances.txt", distances, header="direct_vector_delta_chi2")
         print("Direct-vector distances:", distances, flush=True)

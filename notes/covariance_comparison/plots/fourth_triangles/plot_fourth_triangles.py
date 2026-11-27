@@ -1,5 +1,16 @@
 """Redraw this covariance comparison from its two adjacent text matrices.
 
+The figure compares the direct simulation covariance (second.txt) and its fourth-order
+precision-matrix expansion (first.txt) as correlation matrices: each matrix is divided
+by the product of its own standard deviations, the first fills the
+upper-left half of the image and the second the lower-right half.
+
+"Eifler" in the titles names the precision-matrix expansion (PME) of
+Friedrich and Eifler (arXiv:1703.07786), which corrects a reference
+precision matrix with simulations, truncated here at the stated order.
+The rows are the 16 coarse aperture moments: 8 squared and then 8 cubed
+(4 source bins x 2 filter radii).
+
 Each matrix uses the same row definitions. This file needs only NumPy and
 Matplotlib; it does not load maps, a notebook, or the CosmoLike library.
 The note and notebook explain how the input matrices were estimated.
@@ -38,7 +49,7 @@ second = np.loadtxt(fname=folder / "second.txt")
 assert first.shape == second.shape
 assert np.all(np.diag(first) > 0.)
 assert np.all(np.diag(second) > 0.)
-# Normalize EACH matrix with its OWN diagonal. The two halves therefore
+# Normalize each matrix with its own diagonal. The two halves therefore
 # compare correlation coefficients rather than raw covariances of mixed units.
 first_correlation = first / np.sqrt(np.outer(np.diag(first), np.diag(first)))
 second_correlation = second / np.sqrt(np.outer(np.diag(second), np.diag(second)))
@@ -55,8 +66,11 @@ artist = ax.imshow(
     interpolation="nearest",
 )
 fig.colorbar(mappable=artist, ax=ax, label="Correlation coefficient")
-# With origin='lower', row>column appears ABOVE-LEFT of the diagonal on
-# the displayed image. Name the visible halves, not the matrix-index halves.
+# With origin='lower', row 0 is at the bottom, so an entry with
+# row > column appears above and left of the diagonal on the displayed
+# image: the first matrix fills the upper-left half and the second the
+# lower-right half. The title names these visible halves, not the
+# matrix-index halves.
 ax.set_title(label="Upper-left: Fourth-order Eifler\nLower-right: Direct simulations", fontsize=12)
 ax.set_xticks(ticks=[3.5, 11.5], labels=['Squared apertures', 'Cubed apertures'], rotation=35, ha="right")
 ax.set_yticks(ticks=[3.5, 11.5], labels=['Squared apertures', 'Cubed apertures'])

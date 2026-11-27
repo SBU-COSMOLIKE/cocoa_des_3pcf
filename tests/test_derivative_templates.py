@@ -1,4 +1,15 @@
-"""Check covariance-weighted degeneracy without a physical model call."""
+"""Check covariance-weighted degeneracy without a physical model call.
+
+A derivative template is the change of the data vector caused by a chosen
+change of one parameter (the derivative column times a display interval).
+Two parameters are degenerate when the template of one (the "mimic") can
+reproduce the template of the other (the "target"). compare_templates in
+cosmolike_notebook_utils.3pcf.derivative_templates fits the mimic to the
+target with the inverse covariance as the metric and reports the
+coefficient and the residual, once on the two-point rows and once on the
+joint vector. The inputs are three-row vectors with hand-computable
+answers, so the tolerances allow only rounding.
+"""
 
 import ast
 import importlib
@@ -120,6 +131,8 @@ def test_named_columns_scales_and_display_are_preserved():
     exec(compile(ast.Module(body=[assignment], type_ignores=[]), "notebook", "exec"),
          namespace)
     report = namespace["shapes"]
+    # Target DES_A1_1 (second stored column, interval 1): [1, 2, 3].
+    # Mimic DES_A2_1 (first stored column, interval 0.2): 0.2 * [2, 4, 5].
     np.testing.assert_allclose(report["templates"][0], [1., 2., 3.])
     np.testing.assert_allclose(report["templates"][1], [.4, .8, 1.])
     panel = {

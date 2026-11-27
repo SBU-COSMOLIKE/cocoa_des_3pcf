@@ -1,8 +1,13 @@
 """Check every expected map and journal row without rescanning all pixels.
 
-The audit checks exact IDs, seeds, finite recorded moments, NumPy headers,
+The audit reads a GPTG ensemble folder written by generate_ensemble_mpi.py
+and checks exact IDs, seeds, finite recorded moments, NumPy headers,
 float32 dtype, four-bin/two-component shape and complete file lengths.
 It does not claim a fresh all-pixel finiteness scan or a physical validation.
+
+From the Cocoa/ folder, with Cocoa activated:
+
+    python projects/des_3pcf/scripts/verify_ensemble.py "$GPTG_OUTPUT_DIR"
 """
 import argparse
 from pathlib import Path
@@ -11,6 +16,27 @@ import yaml
 
 
 def verify_ensemble(folder):
+    """Audit one ensemble folder and write COMPLETENESS.txt.
+
+    For each group (comparison, validation) the journal
+    <group>_measurements.txt must have exactly one row per map, with
+    columns number, seed, two timings and 16 aperture moments (20 in all);
+    the numbers must run 0, 1, ..., count - 1 and each seed must equal the
+    group's seed start plus the number. The set of GPTG_DES_*.npy files
+    must equal the expected names, and every file must hold float32
+    values of shape (4, 2, npixel) with no missing or trailing bytes. The
+    header is read through a memory map, so no pixel values are scanned.
+
+    Arguments:
+      folder = Path of the ensemble (holds ensemble.yaml and the groups).
+    Returns:
+      the number of maps checked.
+    Raises:
+      ValueError (or numpy's AssertionError for IDs and seeds) at the
+      first failed check.
+    Side effects:
+      writes folder/COMPLETENESS.txt.
+    """
     metadata = yaml.safe_load((folder / 'ensemble.yaml').read_text())
     indices = np.load(folder / metadata.get('indices_file', 'indices_512.npy'))
     shape = (4, 2, len(indices))

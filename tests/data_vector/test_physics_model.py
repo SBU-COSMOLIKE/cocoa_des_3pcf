@@ -857,7 +857,15 @@ def test_production_multipole_interpolation_refines_off_nodes(physical_model):
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
 def test_boosted_model_factory_resolves_both_bindings(compiled, adapter):
-    """The notebook constructor receives the same resolved physical arrays."""
+    """The notebook constructor receives the same resolved physical arrays.
+
+    chi_boost = 2 asks for a line-of-sight grid with one extra node inside
+    each interval: the four toy redshifts los_z become seven
+    nodes, and every second node is an original one. Both bindings (the
+    production adapter used by the likelihood and the notebook adapter)
+    must build exactly that grid, so a failure means the two adapters
+    resolve the accuracy controls differently.
+    """
     from theory_inputs import prepared_physics_model
     from toy_inputs import toy_tables
 

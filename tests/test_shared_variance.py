@@ -33,14 +33,16 @@ def request(engine, tables, parameters, **settings):
 @pytest.mark.parametrize("source_readers", [False, True])
 def test_python_reference_can_supply_the_native_fit(
         compiled, fit_nz, table_boost, source_readers):
-    """External reference arrays reproduce the legacy native matter equation."""
+    """Saved reference arrays reproduce the native matter-variance equation."""
     from theory_inputs import physics_model
     from theory.bihalofit.model import input_hashes
 
     tables, unused = toy_tables()
-    # These values were captured from the native legacy integrator before
-    # its removal. Comparing two current factories would compare the same
-    # Python fit preparation with itself and lose the independent check.
+    # The reference values come from a separate native integrator that the
+    # project does not ship; reference_legacy_variance.json is their only
+    # record, pinned by the SHA-256 hashes of its inputs. Comparing two
+    # current factories would compare the same Python fit preparation with
+    # itself and lose the independent check.
     archive = json.loads(Path(__file__).with_name(
         "reference_legacy_variance.json").read_text())
     legacy_inputs = dict(tables)

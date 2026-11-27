@@ -39,6 +39,8 @@ size(Ntomo={later})
 print("read", reader(0.5, 0), flush=True)
 """
 
+# For each sample: the exported C reader of the stored table, the function
+# that declares the bin count, and the function that installs the table.
 SAMPLES = {
     "source": ("zdistr_histo_n", "init_source_sample_size", "set_source_sample"),
     "lens": ("pf_histo_n", "init_lens_sample_size", "set_lens_sample"),

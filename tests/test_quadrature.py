@@ -42,7 +42,14 @@ def test_logarithmic_rule_includes_one_jacobian():
 
 
 def test_xi_quadrature_changes_and_restores_without_retained_state(compiled):
-    """The native integral consumes each supplied grid, including A/B/A edits."""
+    """The native integral consumes each supplied grid, including A/B/A edits.
+
+    A/B/A means: evaluate xi with the multipole grid A, then with a changed
+    grid B (every ell doubled), then with A again. B must change the result,
+    and the second A must reproduce the first bit for bit, so the native
+    transform keeps no state from one call to the next. The constant
+    spectra and two source bins are a toy input, not a DES prediction.
+    """
     rows = survey_rows(nbin=2, aperture_radii=[], xi_edges=[0.001, 0.002])
     ell = np.array([30.0, 100.0, 500.0])
     weights = np.array([20.0, 80.0, 300.0])

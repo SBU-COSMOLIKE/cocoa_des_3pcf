@@ -30,6 +30,12 @@ correlations between the xi rows and the retained Map3 rows, so the joint
 Gaussian Fisher matrix at the training point is preserved even where
 xi-only MOPED loses joint information. Both statements are exact for the
 linear Gaussian model at the training point.
+
+fit_compression trains a matrix here (EXAMPLE_COMPRESSION.ipynb uses it
+for case 5). The published DES Y3 MOPED matrix of case 1 is not trained
+here: scripts/convert_desy3_fits.py wraps it in a LinearCompression and
+saves it as data/des_y3_moped_compression.npz. The likelihood reads either
+file directly with numpy and checks its input labels.
 """
 
 import json
@@ -114,7 +120,7 @@ class LinearCompression:
             raise ValueError("Compression needs a finite, nonempty short-wide matrix.")
 
         # ------------------------------------------------------------------
-        # Labels: the loop runs the same check twice, once per axis — the
+        # Labels: the loop runs the same check twice, once per axis: the
         # input labels against the column count and the output labels
         # against the row count; each set must be unique and nonempty.
         # ------------------------------------------------------------------
@@ -284,7 +290,8 @@ def fit_compression(covariance, derivatives, labels, kind, mode, metadata, rtol=
       metadata = source and training point, supplied by the caller.
       rtol = relative singular-value cutoff after unit-norm column scaling.
     Returns:
-      immutable LinearCompression. Its rank and singular values are recorded.
+      LinearCompression holding its own copies of the matrix and labels;
+      its metadata records the rank and singular values.
     Raises:
       ValueError when the metadata is missing, the covariance is not
       positive, the derivative and row arrays are inconsistent, the mode
@@ -294,8 +301,8 @@ def fit_compression(covariance, derivatives, labels, kind, mode, metadata, rtol=
     """
     # ----------------------------------------------------------------------
     # Validation: provenance, a positive training covariance, consistent
-    # derivative and row arrays, a named mode and a usable cutoff — all
-    # before any linear algebra.
+    # derivative and row arrays, a named mode and a usable cutoff, all
+    # checked before any linear algebra.
     # ----------------------------------------------------------------------
     if not isinstance(metadata, dict) or not metadata:
         raise ValueError("Training requires explicit source and fiducial metadata.")

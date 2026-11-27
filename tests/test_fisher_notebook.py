@@ -48,9 +48,15 @@ def test_numbered_covariance_keeps_all_rows_and_the_cross_block(number):
 def test_native_ia_signs_power_choices_and_restoration(compiled):
     """Check C projections on tiny supplied tables, without a forecast driver.
 
-    The existing analytic bispectrum fixture avoids a BiHalofit computation.
-    Its power table has non-D-squared redshift evolution, so changing the
-    quadratic-IA power prescription produces a detectable physical change.
+    The analytic bispectrum input of test_supplied_baseline avoids a
+    BiHalofit computation. Its power table does not evolve as the growth
+    factor squared, D(z)^2, so changing the quadratic-IA power prescription
+    produces a detectable physical change.
+
+    The loop runs power_mode 2, then 0, then 2 again. Without IA (the
+    first parameter set) the two modes must agree exactly; with IA they
+    must differ, opposite IA signs must differ, and the final run must
+    reproduce the first bit for bit (no state kept from mode 0).
     """
     from test_supplied_baseline import baseline_input, supplied_inputs
     from theory.bihalofit.variance import reference_physics_model

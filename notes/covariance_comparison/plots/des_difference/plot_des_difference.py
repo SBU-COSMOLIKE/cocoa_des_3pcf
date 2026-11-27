@@ -1,5 +1,11 @@
 """Redraw this covariance comparison from its two adjacent text matrices.
 
+The figure compares the released DES covariance of four xi_+ bins (second.txt) and the
+covariance measured on the downloaded maps (first.txt). The top panel shows
+100 (first - second)_ij / sqrt(second_ii second_jj): the difference of
+each entry in percent of the product of the second matrix's standard
+deviations, and the bottom panel the histogram of those entries.
+
 Each matrix uses the same row definitions. This file needs only NumPy and
 Matplotlib; it does not load maps, a notebook, or the CosmoLike library.
 The note and notebook explain how the input matrices were estimated.

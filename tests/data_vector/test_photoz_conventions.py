@@ -5,6 +5,30 @@ the shifted source curves with PCHIP before it sends the resulting dense
 grid to CosmoLike. This test changes the native reader of that prepared
 grid. Map3 consumes the reconstructed curves directly, so changing the
 native reader must leave its rows unchanged.
+
+PCHIP is piecewise cubic Hermite interpolation that preserves the shape
+of the data: it cannot overshoot, so n(z) never rings below zero. The
+native reader has two runtime settings (ci.init_photoz_conventions):
+  interpolation_type = 0 cubic spline, 1 linear (this project's
+      default), 2 Steffen monotone interpolation;
+  zmid_convention = 0 reads each redshift as a left bin edge, so the
+      value belongs half a grid step higher; 1 reads it as the sample
+      point itself (this project's default, because the prepared grid
+      holds PCHIP samples).
+
+For each alternative the test measures
+    delta chi2 = delta^T C^-1 delta,  delta = dv(alternative) - dv(default),
+once with the shear-only block of the covariance and once with the full
+480-row covariance. This is the chi2 the alternative would score against
+a data vector equal to the default prediction, so it measures the
+reader change alone and not the distance to the measured data.
+
+Everything runs in one process on purpose: the native n(z) tables must
+notice a runtime setting change and rebuild. A table that is not rebuilt
+would make delta exactly zero (the test requires delta chi2 > 0), and
+the return to the default after each alternative must reproduce the
+first vector bit for bit. The printed values are recorded in
+data_vector/README.md, section "Photo-z convention checks".
 """
 
 from contextlib import chdir
@@ -67,6 +91,8 @@ def test_photoz_conventions():
 
         # Keep the spectra cache at the fixed cosmology. Only the
         # likelihood must rerun when its native reader changes.
+        # set_cache_size(0) turns off the likelihood's own cache of recent
+        # results, so every call recomputes; the finally block restores it.
         cache_size = likelihood._states.maxlen
         likelihood.set_cache_size(0)
 
@@ -105,6 +131,9 @@ def test_photoz_conventions():
             for label, interpolation, zmid in alternatives:
                 vector = prediction(interpolation=interpolation, zmid=zmid)
                 np.testing.assert_array_equal(likelihood.sources, sources)
+                # view(np.uint64) reads the same 8 bytes as unsigned
+                # integers, so the comparison is bit for bit (it also
+                # tells -0.0 from +0.0 and compares NaN payloads).
                 np.testing.assert_array_equal(
                     vector[map3].view(np.uint64), reference[map3].view(np.uint64),
                 )

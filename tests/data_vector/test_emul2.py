@@ -1,8 +1,25 @@
-"""E5 matter-spectrum emulator comparison with CAMB background quantities.
+"""E5: matter-spectrum emulator accuracy against CAMB, plus a precision check.
 
-The numerical sweep runs in a separate process to isolate compiled
-likelihood state. A saved Fisher reference can supply the contour. Missing model files skip
-this test; installed but incomplete numerical pipelines fail it.
+E5 is the name the Cocoa projects share for the hybrid matter-emulator
+study (lsst_y1 numbers its emulated-pipeline checks E1-E4 and this study
+E5). An emulator is a trained network that approximates a Boltzmann-code
+output, here the matter power spectra. The study replaces CAMB's matter
+power spectra by emulator predictions at 50 broad and 25 focused saved
+cosmologies (tests/fisher_reference/w0wa/), keeps CAMB for distances,
+growth and the other background inputs, and scores each prediction
+difference with the joint data covariance:
+E = (d_emul - d_CAMB)^T C^-1 (d_emul - d_CAMB).
+
+The sweep runs compare_emulator_camb.py in a separate Python process, so
+the compiled likelihood state of this pytest process is never touched. A
+saved Fisher reference can add the 68% and 95% contours to its plot.
+
+Pass and fail: missing emulator files skip the test. A missing CAMB
+prediction, or a run with no valid comparison, fails it through the
+driver's exit status. Large errors at broad-prior points are advisory,
+because the emulator is an approximation whose error the study reports
+rather than cuts. After a failure, look first in the output folder the
+test prints, under chains/hybrid_emulator_tests/.
 """
 
 import os
@@ -14,15 +31,23 @@ os.environ.setdefault("OMP_NUM_THREADS", os.environ.get("COCOA_TEST_OMP_THREADS"
 class TestMatterSpectrumEmulator(unittest.TestCase):
     """E5: emulated matter spectra with an optional saved Fisher overlay.
 
-    This uses saved benchmark priors, not frozen E1--E4 reference vectors.
-    It runs when the candidate code and networks are installed. Broad-prior
+    This uses the saved benchmark parameter tables, not the frozen
+    reference vectors of the regression tests (this project has no E1-E4
+    emulated-pipeline checks). It runs when the candidate code and
+    networks are installed. Broad-prior
     accuracy exceedances and individual nonfinite candidate predictions are
     advisory. Missing CAMB predictions or a comparison with no valid vectors
     fail the test. Saved Fisher contours do not affect the numerical verdict.
     """
 
     def test_e5_matter_spectrum_accuracy(self):
-        """Compare the fixed broad and focused emulator accuracy points."""
+        """Compare the fixed broad and focused emulator accuracy points.
+
+        The test first checks that both saved tables hold their 50 and 25
+        rows, then runs the driver with --advisory: the driver's exit
+        status is nonzero only for incomplete calculations, not for large
+        emulator errors.
+        """
         from datetime import datetime, timezone
         from pathlib import Path
         import subprocess
@@ -65,6 +90,7 @@ class TestMatterSpectrumEmulator(unittest.TestCase):
         prior = frozen / "prior_50.txt"
         focused = frozen / "focused_25.txt"
         # A missing row changes the denominator even when CAMB itself succeeds.
+        # rows = the non-empty lines of the table that are not "#" comments.
         for path, count in ((prior, 50), (focused, 25)):
             rows = [s for s in path.read_text().splitlines() if s.strip() and not s.startswith("#")]
             self.assertEqual(len(rows), count, str(path))
@@ -86,6 +112,26 @@ class TestJointMetric(unittest.TestCase):
     """A change of xi/Map3 units must not spoil the inverse covariance."""
 
     def test_equilibrated_precision(self):
+        """Check the driver's inverse covariance on entries of very different size.
+
+        The xi rows and the Map3 rows of the joint covariance differ by many
+        orders of magnitude. get_precision in compare_emulator_camb.py
+        divides out the diagonal scales, inverts the resulting correlation
+        matrix through its Cholesky factor L (R = L L^T) and restores the
+        scales. The toy covariance here has scales 1e-12, 1e-6 and 1, and
+        its correlation part is known exactly, so three properties can be
+        checked against direct linear algebra:
+          - the returned precision is exactly symmetric;
+          - in the rescaled (unit-diagonal) variables, R times the
+            precision is the identity to 2e-15, a few double-precision
+            roundings for entries of order one;
+          - a quadratic form v^T P v equals the sum of squares of L^-1 v.
+        Finally an asymmetric covariance must still be refused by the
+        symmetry check. A failure points to the rescaling in get_precision.
+        patch.object temporarily replaces ci.get_joint_covariance with a
+        function returning the toy matrix, and restores it at the end of
+        the with block.
+        """
         from pathlib import Path
         import runpy
         from unittest.mock import patch

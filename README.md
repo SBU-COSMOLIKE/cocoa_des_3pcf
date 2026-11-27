@@ -42,10 +42,10 @@ marks inputs built on simulated or synthetic vectors. All five cases read
 the supplied simulation-estimated joint covariance, including its
 two-/three-point cross terms.
 
-The active examples use one massive neutrino with a total mass of 0.06 eV.
-The saved predictions and emulator Fisher results from the earlier
-three-species model retain their original settings. Comparing the current
-model requires fresh predictions and Fisher derivatives.
+The examples use one massive neutrino with a total mass of 0.06 eV.
+Saved predictions and emulator Fisher results made with three neutrino
+species keep those settings; a comparison with these examples needs the
+predictions and Fisher derivatives recomputed with one massive neutrino.
 
 | Case | Data | IA model | Likelihood | Rows kept | Dataset and example files |
 |---|---|---|---|---|---|
@@ -103,7 +103,7 @@ tails are heavier. Without the compression, $`n_d = 307`$ would give
 $`m \approx 514`$ and an inflation of about 1.5. Because $`m`$ depends on $`n_p`$,
 `parameter_count` must equal the number of sampled parameters: it
 changes the shape of the likelihood, not only its normalization. After
-`ci.init_joint_data`, `ci.get_joint_exponent()` prints $`m`$.
+`ci.init_joint_data`, `ci.get_joint_exponent()` returns $`m`$.
 
 MOPED (massively optimized parameter estimation) keeps one linear
 combination of the data per parameter: 16 modes replace the 227 cut
@@ -204,7 +204,7 @@ and
         export OMP_PLACES=cores; export OMP_DYNAMIC=FALSE; \
         export OPENBLAS_NUM_THREADS=1; export MKL_NUM_THREADS=1
 
-**Step :three:**: run `cobaya-run` on case 2 following the commands below.
+**Step :three:**: run `cobaya-run` on case 3 following the commands below.
 
 > [!Warning]
 > (Linux only) In some HPC nodes, `numa` can cause you problems. If that is
@@ -238,7 +238,7 @@ and
         mpirun -n 4 --oversubscribe \
           cobaya-run ./projects/des_3pcf/EXAMPLE_MCMC3.yaml -f
 
-Replace the number 2 with 1, 3, 4 or 5 to select another case
+Replace the number 3 with 1, 2, 4 or 5 to select another case
 ([the five examples](#examples)). Each YAML
 writes to its own `chains/` prefix. The theory blocks run CAMB and the
 BiHalofit matter bispectrum through Cobaya ([theory FAQ](#theory)); no
@@ -309,7 +309,7 @@ likelihood evaluation.
 > **Running on more than one node.**
 >
 > 1. **Network interface.** TCP must use an interface routable between compute
->    nodes. The tested UofA exclusion list is
+>    nodes. The exclusion list tested on the University of Arizona (UofA) cluster is
 >    `--mca btl_tcp_if_exclude lo,docker0,virbr0,ib0,eno1,enp1s0f0np0`; adapt it to the cluster.
 >    On the tested UofA nodes this leaves `enp1s0f1np1` available.
 >    Before launching, run `unset OMPI_MCA_btl_tcp_if_include` so an
@@ -536,9 +536,11 @@ built on the cluster, with `mpi4py` using the cluster's MPI installation.
 
 Both jobs run one MPI program with the same layout: rank zero coordinates
 and is the only writer, and every other rank owns one whole map at a time.
-A finished task is checkpointed by writing a temporary file and atomically
-replacing the map's output, so a task interrupted before its save reruns
-and saved work survives any interruption. Generation and measurement are
+A finished task is checkpointed by writing a temporary file and then
+renaming it over the map's output in one atomic step (a reader sees either
+the old file or the new one, never a half-written file), so a task
+interrupted before its save reruns and saved work survives any
+interruption. Generation and measurement are
 separate submissions; neither starts the other.
 
 Each generation worker runs its spherical transforms with the few native
@@ -924,9 +926,9 @@ side bins whose lower edge is at least 8 arcmin, and the likelihood
 integrates its Map3 prediction over those same 9 bins
 ([likelihood/joint_shear.yaml](likelihood/joint_shear.yaml)).
 
-The conventions below fix where inside each bin the prediction is
-evaluated, so a different choice for any of them moves the predicted
-rows (confirmed by the measurement's author, R. Gomes):
+The conventions below, those of the released measurement, fix where
+inside each bin the prediction is evaluated, so a different choice for
+any of them moves the predicted rows:
 
 - The SAS conversion used TreeCorr's `toSAS()` with
   `phi_bin_size = 0.05`, which covers $`[0, \pi]`$ with 63 opening-angle

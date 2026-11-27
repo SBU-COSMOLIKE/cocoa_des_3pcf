@@ -1,5 +1,17 @@
 """Redraw this covariance comparison from its two adjacent text matrices.
 
+The figure compares the direct simulation covariance (second.txt) and its fourth-order
+precision-matrix expansion (first.txt). The top panel shows
+100 (first - second)_ij / sqrt(second_ii second_jj): the difference of
+each entry in percent of the product of the second matrix's standard
+deviations, and the bottom panel the histogram of those entries.
+
+"Eifler" in the titles names the precision-matrix expansion (PME) of
+Friedrich and Eifler (arXiv:1703.07786), which corrects a reference
+precision matrix with simulations, truncated here at the stated order.
+The rows are the 16 coarse aperture moments: 8 squared and then 8 cubed
+(4 source bins x 2 filter radii).
+
 Each matrix uses the same row definitions. This file needs only NumPy and
 Matplotlib; it does not load maps, a notebook, or the CosmoLike library.
 The note and notebook explain how the input matrices were estimated.

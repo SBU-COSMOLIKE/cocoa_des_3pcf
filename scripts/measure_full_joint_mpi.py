@@ -6,10 +6,37 @@ an explicit lower-edge >=8 arcmin cut on the original 20-bin side bank.
 NSIDE512 pixels have equal weights; these are not the original NSIDE1024
 catalogue measurements. No claim of exact published covariance reproduction.
 
-Rank zero dispatches whole maps with unfinished tomographic measurements and saves small
-text vectors. Other ranks use one CPU each; BLAS and native threads are one.
-With eight compute ranks plus four map-generation threads, the CPU budget
-is twelve. Rank zero handles messages/files only. No map copies are saved.
+What one map costs. The 480-entry vector of one GPTG map is split into
+30 tasks: 10 tasks for the 10 source-bin pairs (20 xi_+ and 20 xi_-
+angular bins each, from TreeCorr's two-point GGCorrelation) and 20 tasks
+for the 20 source-bin triples (Map3 at the 4 aperture radii 7, 14, 25
+and 40 arcmin, from TreeCorr's three-point GGGCorrelation in the
+LogMultipole binning, converted to side-angle-side (SAS) bins and then to
+Map3). The three-point tasks cost far more than the two-point ones.
+
+How the work is shared. Rank zero is the coordinator: it hands each
+worker a whole map with its unfinished tasks, receives every task result
+as soon as it is ready and is the only rank that writes files: one text
+vector map_<ID>.txt per map, with NaN (not a number) in the entries not
+yet measured. Saving after every task is the checkpoint: a resubmitted
+job reads these vectors and computes only the missing entries. Other
+ranks use one CPU each; BLAS and native threads are one. No map copies
+are saved.
+
+Measurement IDs. The global ID of a vector (0 to 39999) names a map of
+the comparison or validation group of the ensemble, in the fixed layout
+of the project README's table (IDs 0-9999 = comparison 0-9999, 10000-14999
+= validation 0-4999, 15000-34999 = comparison 10000-29999, 35000-39999 =
+validation 5000-9999), so results stay valid when the ensemble grows.
+--start/--stop with --output-dir measure one ID range in its own shard
+folder; --merge-shards (run once, without mpirun, after every job has
+stopped) fills the main full_joint_480/ vectors from the shards and
+refuses conflicting finite values. MEASUREMENT_REVISION names the
+estimator; vectors measured under another revision are refused.
+
+The project README (section "Running the TreeCorr measurement") gives the
+Slurm commands; scripts/EXAMPLE_GPTG_TREECORR_UOFA.sbatch is the
+submission file.
 """
 import os
 for name in ('OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS',
@@ -35,7 +62,19 @@ VECTOR_HEADER = (f'measurement_revision={MEASUREMENT_REVISION}\n'
 
 
 def check_measurement_revision(output, smoke_pixels=None):
-    """Refuse older measurements before writing metadata or merging rows."""
+    """Refuse measurements of another revision before writing metadata or merging rows.
+
+    Arguments:
+      output = a measurement folder (full_joint_480/ or a shard folder).
+      smoke_pixels = the run's --smoke-pixels value, or None to accept the
+        recorded one.
+    Returns:
+      the smoke_pixels value recorded in output/measurement.txt, or None
+      when that file does not exist yet.
+    Raises:
+      ValueError when measurement.txt or a map vector carries another
+      revision, or the smoke_pixels value differs.
+    """
     metadata = output / 'measurement.txt'
     expected = f'measurement_revision={MEASUREMENT_REVISION}'
     recorded_smoke = None
@@ -47,8 +86,9 @@ def check_measurement_revision(output, smoke_pixels=None):
         if len(smoke) != 1:
             raise ValueError(f'Missing smoke_pixels definition in {metadata}.')
         recorded_smoke = int(smoke[0].split(';', 1)[0].split('=', 1)[1])
-        # A smoke run uses a different pixel subset. Even with the repaired
-        # estimator, its rows must never be resumed as a full-footprint run.
+        # A smoke run (a quick test on only the first --smoke-pixels pixels)
+        # uses a different pixel subset; its rows must never be resumed as a
+        # full-footprint run.
         # Worker counts and requested map ranges may change on resubmission.
         if smoke_pixels is not None and recorded_smoke != smoke_pixels:
             raise ValueError(f'smoke_pixels mismatch in {output}; use a fresh folder.')
@@ -68,6 +108,22 @@ def polarized_map3(catalogs, triple, radii, configuration, cache):
     are properties of this map runner, not assumptions for general catalogues.
     Only the four aperture values are cached; the dictionary is cleared for
     each new map. All source triples together require twenty auto evaluations.
+
+    Why auto correlations only. TreeCorr's cross-correlation of three
+    different fields keeps products of a pixel with itself when the fields
+    share pixel positions, as the four source maps do here. Its auto
+    correlation of one field excludes those coincident pixels. The cross
+    term T(a, b, c) is therefore recovered from auto moments P of summed
+    fields (a + b, a - b, a + b + c, ...), as the comments below derive.
+
+    Arguments:
+      catalogs = the four TreeCorr catalogues of one map (source bins 0-3).
+      triple = (first, second, third) zero-based source bins, sorted.
+      radii = aperture radii in arcmin.
+      configuration = keyword arguments of treecorr.GGGCorrelation.
+      cache = dictionary {coefficient tuple: Map3 values} for this map.
+    Returns:
+      float array [len(radii)], Map3 of the triple at each radius.
     """
     first, second, third = triple
     unit = np.eye(4, dtype=int)
@@ -137,6 +193,19 @@ def polarized_map3(catalogs, triple, radii, configuration, cache):
 
 
 def main():
+    """Run the merge, the coordinator or a worker, as the options and rank select.
+
+    With --merge-shards the function merges the shard vectors and returns.
+    Otherwise every rank checks the bundled DES Y3 row order (source pairs,
+    triples and radii) against the released FITS files; rank zero then lists
+    the unfinished tasks of each map ID in [start, stop) and hands out whole
+    maps, and every other rank measures the tasks it receives.
+
+    Raises:
+      ValueError for invalid ID ranges, fewer than two MPI ranks, a shard
+      or vector of another revision, a conflicting merge, or a nonfinite
+      measurement.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--count', type=int, default=40000)
     parser.add_argument('--start', type=int, default=0,
@@ -159,8 +228,8 @@ def main():
         folder = args.maps_dir.resolve()
         output = folder / 'full_joint_480'
         shards = sorted((folder / 'full_joint_480_shards').glob('*_*'))
-        # Validate every input before changing any output. A repaired result
-        # must never silently absorb rows from the old measurement definition.
+        # Validate every input before changing any output. Rows measured
+        # under another measurement revision must never enter the merge.
         merge_smoke = check_measurement_revision(output)
         for shard in shards:
             shard_smoke = check_measurement_revision(shard, merge_smoke)

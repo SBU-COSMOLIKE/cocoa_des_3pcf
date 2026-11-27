@@ -6,6 +6,10 @@ namespace py = pybind11;
 #include "cosmolike/3pcf/threepcf_interface.hpp"
 #include "cosmolike/3pcf/physics_interface.hpp"
 #include "cosmolike/3pcf/transform_interface.hpp"
+// The analytic covariance code is optional, as in lsst_y1. The Makefile
+// defines COSMOLIKE_NO_COVARIANCE when the user sets the Cocoa key
+// IGNORE_COSMOLIKE_DES_3PCF_COVARIANCE; the covariance header and its
+// Python functions are then left out of the build.
 #ifndef COSMOLIKE_NO_COVARIANCE
 #include "cosmolike/3pcf/covariance_interface.hpp"
 #endif
@@ -19,6 +23,9 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
   cosmolike_interface::bind_threepcf(module);
   cosmolike_interface::bind_threepcf_physics(module);
   cosmolike_interface::bind_threepcf_transform(module);
+  // has_covariance tells Python which build it loaded: True when the
+  // covariance functions exist, False when the build omitted them, so
+  // Python code can check the build before calling a covariance function.
 #ifndef COSMOLIKE_NO_COVARIANCE
   cosmolike_interface::bind_threepcf_covariance(module);
   module.attr("has_covariance") = true;
@@ -35,6 +42,15 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
       (py::arg("nell_internal") = 192).none(false)
     );
 
+  // accuracy_boost multiplies the baseline table sizes; integration_accuracy
+  // selects the fixed-order quadrature tables. Each integration_accuracy_<xy>
+  // multiplies the quadrature order of one projected probe (ss = shear-shear,
+  // gs = galaxy-shear, gg = galaxy-galaxy, k = CMB lensing; the c and n
+  // factors belong to the cluster probes). The likelihood passes only
+  // integration_accuracy_ss, from its yaml key, because this project
+  // computes only shear rows; the other factors keep the shared signature
+  // and stay at 1. The comment above init_accuracy_boost in the core's
+  // generic_interface.cpp defines each table.
   module.def("init_accuracy_boost",
       &cosmolike_interface::init_accuracy_boost,
       "Init accuracy and sampling Boost (may slow down Cosmolike a lot)",

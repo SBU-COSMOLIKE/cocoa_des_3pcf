@@ -148,6 +148,16 @@ class MetalScalarSHT:
     """Cache geometry and recurrence constants; keep transformed arrays on GPU."""
 
     def __init__(self, geometry, lmax):
+        """Prepare the ring geometry, Legendre seeds and FFT plans once.
+
+        Arguments:
+          geometry = ducc0 HEALPix ring description (theta, phi0, nphi,
+            ringstart), as returned by Healpix_Base.sht_info().
+          lmax = harmonic cutoff of the coefficients.
+        Side effects:
+          stores the recurrence constants and chirps as MLX arrays on the
+          GPU; nothing here depends on a random realization.
+        """
         self.lmax = lmax
         self.nm = lmax+1
         self.nr = len(geometry['theta'])
@@ -344,8 +354,8 @@ class MetalScalarSHT:
             return solution, {'iterations':0,'normal_residual':0.}
         # Matrix-free CG: action is H*p with H=area*S^dagger*S. No dense
         # normal matrix is stored. Each iteration needs a full forward and
-        # adjoint pair, which is why moving only point arithmetic to GPU
-        # gave little benefit in the earlier implementation.
+        # adjoint pair, which is why moving only the point arithmetic to the
+        # GPU, with the transforms left on the CPU, gives little benefit.
         for iteration in range(1,maxiter+1):
             action = area*self.adjoint(self.synthesis(direction))
             denominator = mx.sum(weight*mx.real(mx.conj(direction)*action))

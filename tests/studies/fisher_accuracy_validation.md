@@ -349,7 +349,7 @@ The xi rows contribute most of the original step discrepancy, so
 increasing only three-point grids cannot settle every remaining
 derivative question.
 
-The quarter-step calculation is now written directly in
+The quarter-step calculation is written directly in
 [EXAMPLE_FISHER_ACCURACY.ipynb](../../EXAMPLE_FISHER_ACCURACY.ipynb).
 Its full-refinement cell retains the existing stencil vectors. The
 quarter-step loop reuses their center and inner samples and evaluates

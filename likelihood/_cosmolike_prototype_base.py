@@ -44,7 +44,9 @@ What happens at one sampled point (logp):
                            plus the Python-side Map3 physics model
     -> ci.shear_power_rows + ci.production.xi_from_power: the xi rows
     -> map_engine.aperture_vector: the Map3 rows
-  compute_logp: the native joint Gaussian log-density of the full vector
+  compute_logp: the native joint log-density of the full vector (the
+                Gaussian, or the Percival finite-simulation density when
+                the .dataset sets mock_count > 0)
 
 The yaml theory blocks supply distances, growth, power and the matter
 bispectrum. This class neither starts CAMB nor selects a matter-bispectrum
@@ -978,11 +980,15 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         """Evaluate the native joint log-density of one theory vector.
 
         Hot path: runs at every sampled point. ci.compute_joint_loglike
-        returns the normalized Gaussian log-density (or, when the dataset
-        selects the finite-simulation likelihood, that density), which
-        differs from -chi2/2 by a fixed constant. Retaining the constant
-        permits evidence comparisons between the two likelihood choices.
-        Cobaya adds the parameter priors itself.
+        returns a normalized log-density. With mock_count = 0 it is the
+        Gaussian, which differs from -chi2/2 by a fixed constant. With
+        mock_count > 0 it is the Percival finite-simulation density,
+        -(m/2) ln(1 + chi2/(N_s - 1)) plus its own constant, where N_s is
+        the number of simulations and m the exponent the native code
+        computes from N_s, the number of data rows and parameter_count.
+        Keeping the normalization constants permits evidence comparisons
+        between the two likelihood choices. Cobaya adds the parameter
+        priors itself.
 
         Arguments:
           datavector = theory vector [ndata] in the measured row order.
@@ -1015,9 +1021,10 @@ class _cosmolike_prototype_base(DataSetLikelihood):
     def get_datavector(self, **params):
         """Return the theory data vector at one sampled point.
 
-        Hot path: runs at every sampled point. The float64 conversion
-        guards the native likelihood call, which requires a contiguous
-        double array.
+        Hot path: runs at every sampled point. internal_get_datavector
+        builds its result with np.empty, so it is already a contiguous
+        float64 array, the type the native likelihood call requires;
+        np.asarray returns that same array without a copy.
 
         Arguments:
           **params = the sampled nuisance values by name.

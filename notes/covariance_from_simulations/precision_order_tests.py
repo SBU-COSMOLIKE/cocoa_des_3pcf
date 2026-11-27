@@ -1,5 +1,16 @@
 """Controlled second-, fourth- and sixth-order precision experiments.
 
+A sample covariance S estimated from N simulated vectors is noisy, and its
+inverse is a biased estimate of the true precision matrix. The
+precision-matrix expansion (PME, Friedrich and Eifler, arXiv:1703.07786)
+writes the precision as a power series in S relative to a reference
+matrix and replaces each power S^k by an unbiased combination of S^k and
+trace products (the coefficients of derive_wishart_powers.py, exact for
+Gaussian vectors). These experiments draw vectors from a covariance known
+analytically and check the second-, fourth- and sixth-order truncations
+against that truth; the lognormal draws test what happens when the
+Gaussian assumption fails.
+
 Run beside the teaching notes with Cocoa's Python. The covariance is known
 analytically; no DES map or fitted cosmological model is used. BLAS is one
 worker. All generated results go to the project's ignored chains directory.

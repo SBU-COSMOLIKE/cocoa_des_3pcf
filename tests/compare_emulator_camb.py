@@ -9,12 +9,16 @@ Run from activated Cocoa (one project at a time):
 MPI assigns independent parameter points or Fisher columns to each rank;
 OpenMP accelerates each rank's model evaluations. Keep BLAS at one thread.
 
-The shared Cocoa test replays the saved broad and focused parameter
-tables with one massive neutrino at 0.06 eV. Both routes use the same
-nuisance values, plain mead2020 and CAMB background distances. BiHalofit uses
-the selected provider power.
-The native mask and MOPED compression apply before covariance weighting.
-The Fisher overlay is the Gaussian fixed-covariance approximation.
+The shared Cocoa routine run_matter_emulator_prior_check (cocoa_testing.py
+in cosmolike_core) replays the saved broad and focused parameter tables
+with one massive neutrino at 0.06 eV. Each point is evaluated twice: with
+CAMB's matter power and with the emulator's. Both routes use the same
+nuisance values, plain mead2020 nonlinear power and CAMB background
+distances. BiHalofit, the matter-bispectrum fit, uses the selected
+provider power. The native mask and MOPED compression (a linear map of
+the shear rows to a few modes) apply before covariance weighting, and each
+difference is scored as E = delta^T C^-1 delta. The Fisher overlay is the
+Gaussian fixed-covariance approximation.
 
 Use EMULATOR_CODE_DIR and EMULATOR_DATA_DIR to select candidate checkouts.
 COCOA_TEST_INTERFACE_DIR optionally selects an independently built native
@@ -64,7 +68,16 @@ def get_precision():
     The shared test applies ci.select_joint_data_vector to every full
     prediction, so this metric scores exactly the same measured modes.
     This is a fixed-covariance Gaussian Fisher diagnostic; the numbered
-    example's Percival likelihood is still used to verify each saved mean.
+    example's Percival likelihood (the likelihood form that accounts for a
+    covariance estimated from a finite number of simulations) is still
+    used to verify each saved mean.
+
+    Returns:
+      precision = inverse of the masked, compressed joint covariance,
+        exactly symmetric, square with one row per retained data row.
+    Raises:
+      ValueError if the covariance is asymmetric or has a non-positive
+      diagonal entry.
     """
     from cosmolike_notebook_utils.fisher import symmetric_matrix
 
@@ -84,6 +97,24 @@ def get_precision():
 
 
 def main(*, fisher=False):
+    """Parse the command line and run the emulator comparison or the FoM check.
+
+    Without fisher, the run compares emulator and CAMB predictions at the
+    saved broad (prior_50.txt) and focused (focused_25.txt) tables of
+    tests/fisher_reference/w0wa/. With fisher (check_fom_convergence.py),
+    it builds the CAMB Fisher matrix and estimates the FoM change at Map3
+    triangle_boost 1.25 and 1.5. The standard configuration with 50 models
+    and seed 137 is the "official" benchmark: the vector comparison then
+    reads the saved tables instead of new random draws.
+
+    Arguments:
+      fisher = True for the FoM convergence check, False for the vector
+        comparison.
+    Side effects:
+      changes the working directory to Cocoa/, writes results under the
+      project's chains/ folder, and ends the process with exit status 1
+      when a comparison failed or was nonfinite, 0 otherwise.
+    """
     description = "Screen the CAMB Fisher FoM with one fixed stencil spacing." if fisher else __doc__
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--configuration", default=None)

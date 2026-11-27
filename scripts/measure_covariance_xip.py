@@ -1,4 +1,4 @@
-"""Compare a bounded map measurement with Rafael's released xi-plus rows.
+"""Compare a bounded map measurement with the released DES Y3 xi-plus rows.
 
 The joint covariance has 200 xi-plus, 200 xi-minus and 80 Map3 rows. This
 check measures only source-bin slot four, selecting the four xi-plus bins
@@ -232,7 +232,7 @@ def main():
                                  + " ".join(f"{x:.17e}" for x in correlation.xip) + "\n")
                     if number == 0 and partner_draw == 1:
                         # Positive control: two distinct catalogue objects
-                        # containing the SAME shear field must recover the
+                        # containing the same shear field must recover the
                         # auto-correlation. This checks the cross-route's
                         # normalization, not only whether two maps differ.
                         copied_catalog = treecorr.Catalog(

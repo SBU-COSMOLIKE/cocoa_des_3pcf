@@ -4,7 +4,7 @@ The cases were renumbered on 2026-11-24 so that both observed-data cases
 come first: 1 = observed data, published setup; 2 = observed data, all
 rows (formerly 3); 3 = NLA synthetic (formerly 1); 4 = TATT synthetic
 (formerly 2); 5 = TATT synthetic with compression (formerly 4). The
-records below use the new file names; their counts ("four") describe the
+records below use the current file names; their counts ("four") describe the
 four cases that existed when each record was made.
 
 This page records the executed totals of the project tests in each build
@@ -42,7 +42,7 @@ this record. Linux and other processor architectures remain untested.
 
 ## Reproducing the totals <a name="commands"></a>
 
-We assume Cocoa is active, the component library is built with the
+The commands assume Cocoa is active, the component library is built with the
 [project instructions](../README.md#build), the shell is Bash, the
 current folder is `cocoa/Cocoa`, and the thread variables of the
 [test environment](README.md#running) are set: serial BLAS and at most

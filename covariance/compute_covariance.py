@@ -1,7 +1,11 @@
 """Compute the des_3pcf analytic covariance from the command line and save it.
 
-The program evaluates the joint xi_+/xi_-/Map3 covariance at one fiducial
-point. It reads one evaluate YAML with Cobaya's YAML reader, builds the
+The program evaluates the analytic covariance of the xi_+ and xi_- rows
+(the shear two-point correlation functions) of the joint data vector at
+one fiducial point; the Map3 rows (third-order aperture-mass moments) are
+refused, and --xi-only is required, because the C covariance describes a
+different Map3 estimator than the likelihood's mean (covariance/README.md
+explains). It reads one evaluate YAML with Cobaya's YAML reader, builds the
 Cobaya model (CAMB, the BiHalofit theory block and the likelihood
 des_3pcf.joint_shear), evaluates it once at sampler.evaluate.override, and
 hands the evaluated likelihood to the adapter des_3pcf_covariance.py,
@@ -11,10 +15,11 @@ written here; covariance/README.md lists its physical limits.
 
 From the Cocoa/ folder, after `source start_cocoa.sh`, with covariance
 generation compiled in (unset IGNORE_COSMOLIKE_DES_3PCF_COVARIANCE, then
-recompile with scripts/compile_des_3pcf.sh):
+recompile with scripts/compile_des_3pcf.sh), and with OMP_NUM_THREADS set
+to the number of OpenMP threads (the program refuses an unset value):
 
-    OMP_NUM_THREADS=8 python projects/des_3pcf/covariance/compute_covariance.py \\
-        projects/des_3pcf/EXAMPLE_EVALUATE_COVARIANCE.yaml
+    python projects/des_3pcf/covariance/compute_covariance.py \\
+        projects/des_3pcf/EXAMPLE_EVALUATE_COVARIANCE.yaml --xi-only
 
 The result is the .npz archive named by the YAML's output key (--output
 overrides it); an existing archive is replaced only with --overwrite, and
@@ -27,8 +32,9 @@ from pathlib import Path
 import sys
 import time
 
-# BLAS libraries read these variables when they load, so one BLAS thread
-# per process is set before numpy is imported. CosmoLike's OpenMP threads
+# OpenBLAS, Intel MKL and Apple's Accelerate (vecLib) read these variables
+# once, when numpy first loads them, so one BLAS thread per process is set
+# before numpy is imported. CosmoLike's OpenMP threads
 # follow OMP_NUM_THREADS. COBAYA_NOMPI = 1: one process, no MPI workers.
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
 os.environ["MKL_NUM_THREADS"] = "1"
@@ -68,7 +74,7 @@ def main(argv=None):
     Side effects:
         runs CAMB and the likelihood once; writes the archive.
     """
-    # --- 1. ARGUMENTS, BUILD AND YAML, BEFORE ANY NUMERICAL WORK ---
+    # --- 1. Arguments, build and YAML, checked before any numerical work ---
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="covariance evaluate YAML")
     parser.add_argument("--output", type=Path, help="override the YAML output")
@@ -86,6 +92,8 @@ def main(argv=None):
     if not args.xi_only:
         parser.error("the Map3 covariance is refused for now (finite-SAS mean, "
                      "full-filter covariance); pass --xi-only")
+    # shape_noise is one of the covariance functions; the covariance-off
+    # build (COSMOLIKE_NO_COVARIANCE) does not define it.
     if not hasattr(ci, "shape_noise"):
         parser.error(f"{ci.__file__} is the covariance-off build; unset "
                      f"IGNORE_COSMOLIKE_DES_3PCF_COVARIANCE and recompile")
@@ -123,7 +131,7 @@ def main(argv=None):
     nbin = len(settings["source_density_arcmin2"])
     survey.check_point(settings=settings, parameters=parameters, nbin=nbin)
 
-    # --- 2. THE FIDUCIAL LIKELIHOOD: CAMB, BIHALOFIT AND ONE EVALUATION ---
+    # --- 2. The fiducial likelihood: CAMB, BiHalofit and one evaluation ---
     started = time.perf_counter()
     model = get_model(info_or_yaml_or_file=info)
     survey.check_theory(settings=settings, theory=model.theory)
@@ -133,7 +141,7 @@ def main(argv=None):
     likelihood = model.likelihood["des_3pcf.joint_shear"]
     evaluated = time.perf_counter()
 
-    # --- 3. THE COVARIANCE ---
+    # --- 3. The covariance ---
     # The likelihood sets its own thread count at every evaluation; the
     # covariance takes the OpenMP team of the environment.
     ci.set_omp_threads(n=int(threads))
@@ -143,7 +151,7 @@ def main(argv=None):
                             settings=settings, indices=xi_rows)
     finished = time.perf_counter()
 
-    # --- 4. THE ARCHIVE AND ITS INPUT FILES ---
+    # --- 4. The archive and its input files ---
     # The .dataset file names the measurement and n(z) files; the record
     # names each by its path relative to the project folder.
     folder = project/"data"
@@ -161,7 +169,7 @@ def main(argv=None):
                 input_files=named, save_terms=args.save_terms,
                 overwrite=args.overwrite)
 
-    # --- 5. SUMMARY ---
+    # --- 5. Summary ---
     eigenvalues = np.linalg.eigvalsh(result["covariance"])
     size = result["covariance"].shape[0]
     print(f"Saved the {size} x {size} covariance to {output}")

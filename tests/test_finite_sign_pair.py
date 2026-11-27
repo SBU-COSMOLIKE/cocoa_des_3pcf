@@ -2,6 +2,17 @@
 
 No CAMB or native mean calculation is required. The latent displacements
 provide known distances before the observational covariance is constructed.
+
+A finite model distance is the chi2 between two whole predictions,
+(d_1 - d_2)^T C^-1 (d_1 - d_2), rather than a Fisher matrix built from
+derivatives. The notebook cell under test (in
+notes/intrinsic_alignments/EXAMPLE_FISHER_IA.ipynb) computes it for a
+"sign pair", two predictions that differ in the sign of an alignment
+term, and splits it into a two-point part and a conditional three-point
+part. Here the observations are linear mixtures of independent unit
+Gaussian variables (the "innovations" u), so the distance of a latent
+displacement is its plain squared length and every expected value is
+known without the notebook's algebra.
 """
 
 import numpy as np

@@ -90,8 +90,11 @@ def xi_indices(likelihood):
 def result(evaluated):
     """Return the adapter's covariance of the 400 xi rows.
 
-    The Map3 rows are refused for now: the likelihood's Map3 mean uses the
-    finite-SAS estimator, the C covariance codes only the full-filter one.
+    The Map3 rows are refused: the likelihood's Map3 mean uses the
+    finite-SAS estimator (aperture weights summed over the finite
+    side-angle-side triangle bins of the measurement), while the C
+    covariance codes only the full-filter one (the continuous aperture
+    filter).
     """
     ci.set_omp_threads(n=THREADS)
     return survey.compute(
@@ -192,6 +195,8 @@ def test_xi_shape_noise_matches_the_white_noise_formula(evaluated):
     arcmin_per_radian = 10800.0 / np.pi
     density = np.asarray(settings["source_density_arcmin2"]) * arcmin_per_radian**2
     white = np.asarray(settings["sigma_e_component"]) ** 2 / density
+    # 4143 deg^2 is the DES Y3 footprint area of the adapter settings
+    # (area_deg2 in des_3pcf_covariance.py), converted to steradians.
     area = 4143.0 * (np.pi / 180.0) ** 2
     expected = np.empty(indices.size)
     for position in range(indices.size):
@@ -205,6 +210,9 @@ def test_xi_shape_noise_matches_the_white_noise_formula(evaluated):
         if first == second:
             pairs = 4.0 * white[first] ** 2
         expected[position] = pairs / (area * annulus)
+    # rtol 1e-8: the three-run extraction subtracts numbers of similar
+    # size, so it loses a few digits; a wrong area, density or annulus
+    # normalization would change the result by order one.
     np.testing.assert_allclose(actual=noise_noise, desired=expected, rtol=1.0e-8)
 
 

@@ -32,8 +32,13 @@ likelihood that has already been evaluated at the fiducial point, so the
 covariance and the likelihood mean share the same CAMB power, the same
 BiHalofit bispectrum table and the same shifted n(z). The covariance has
 three limits, described in covariance/README.md: it is the covariance of
-the full-filter aperture estimator, its connected terms describe
-gravitational lensing only (intrinsic alignments do not enter), and its
+the full-filter aperture estimator (the map estimator: products of
+filtered convergence fields averaged over aperture centers, with no
+selection of triangles), while the likelihood's Map3 mean integrates the
+shear three-point function only over the measured side-angle-side
+triangle bins (the finite-SAS estimator), so compute() refuses Map3
+rows and returns the xi block alone; its connected terms describe
+gravitational lensing only (intrinsic alignments do not enter); and its
 halo model treats massive neutrinos as part of one clustering fluid.
 """
 
@@ -71,8 +76,9 @@ def configuration(neutrino_model="massless"):
     that records this mapping records exactly what ran. The mapping holds
     only plain numbers, strings, lists and dictionaries, which keeps it
     readable as JSON. The survey numbers are those of DES Y3; the
-    physical and grid settings are those of the retired command-line
-    example (y3_full_filter_example.yaml), kept unchanged here.
+    physical and grid settings are fixed in this function, and changing
+    one means editing it (the yaml covariance block sets only
+    neutrino_model).
 
     Arguments:
         neutrino_model = "massless" (refuses a positive neutrino mass) or

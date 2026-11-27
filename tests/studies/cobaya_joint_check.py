@@ -1,9 +1,12 @@
 """Check the real YAML theory graph and restored NLA/TATT predictions.
 
 Run from activated Cocoa. Both examples retain their production sampling.
-This check starts no sampler and writes its record under chains/. It reads
-fixed synthetic inputs prepared before the provider refactor; they are a
-regression reference, not a convergence or survey-validation criterion.
+This check starts no sampler and writes its record under chains/. It
+evaluates cases 3 (NLA) and 4 (TATT), whose data vectors are synthetic
+model means at the fiducial, so the reference chi2 must stay below 1e-6;
+it then displaces one cosmological, one IA and one source-shift parameter.
+The synthetic vectors are a regression reference, not a convergence or
+survey-validation criterion.
 """
 
 from pathlib import Path
@@ -31,8 +34,8 @@ def main():
         info = yaml.safe_load(
             (PROJECT / f"EXAMPLE_NAUTILUS{number}.yaml").read_text(),
         )
-        # The evaluate override is the fiducial the synthetic data were
-        # drawn at; it holds exactly the sampled parameters.
+        # The evaluate override is the fiducial at which the synthetic data
+        # vector was computed; it holds exactly the sampled parameters.
         point = dict(info["sampler"]["evaluate"]["override"])
         info.pop("sampler", None)
         info["likelihood"]["des_3pcf.joint_shear"]["omp_threads"] = args.threads

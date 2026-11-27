@@ -6,6 +6,13 @@ settings. Dataset A, then a dataset B that differs in every one of these
 (size, selected rows, compression shape, mock count), then A again must
 give exactly what a fresh interpreter gives for A alone. A refused
 dataset must leave no dataset at all, not the previous one.
+
+The finite-simulation settings are the mock count and parameter count of
+a covariance estimated from simulations. With mocks the likelihood uses
+the Percival et al. form, whose exponent get_joint_exponent returns;
+without mocks it is Gaussian and the exponent is zero. Results are
+compared through float.hex(), the exact text form of a double, so the
+comparison with the child process is bit for bit.
 """
 
 import json

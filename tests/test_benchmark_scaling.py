@@ -11,6 +11,13 @@ the four things a scaling result needs:
                         component intervals add up to the full time;
   output agreement    = both thread counts give the same vector.
 It measures no performance; long runs belong on a quiet machine.
+
+The reference for agreement is the one-thread vector; two threads must
+reproduce it to 1e-12 relative, which allows only last-digit rounding
+differences. The 2% bound
+on the sum of component intervals allows for Cobaya's own bookkeeping
+between components. A failure prints the driver's output; its message
+names the check and the thread count.
 """
 
 import json
@@ -28,7 +35,12 @@ COCOA = PROJECT.parents[1]
 
 
 def test_summary_rejects_nonfinite_predictions(tmp_path):
-    """A NaN can evade a simple greater-than comparison at every thread count."""
+    """A NaN can evade a simple greater-than comparison at every thread count.
+
+    Every comparison with NaN is False, so "difference > tolerance" would
+    let a NaN vector pass. The hand-made records hold NaN entries, and
+    summary() must refuse them by name.
+    """
     import runpy
 
     for threads in (1, 2):

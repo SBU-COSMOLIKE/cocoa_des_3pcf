@@ -318,7 +318,7 @@ emulator's training range.
 
 The committed records on this page describe the calculation and numerical
 choices stated above. Reading their arrays and figures requires no new forecast.
-They are historical evidence, not output from the current notebook source.
+They are saved evidence, not output from the current notebook source.
 
 For a new calculation, open `notes/baryonic_feedback/EXAMPLE_FISHER_BACCO.ipynb`. It reads the numbered
 TATT YAML, enables the separate BACCO theory block and calls Cobaya directly.

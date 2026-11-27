@@ -207,8 +207,9 @@ def test_massless_neutrinos(response_model):
     assert np.all(np.isfinite(response["native"]["log_power"]))
 
 
-# The dataset of each numbered case (real data plain, simulated or synthetic
-# vectors with the _sim suffix).
+# The dataset of each numbered case. Cases 1 and 2 read the real DES Y3
+# measurement (plain name); cases 3-5 read simulated or synthetic data
+# vectors, marked by the _sim suffix.
 DATASETS = {1: "des_y3_joint1.dataset", 2: "des_y3_joint2.dataset",
             3: "des_y3_joint3_sim.dataset", 4: "des_y3_joint4_sim.dataset",
             5: "des_y3_joint5_sim.dataset"}
@@ -216,7 +217,20 @@ DATASETS = {1: "des_y3_joint1.dataset", 2: "des_y3_joint2.dataset",
 
 @pytest.mark.parametrize("number", [1, 2, 3, 4, 5])
 def test_numbered_bacco_instructions(number):
-    """Uncommenting the taught options preserves matched sampler science."""
+    """Uncommenting the taught options preserves matched sampler science.
+
+    Each numbered example teaches BACCO as commented yaml: a
+    bacco_bispectrum theory block, the five BACCO parameters and the
+    likelihood key external_baryon_response. The test removes the first
+    "# " of exactly those lines in EXAMPLE_EVALUATE<n>, EXAMPLE_MCMC<n> and
+    EXAMPLE_NAUTILUS<n>.yaml, parses the result, and requires the BACCO
+    setup, the case's own dataset, and identical theory, likelihood,
+    params and prior sections in the three files. A failure means the
+    commented block of one file no longer matches the others.
+
+    Arguments:
+      number = the numbered case, 1 to 5.
+    """
     enabled_cases = []
     for family in ("EVALUATE", "MCMC", "NAUTILUS"):
         path = PROJECT / f"EXAMPLE_{family}{number}.yaml"

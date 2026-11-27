@@ -49,7 +49,7 @@ It refines the full-bispectrum grid at fixed fit settings, then investigates
 the fit quadrature and root separately. Every native input table, synthetic
 data vector, full covariance and mask has a saved hash. The study refuses a
 non-positive-definite covariance rather than adding a ridge or dropping
-modes. Its small source/power fixture tests numerical integration of the
+modes. Its small source/power test input checks numerical integration of the
 route; it does not establish DES convergence. A survey run must repeat the
 test with its actual binning, scale cuts, covariance and parameter points,
 then check derivatives and Fisher-information stability.
@@ -69,10 +69,10 @@ above. The two-point rows remain byte-identical. The permanent
 [joint test](../data_vector/test_bihalofit_joint.py) requires the fine
 grid to improve on the medium grid and to stay below 0.00005, about three
 times the measured fine-grid error. Its
-[committed fixture manifest](../data_vector/reference_bihalofit/manifest.json)
+[committed reference manifest](../data_vector/reference_bihalofit/manifest.json)
 checks compressed inputs, synthetic data, full covariance and mask by
 SHA-256 before the test reads them. The permanent test does not rebuild its
-metric from mutable helper fixtures. This is a tighter test for this fixture
+metric from mutable helper inputs. This is a tighter test for this small input
 than the group's 0.2 ceiling; it does not select production grids for DES.
 
 The fit's own integrations were varied separately. Relative to 4001
@@ -253,7 +253,8 @@ The retired `tests/test_code_comparison.py` (kept in Git history) checked
 source-hash refusal, missing-source reporting, thread settings and real
 execution of the available original files, with equal-filter agreement
 and a required unequal-filter difference. It retired with the
-live-execution route; the fixture comparison lives in the notebook.
+live-execution route; the comparison with saved reference files lives in
+the notebook.
 
 
 ## paper targets <a name="paper_targets"></a>
@@ -349,7 +350,7 @@ approximation rather than the ordinary core's separate cold-matter halo
 variance. These choices can be tested against external joint covariances
 without calling a finite-triangle covariance a full-filter reference. A
 live upstream analytic-covariance agreement remains a separate acceptance
-item: independent published-equation tests and saved fixtures do not
+item: independent published-equation tests and saved reference files do not
 constitute a comparison to an unexecuted external backend.
 
 ### Baryonic feedback targets <a name="paper_targets-baryons"></a>

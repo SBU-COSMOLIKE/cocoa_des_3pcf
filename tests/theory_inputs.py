@@ -40,7 +40,23 @@ def owned_tables(tables):
 
 
 def prepared_physics_model(compiled, tables, **settings):
-    """Prepare theory inputs explicitly before invoking the native factory."""
+    """Prepare theory inputs explicitly before invoking the native factory.
+
+    The steps are the ones a theory producer performs before the C model
+    is built: resolve the accuracy controls (global and per-stage
+    multipliers) into node counts, copy the tables, add the matter
+    fraction Omega_m(z) when it is missing, prepare a small reference
+    bispectrum on (4, 6, 5, 4) axes, and pass everything to physics_model.
+
+    Arguments:
+      compiled = this project's imported extension module.
+      tables = power, background and source arrays in h-based units,
+        for example toy_inputs.toy_tables()[0].
+      settings = keyword arguments of physics_model (accuracy, kernel_nz,
+        table_boost, fit_nz, source_readers, adapter, ...).
+    Returns:
+      the constructed physics model, as physics_model returns it.
+    """
     controls = ci.init_3pcf_accuracy(value=settings.get("accuracy"))
     resolved = ci.accuracy_model_settings(accuracy=controls,
         kernel_nz=settings.get("kernel_nz", 101),
@@ -75,7 +91,8 @@ def physics_model(
       kernel_nz = source-window interpolation node count used by fastnc's baseline.
       source_readers = explicit upstream spline readers for reference comparisons.
       table_boost = dense uniform-table refinement for production linear readers.
-      fit_nz = legacy native keyword; fit sampling belongs to the theory producer.
+      fit_nz = native keyword passed through accuracy_model_settings; the
+          fit sampling itself belongs to the theory producer.
       accuracy = dictionary of global and stage-specific multipliers.
       adapter = production or notebook; both own the resolved input copies.
       feedback = optional immutable FeedbackPair with paired total-matter
@@ -87,8 +104,8 @@ def physics_model(
           It also needs tables['omega_m_z'] from the same background provider.
           This factory does not regenerate B when C sampling changes; use the
           theory producer to refine theory and projection together.
-      variance = retained compatibility keyword; smoothing inputs belong to
-          the theory producer and are not passed into the projection model.
+      variance = accepted and unused; smoothing inputs belong to the
+          theory producer and are not passed into the projection model.
     Returns:
       production.PhysicsModel, owning copies of its prepared physical state.
     Raises:

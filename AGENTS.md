@@ -7,8 +7,8 @@ layout" of Cocoa's cocoa-maintenance skill
 every project. Consistency with LSST Y1 and DES Y3 is a
 requirement: use their likelihood, example, notebook and directory patterns.
 
-Persistent project instruction from the user (19 November 2026): follow the
-LSST Y1 likelihood base's exact structure and coding style. Put native
+Project rule for the likelihood: follow the LSST Y1 likelihood base's exact
+structure and coding style. Put native
 initialization directly in `initialize`, retain the established class-method
 sequence, and put numerical checks in the C++ initializers. No standalone
 two-point helper layer, field-name registries or Python likelihood-state

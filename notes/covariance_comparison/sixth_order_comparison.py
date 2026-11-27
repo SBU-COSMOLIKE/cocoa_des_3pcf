@@ -1,5 +1,13 @@
 """Extend the same all-map comparison to nominal Gaussian sixth order.
 
+The direct covariance of the 16 coarse aperture moments of all 15,997
+downloaded maps is compared with its precision-matrix expansion (PME,
+Friedrich and Eifler, arXiv:1703.07786) at second, fourth and sixth
+order, built around the fixed reference matrix aperture_reference.txt
+with the Gaussian coefficients of precision_order_tests.py at
+N - 1 = 15996 degrees of freedom. The corrected covariances and a
+summary table go to chains/covariance_sixth_order/.
+
 No new maps or split groups enter. The input covariance and fixed reference
 are identical to the second/fourth-order comparison. The nominal N=15997
 is a file/vector count, not an established count of independent skies.

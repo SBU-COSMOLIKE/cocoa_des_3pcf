@@ -1,4 +1,13 @@
-"""Test the notebook's fixed-dark-energy calculation, with IA still varied."""
+"""Test the notebook's fixed-dark-energy calculation, with IA still varied.
+
+Fixing dark energy means holding w and wa at their fiducial values: their
+rows and columns are removed from the Fisher matrix before it is
+inverted, while the intrinsic-alignment amplitude DES_A1_1 stays a
+marginalized nuisance with its Gaussian prior counted once. The toy 5x5
+Fisher matrices have hand-computed inverses, so the tolerances (3e-14)
+allow only rounding. The cell under test is the amplitude-report cell of
+notes/intrinsic_alignments/EXAMPLE_FISHER_IA.ipynb.
+"""
 
 from copy import deepcopy
 import numpy as np
@@ -51,7 +60,14 @@ def test_fixed_dark_energy_keeps_ia_marginalization_and_prior_once():
 
 
 def test_null_removed_direction_does_not_block_a_valid_fixed_forecast(capsys):
-    """A null wa can be fixed; a null retained sigma8 must stay unresolved."""
+    """A null wa can be fixed; a null retained sigma8 must stay unresolved.
+
+    A null direction is a parameter with no information (a zero row and
+    column of the Fisher matrix). Fixing it removes the problem; keeping
+    it must print the "Unconstrained Fisher direction" warning and leave
+    that forecast out of the report instead of returning an infinite or
+    arbitrary error.
+    """
     forecast = toy_forecast()
     for matrix in forecast["information"].values():
         matrix[4, 4] = 0.

@@ -1,4 +1,10 @@
-"""Fixture for testing native joint statistics with small analytic means."""
+"""Small analytic likelihood examples for testing the native joint statistics.
+
+NativeExample installs a hand-made joint measurement (rows, data,
+covariance, optional compression) in the compiled interface and scores a
+prediction function supplied by the test, so tests of selection, priors
+and compression need no CAMB run or physical shear model.
+"""
 import numpy as np
 from scipy import stats
 DISCRETE_PARAMETERS = {"power_mode", "ct_mode", "suppress_only", "num_massive_neutrinos"}

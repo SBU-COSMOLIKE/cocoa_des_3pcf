@@ -4,12 +4,15 @@
 2. [Run the covariance calculation](#running)
 3. [Configuration and saved archive](#inputs)
 4. [Numerical refinement](#refinement)
-5. [Capabilities of the retired covariance command](#retired)
+5. [What the driver does not compute](#retired)
 
 ## Physical model and estimator <a name="model"></a>
 
 The compiled calculation returns the joint covariance of full-filter
-aperture moments and the configured $`\xi_\pm`$ separation bins. It keeps
+aperture moments and the configured $`\xi_\pm`$ separation bins. A
+full-filter aperture moment is the map estimator: the product of
+convergence fields smoothed by compensated filters, averaged over
+aperture centers, with no selection of triangles. It keeps
 the full two-point vector and all calculated cross entries. The
 [core physical guide](../../../external_modules/code/cosmolike_core/cosmolike/3pcf/COVARIANCE.md)
 derives the Gaussian, $`BB`$, $`PT`$, $`PB`$, connected one-halo and
@@ -24,7 +27,8 @@ the configuration records as `ia_covariance="gravitational_only"`.
 
 The driver computes only the $`\xi_\pm`$ rows (`--xi-only` is required).
 The likelihood's Map3 mean uses the finite-SAS estimator, in which
-measured triangles select the aperture integrand, while the C covariance
+the measured side-angle-side (SAS) triangle bins (two side lengths and
+their opening angle) select the aperture integrand, while the C covariance
 codes only the full-filter estimator; selecting measured triangles
 changes the estimator whose fluctuations the covariance describes, so a
 Map3 covariance is refused until a finite-SAS covariance exists. The
@@ -32,7 +36,7 @@ driver and the adapter both state this refusal before any numerical work.
 The one published test of an analytic covariance against this estimator
 family is
 [Linke et al. 2023, Section 5.2.2](https://www.aanda.org/articles/aa/full_html/2023/04/aa45652-22/aa45652-22.html#S9),
-made with TreeCorr's earlier `ruv` triangle binning; no analytic
+made with TreeCorr's older `ruv` triangle binning; no analytic
 covariance has been tested against the LogMultipole measurement behind
 the DES Y3 vectors.
 
@@ -96,9 +100,10 @@ halo-model constants and the quadrature grids. The saved record therefore
 states exactly what ran; changing a setting means editing the adapter,
 whose comments give each field's units and meaning.
 
-With per-component dispersion the diagonal white-noise power is
-$`N_i=\sigma_{e,i}^2/n_i`$, where $`n_i`$ is converted to inverse
-steradians. No extra factor of two belongs in this definition. Both E
+With per-component dispersion (the rms $`\sigma_{e,i}`$ of one
+ellipticity component in source bin $`i`$) the diagonal white-noise power is
+$`N_i=\sigma_{e,i}^2/n_i`$, where the source density $`n_i`$ is converted
+to inverse steradians. No extra factor of two belongs in this definition. Both E
 and B noise contribute to xi covariance even when the signal is pure E.
 
 The closed-form noise mode passes the actual xi bin edges. If two bins
@@ -160,21 +165,16 @@ investigate. The [test guide](../tests/covariance/README.md) lists
 independent physical checks; the [validation record](../tests/VALIDATION.md)
 distinguishes them from survey-size convergence.
 
-## Capabilities of the retired covariance command <a name="retired"></a>
+## What the driver does not compute <a name="retired"></a>
 
-The former command-line covariance route (`scripts/run_3pcf.py covariance`
-with its `configs/` files) was removed with the private prediction route;
-it remains in Git history. Three of its capabilities were recorded as
-lost, not migrated:
+The driver always takes its rows, source distributions and fiducial point
+from the evaluated `des_3pcf.joint_shear` likelihood. It therefore does
+not provide:
 
 - A covariance for any row set or survey other than the Y3 likelihood's
-  own rows, including the former DES Y6 forecast configuration with
-  user-chosen apertures, bins, source curves, area and noise. A future
-  forecast adds its own dataset and adapter configuration.
-- The explicit cross-bin noise matrix input (`noise.matrix`), which could
-  describe sample overlap between source bins.
-- The forecast row layouts that the old command could assemble without a
-  likelihood dataset.
-
-The current driver always takes its rows, source distributions and
-fiducial point from the evaluated `des_3pcf.joint_shear` likelihood.
+  own rows, such as a DES Y6 forecast with user-chosen apertures, bins,
+  source curves, area and noise. A forecast of that kind needs its own
+  dataset and adapter configuration.
+- A cross-bin noise matrix input, which would describe sample overlap
+  between source bins; the shape noise here is diagonal in the source bins.
+- Forecast row layouts assembled without a likelihood dataset.

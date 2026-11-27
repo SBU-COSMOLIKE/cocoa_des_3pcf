@@ -23,12 +23,18 @@ supply that same product. The likelihood has no BiHalofit import.
 
 For paired feedback, keep the absolute bispectrum producer and add
 `bacco_bispectrum` in the theory section. Set `external_baryon_response: true`
-in this likelihood. Its `baryon_response` product supplies both ratios:
-$`P_H=R_P P_D`$ and $`B_H=R_B B_D`$. The three-point model retains DMO power
-for quadratic IA; the two-point core receives the once-corrected nonlinear
-power through its existing setter. Linear TATT power and the fixed covariance
-stay unchanged. No BACCO module is imported by this likelihood. See
-[the commented setup in example 2](../EXAMPLE_EVALUATE3.yaml).
+in this likelihood. Its `baryon_response` product supplies both ratios,
+$`P_H=R_P P_D`$ and $`B_H=R_B B_D`$, where $`H`$ marks the hydrodynamical
+(feedback) prediction and $`D`$ the dark-matter-only (DMO) one.
+
+- The Map3 rows apply $`R_B`$ to the bispectrum and keep the DMO power in
+  their quadratic IA terms.
+- The $`\xi_\pm`$ rows receive the nonlinear power $`P_D R_P`$ once per
+  point, through the same native setter that loads the ordinary power.
+- The linear power of the TATT terms and the fixed covariance stay DMO.
+
+The likelihood imports no BACCO module. See
+[the commented setup in example 3](../EXAMPLE_EVALUATE3.yaml).
 
 `joint_shear.py` selects the probe. `survey.py` holds the survey readers:
 the functions that read the ASCII data vector, covariance, mask and
@@ -56,15 +62,16 @@ Synthetic data are fixed text inputs, prepared at the stated fiducial;
 they are not regenerated at each sampled point. All shipped examples use
 CosmoLike's IA normalization 0.01389 and redshift pivot 0.62.
 
-The C++ `IP3PCF` singleton holds data, selection, covariance and its
+The C++ `IP3PCF` singleton (the one object of that class in the
+process, shared by every call) holds data, selection, covariance and its
 factorization. It retains the two-/three-point cross-covariance. Its
 Gaussian density includes the normalization needed for evidence; Cobaya
 adds priors. With `mock_count > 0`, it instead evaluates the normalized
 Percival density. This assumes a raw sample covariance from independent
 Gaussian mocks, independent data, and any compression trained independently
 of that covariance. The supplied footprint mocks do not by themselves
-establish all of those assumptions. Example 1 uses this density with the
-published mock count; example 5 adds a separately prepared pilot
+establish all of those assumptions. Case 1 uses this density with the
+published mock count; case 5 adds a separately prepared pilot
 compression and is a methodological demonstration.
 
 `compression.py` constructs optional fixed linear transformations for the

@@ -1,9 +1,17 @@
 """Measure four DES xi-plus bins on saved GPTG maps without new skies.
 
-This bounded joint test uses source bin four, angular bins 12..15 of the
-20 log bins from 2.5 to 250 arcmin, plus the eight saved cubic moments.
-It is not the published 480-row statistic. Pixel weights are uniform.
-Run with TreeCorr and astropy-healpix installed in Cocoa's environment.
+This bounded joint test measures xi_+ of source bin four in the angular
+bins 12..15 (zero-based) of the 20 log bins from 2.5 to 250 arcmin on the
+saved comparison maps; the joint test pairs these with the eight cubic
+aperture moments the generator already saved in its journal. It is not
+the published 480-row statistic. Pixel weights are uniform.
+Run with TreeCorr and astropy-healpix installed in Cocoa's environment:
+
+    python projects/des_3pcf/scripts/measure_joint_xip.py --count 1500
+
+Results are appended to chains/gptg_ensemble_15000/joint_xip_measurements.txt
+(one line per map); a rerun skips the maps already listed there, and the
+program waits for a map file that does not exist yet.
 """
 import os
 os.environ['OPENBLAS_NUM_THREADS'] = '1'
@@ -19,6 +27,11 @@ import treecorr
 
 
 def main():
+    """Measure the four xi_+ bins on maps 0 .. count - 1 and append each result.
+
+    Side effects:
+      appends one line per map to joint_xip_measurements.txt.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--count', type=int, default=1500)
     args = parser.parse_args()
@@ -43,7 +56,7 @@ def main():
                 time.sleep(30)
             start = time.monotonic()
             shear = np.load(path, mmap_mode='r')
-            # Our generator stores east/north components; TreeCorr uses west/
+            # The GPTG generator stores east/north components; TreeCorr uses west/
             # north. Reflecting that basis reverses the second shear component.
             catalog = treecorr.Catalog(
                 ra=ra.degree,
