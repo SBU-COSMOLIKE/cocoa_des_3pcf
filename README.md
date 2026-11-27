@@ -542,6 +542,12 @@ Fisher matrix with the exact covariance is:
 
 The noisy column assumes $`\chi^2_{\mathrm{min}} = (n_d-n_p)/\alpha`$, its expected value.
 
+The factors grow with the number of data points. In the published
+compressed vectors all of them stay within 12% of 1; in the uncompressed
+vectors of these forecasts the Hartlap and Dodelson-Schneider factors reach
+2 to 2.5 in variance, and they differ between $`\xi`$ and the joint vector,
+so they change the joint/$`\xi`$ comparison and not only the overall widths.
+
 What the published analysis does. The methods paper
 ([Gomes et al. 2025a](https://arxiv.org/abs/2503.03964), Section IV.A-B) and
 the results paper ([Gomes et al. 2025b](https://arxiv.org/abs/2508.14018),
