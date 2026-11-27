@@ -271,11 +271,19 @@ variance factor is
  1+B\,(n_d-n_p),\qquad
  B=\frac{N_s-n_d-2}{(N_s-n_d-1)(N_s-n_d-4)}.
 \end{equation}
-The notebook prints it but does not apply it. It is a cost of estimating
-the covariance, not information in the data, it changes with every
-parameter list, and compressing the vector removes most of it (numbered
-example 1 keeps 96 rows). The forecasts below therefore describe the
-information under the true covariance.
+This factor is the average over noisy data vectors. Near the best fit the
+posterior covariance is $(N_s-1+\chi^2_{\rm min})/m$ times the raw Fisher
+inverse, with $m$ the exponent of that likelihood, so on a noise-free vector ($\chi^2_{\rm min}=0$, the case a
+Fisher forecast mimics) it stays close to the Hartlap correction alone,
+and the widening appears on real data. The notebook prints the factor but
+does not apply it. It is a cost of estimating the covariance, not
+information in the data, it changes with every parameter list, and
+compressing the vector removes most of it (numbered example 1 keeps 96
+rows). The forecasts below therefore describe the information under the
+true covariance. The published analysis quotes its constraints from
+finite-simulation chains on compressed vectors and makes no Fisher
+forecast, so this choice is the note's own; the project README lists it as
+an open question.
 
 \paragraph{How the derivative plots keep their physical meaning.}
 The notebook shows a chosen parameter displacement times its derivative,
@@ -397,9 +405,9 @@ $(\Omega_m,S_8)$ figure of merit from 77 to 181 and from 56 to 137. With
 $w_0,w_a$ fixed, the figures of merit become 488 to 849 (NLA) and 343 to
 783 (TATT). These are local Fisher statements under this note's
 covariance and parameter spaces, not reproductions of either paper's
-posterior; an uncompressed finite-simulation posterior would be wider
-still, by the variance factors 1.97 (two-point) and 2.48 (joint) that the
-notebook prints for NLA.
+posterior; on real data an uncompressed finite-simulation posterior would
+be wider still, by the variance factors 1.97 (two-point) and 2.48 (joint)
+that the notebook prints for NLA.
 
 \paragraph{Acknowledgements.}
 \textbf{We thank Sunao Sugiyama and Rafael Gomes for their codes and scientific
