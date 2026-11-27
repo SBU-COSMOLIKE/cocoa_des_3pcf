@@ -496,7 +496,76 @@ overestimates the precision. The forecasts therefore pass
 Hartlap factor $`(N_s-n_d-2)/(N_s-1)`$: 0.496 for the 400 xi rows and 0.395
 for all 480 rows. The [IA note](notes/intrinsic_alignments/intrinsic_alignments.pdf)
 explains why. The accuracy notebook keeps the raw inverse on purpose,
-because it compares settings rather than quoting forecast widths.
+because it compares settings rather than quoting forecast widths. Whether
+the forecasts should also carry the Dodelson-Schneider widening is an open
+question for the authors of the published analysis
+([covariance factors](#covariance_factors)).
+
+## Covariance factors in a Fisher forecast: an open question <a name="covariance_factors"></a>
+
+A covariance $`\hat C`$ estimated from $`N_s`$ simulations is noisy, and that
+noise affects a forecast in two separate ways. Write $`n_d`$ for the number
+of data points and $`n_p`$ for the number of sampled parameters.
+
+- **Hartlap factor** ([Hartlap et al. 2007](https://arxiv.org/abs/astro-ph/0608064)).
+  The inverse of a noisy matrix is too large on average:
+  $`\langle \hat C^{-1}\rangle = C^{-1}/\alpha`$ with
+  $`\alpha = (N_s-n_d-2)/(N_s-1)`$. A Fisher matrix built from $`\hat C^{-1}`$
+  therefore claims too much information; multiplying it by $`\alpha`$ removes
+  that bias. This is a correction of the estimate, not a loss.
+- **Dodelson-Schneider factor** ([Dodelson & Schneider 2013](https://arxiv.org/abs/1304.2593)).
+  Even after that correction, the noise in $`\hat C`$ moves the best-fit
+  parameters from one data set to another, so the real scatter of the
+  inferred parameters is larger than the Fisher widths, by
+  $`1 + B\,(n_d-n_p)`$ in variance, with
+  $`B = (N_s-n_d-2)/[(N_s-n_d-1)(N_s-n_d-4)]`$. This is a real loss for an
+  analysis that uses this covariance.
+- **Percival likelihood** ([Percival et al. 2022](https://arxiv.org/abs/2108.10402);
+  see [Percival](#percival)). The t-distribution with exponent $`m`$ is built
+  so that its credible intervals match the intervals of the two factors
+  above. Its width depends on the fit: near the best fit the posterior
+  covariance is $`(N_s-1+\chi^2_{\mathrm{min}})/m`$ times $`\hat F^{-1}`$, the raw
+  Fisher inverse. On a noise-free vector ($`\chi^2_{\mathrm{min}}=0`$, the case a
+  Fisher forecast mimics) that is close to the Hartlap correction alone; on
+  real data ($`\chi^2_{\mathrm{min}} \approx (n_d-n_p)/\alpha`$) it adds the
+  Dodelson-Schneider widening.
+
+For $`N_s = 796`$ and $`n_p = 15`$ (the NLA case), the variance relative to a
+Fisher matrix with the exact covariance is:
+
+| data vector | $`n_d`$ | Hartlap $`\alpha`$ | Dodelson-Schneider | Percival, noise-free | Percival, noisy |
+|---|---|---|---|---|---|
+| $`\xi`$, MOPED (published) | 16 | 0.979 | 1.001 | 0.96 | 0.96 |
+| joint, MOPED (published fiducial) | 96 | 0.878 | 1.116 | 0.96 | 1.07 |
+| $`\xi`$, all rows (these forecasts) | 400 | 0.496 | 1.980 | 0.94 | 1.86 |
+| joint, all rows (these forecasts) | 480 | 0.395 | 2.486 | 0.93 | 2.31 |
+
+The noisy column assumes $`\chi^2_{\mathrm{min}} = (n_d-n_p)/\alpha`$, its expected value.
+
+What the published analysis does. The methods paper
+([Gomes et al. 2025a](https://arxiv.org/abs/2503.03964), Section IV.A-B) and
+the results paper ([Gomes et al. 2025b](https://arxiv.org/abs/2508.14018),
+Section V.A) quote every constraint and every FoM gain (83% on the
+simulated vector, 111% on the data) from MultiNest chains with the Percival
+likelihood, each data vector with its own $`m`$. They compress the $`\xi`$ rows
+with MOPED precisely because, at $`n_d = 307`$, "the Hartlap factor can be
+significant". Neither paper makes a Fisher forecast or says which factor a
+forecast should use. The forecasts here keep all 400 or 480 rows, where the
+two factors are large and differ between $`\xi`$ and the joint vector, and
+apply the Hartlap factor only. With the Dodelson-Schneider factor too, the
+joint/$`\xi`$ FoM gain would shrink by about $`1.98/2.49 = 0.79`$.
+
+Questions for the authors:
+1. Was the simulated data vector of the methods paper noise-free? If so, its
+   83% gain carries almost no Dodelson-Schneider widening, while the 111% on
+   the data carries it.
+2. For a forecast of uncompressed vectors with this covariance, should the
+   quoted widths and FoM gains include the Dodelson-Schneider factor (what
+   an analysis of noisy data with this covariance would find), or only the
+   Hartlap factor (the information under the true covariance)?
+3. Is MOPED compression of the $`\xi`$ rows, as in the published analysis, the
+   intended way to compare $`\xi`$ alone with the joint vector, rather than
+   all 400 or 480 rows?
 
 # Unit tests <a name="unit_tests"></a> <a name="tests"></a>
 
