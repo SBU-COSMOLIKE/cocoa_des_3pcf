@@ -209,7 +209,13 @@ from 0.01546466 to 0.01542283. For TATT the same ratio changes from
 2.920618 to 2.944914, an increase of 0.832%, and its joint
 $`\sigma(S_8)`$ from 0.01550684 to 0.01548462. These are local
 demonstration constraints under the stated uncut vector and priors, not
-the paper's posterior comparison. The two-point derivative rows stay
+the paper's posterior comparison. Like every matrix on this page, they use
+the raw inverse of the 796-simulation covariance without a Hartlap factor.
+That is enough for step and grid comparisons, which a common factor leaves
+nearly unchanged, but the ratios themselves overstate the Map3 gain: the
+Hartlap factor is 0.395 for the 480 joint rows and 0.496 for the 400 xi
+rows. The debiased forecast gains are in
+[the IA forecast notebook](../../notes/intrinsic_alignments/EXAMPLE_FISHER_IA.ipynb). The two-point derivative rows stay
 bitwise unchanged for both models and both step lengths, so these
 comparisons isolate the three-point triangle refinement while keeping all
 two-point information and the cross-covariance. The complete array record

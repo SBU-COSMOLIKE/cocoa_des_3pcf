@@ -224,9 +224,58 @@ The likelihood information then decomposes as
 \end{equation}
 The second term is positive semidefinite when $S$ is positive definite.
 Thus adding these data cannot reduce exact Fisher information for a fixed
-parameter space and covariance. The angle between two derivative columns
+parameter space and a known covariance (the next paragraph treats a
+covariance estimated from simulations). The angle between two derivative columns
 can nevertheless become smaller: information growth and a particular
 pair's geometric angle are different statements.
+
+\paragraph{Correct the inverse of a simulated covariance.}
+The covariance is estimated from $N_s=796$ simulations. The inverse of such
+a sample covariance $\hat\Cov$ overestimates the precision: averaged over
+simulation sets it equals $\Cov^{-1}/\alpha$, with the Hartlap
+factor~\cite{hartlap}
+\begin{equation}
+ \alpha(n_d)=\frac{N_s-n_d-2}{N_s-1}
+\end{equation}
+for a vector of $n_d$ rows. The notebook therefore uses
+$\alpha\,\hat\Cov^{-1}$, an unbiased estimate of the true precision, for
+every likelihood matrix and every distance $\Delta\T\Cov^{-1}\Delta$, and
+adds the priors unscaled.
+
+\textbf{Example.} With $N_s=796$, the 400 two-point rows give
+$\alpha=394/795=0.496$ and all 480 rows give $\alpha=314/795=0.395$.
+The longer vector loses more, so the two forecasts receive different
+factors:
+\begin{equation}
+ F_{\rm 2,like}=\alpha(400)\,D_2\T\hat C_{22}^{-1}D_2,\qquad
+ F_{\rm joint,like}=\alpha(480)\,D\T\hat\Cov^{-1}D.
+\end{equation}
+Without the factors every joint-to-two-point gain would be biased high by
+about $0.496/0.395=1.26$ in Fisher information. The new three-point
+information is then defined as the difference
+$F_{\rm joint,like}-F_{\rm 2,like}$, so the two terms still add up to
+the joint information. This difference is an unbiased estimate of the
+true new information, but unlike $E\T S^{-1}E$ it need not be positive
+semidefinite: in a direction where the aperture rows add little it can
+come out slightly negative, which is within the noise of the sample
+covariance. The inverse of these Fisher matrices is not exactly unbiased
+either: for $n_p$ parameters the marginalized variances come out on
+average $(N_s-n_d+n_p-1)/(N_s-n_d-2)$ times the true ones, which is 1.046
+for the two-point and 1.057 for the joint vector with $n_p=17$.
+
+The finite-simulation likelihood of numbered examples 1 and
+5~\cite{percival} adds a second effect: the noisy covariance also scatters
+the best fit, which widens the posterior. For $n_p$ free parameters its
+variance factor is
+\begin{equation}
+ 1+B\,(n_d-n_p),\qquad
+ B=\frac{N_s-n_d-2}{(N_s-n_d-1)(N_s-n_d-4)}.
+\end{equation}
+The notebook prints it but does not apply it. It is a cost of estimating
+the covariance, not information in the data, it changes with every
+parameter list, and compressing the vector removes most of it (numbered
+example 1 keeps 96 rows). The forecasts below therefore describe the
+information under the true covariance.
 
 \paragraph{How the derivative plots keep their physical meaning.}
 The notebook shows a chosen parameter displacement times its derivative,
@@ -328,23 +377,29 @@ Changing the data mask requires selecting the covariance and row metadata
 in the same order.
 
 \paragraph{The executed forecasts.}
-For the finite comparison of Section 2, the opposing NLA means differ by
-$\Delta\chi^2=15.06$ jointly, splitting into 7.83 from the two-point rows
-and 7.24 from the conditional three-point residual; the opposing TATT
-means give 7.48, splitting into 5.12 and 2.36. Halving every derivative
-step changes the NLA derivative columns by at most 0.074\%. The signed
-response cosines between the alignment-amplitude and sampled-amplitude
-columns are $-0.75$ (two-point) and $-0.80$ (joint) for NLA, and 0.74 and
-0.80 for TATT. Adding the aperture rows tightens the alignment coordinates: the
-joint-to-two-point marginalized error ratios are 0.90 for $A_1$ and 0.61
-for $\eta_1$ in NLA, and 0.88, 0.54, 0.64, 0.83 and 0.81 for
-$A_1,\eta_1,A_2,\eta_2,b_{\rm TA}$ in TATT. With free dark energy, $\sigma(S_8)$ improves from
-0.115 to 0.060 (NLA) and from 0.128 to 0.081 (TATT), and the
-$(\Omega_m,S_8)$ figure of merit from 150 to 458 and from 100 to 340.
-With $w_0,w_a$ fixed, the figures of merit become 915 to 1914 (NLA) and
-636 to 1805 (TATT). These are local Fisher statements under this note's
-fixed covariance and parameter spaces, not reproductions of either
-paper's posterior.
+Every number below includes the Hartlap factors of
+Section~4. For the finite comparison of Section 2, the opposing NLA means
+differ by $\Delta\chi^2=5.87$ jointly, splitting into 3.83 from the
+two-point rows and 2.04 from the additional three-point information; the
+opposing TATT means give 2.92, splitting into 2.50 and 0.41. Halving every
+derivative step changes the NLA derivative columns by at most 0.13\% (the
+Hubble-constant column). The signed response cosines between the
+alignment-amplitude and sampled-amplitude columns are $-0.75$ (two-point)
+and $-0.80$ (joint) for NLA, and 0.74 and 0.80 for TATT. The joint-to-two-point
+marginalized error ratios are 1.00 for $A_1$ and 0.69 for $\eta_1$ in NLA,
+and 0.97, 0.65, 0.77, 0.96 and 0.85 for $A_1,\eta_1,A_2,\eta_2,b_{\rm TA}$
+in TATT. The NLA ratio for $A_1$ is in fact 1.0014: in that direction the
+aperture rows add less raw information than the larger Hartlap penalty of
+the longer vector removes, so the debiased joint error comes out slightly
+larger than the two-point one. With free dark energy, $\sigma(S_8)$
+improves from 0.156 to 0.096 (NLA) and from 0.168 to 0.129 (TATT), and the
+$(\Omega_m,S_8)$ figure of merit from 77 to 181 and from 56 to 137. With
+$w_0,w_a$ fixed, the figures of merit become 488 to 849 (NLA) and 343 to
+783 (TATT). These are local Fisher statements under this note's
+covariance and parameter spaces, not reproductions of either paper's
+posterior; an uncompressed finite-simulation posterior would be wider
+still, by the variance factors 1.97 (two-point) and 2.48 (joint) that the
+notebook prints for NLA.
 
 \paragraph{Acknowledgements.}
 \textbf{We thank Sunao Sugiyama and Rafael Gomes for their codes and scientific
@@ -363,5 +418,12 @@ shear statistics for the Dark Energy Survey: Methods and simulated analysis},
 \bibitem{tatt} R. C. H. Gomes et al., \emph{Tidal alignment and tidal torquing modeling
 for the cosmic shear three-point correlation function and mass aperture skewness},
 \href{https://arxiv.org/abs/2601.09133}{arXiv:2601.09133}.
+\bibitem{hartlap} J. Hartlap, P. Simon and P. Schneider, \emph{Why your model
+parameter confidences might be too optimistic. Unbiased estimation of the
+inverse covariance matrix},
+\href{https://arxiv.org/abs/astro-ph/0608064}{arXiv:astro-ph/0608064}.
+\bibitem{percival} W. J. Percival et al., \emph{Matching Bayesian and
+frequentist coverage probabilities when using an approximate data covariance
+matrix}, \href{https://arxiv.org/abs/2108.10402}{arXiv:2108.10402}.
 \end{thebibliography}
 \end{document}

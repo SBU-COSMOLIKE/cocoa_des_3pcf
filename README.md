@@ -490,6 +490,14 @@ notebooks ([exploring notebooks](#notebooks)) follow the same calling
 pattern on their own questions; their unmasked, uncompressed rows match
 numbered cases 3 and 4.
 
+The covariance comes from 796 simulations, and the inverse of such a matrix
+overestimates the precision. The forecasts therefore pass
+`simulations=796`, which multiplies each vector's Fisher matrix by its
+Hartlap factor $`(N_s-n_d-2)/(N_s-1)`$: 0.496 for the 400 xi rows and 0.395
+for all 480 rows. The [IA note](notes/intrinsic_alignments/intrinsic_alignments.pdf)
+explains why. The accuracy notebook keeps the raw inverse on purpose,
+because it compares settings rather than quoting forecast widths.
+
 # Unit tests <a name="unit_tests"></a> <a name="tests"></a>
 
 The `tests/` folder checks the physical data-vector components, the

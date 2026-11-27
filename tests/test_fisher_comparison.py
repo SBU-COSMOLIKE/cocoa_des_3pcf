@@ -8,7 +8,12 @@ therefore cannot masquerade as the correct two-point-only experiment.
 import numpy as np
 import pytest
 
-from cosmolike_notebook_utils.fisher import compare_information, marginalized_errors
+from cosmolike_notebook_utils.fisher import (
+    compare_information,
+    fisher_matrix,
+    hartlap_factor,
+    marginalized_errors,
+)
 
 
 def test_schur_information_and_prior_count_with_interleaved_rows():
@@ -88,6 +93,63 @@ def test_rank_failure_is_reported_separately_for_each_experiment():
     with pytest.raises(ValueError, match="both xi and Map3"):
         compare_information(derivatives=np.eye(2), names=["a", "b"],
                             kind=["xip", "xim"], covariance=np.eye(2))
+
+
+def test_hartlap_factor_scales_each_vector_by_its_own_size():
+    """Each vector's likelihood information carries alpha(n_d); priors do not.
+
+    With N_s = 10 simulations the factor (N_s - n_d - 2)/(N_s - 1) is 4/9
+    for the four joint rows and 6/9 for the two xi rows. The new Map3
+    information is the difference of the two debiased matrices, so the
+    accounting identity still holds exactly.
+    """
+    factor = np.array([
+        [2.0, 0.0, 0.0, 0.0],
+        [1.1, 1.3, 0.0, 0.0],
+        [-0.4, 0.6, 1.7, 0.0],
+        [0.9, -0.3, 0.7, 1.2],
+    ])
+    covariance = factor @ factor.T
+    derivative = np.array([[1.0, 2.0], [-0.3, 1.0], [2.0, -0.7], [0.2, 1.4]])
+    names = ["amplitude", "alignment"]
+    kind = np.array(["xip", "map3", "xim", "map3"])
+    priors = {"alignment": 0.5}
+
+    # Step 1: the factor itself, and its refusal without enough simulations.
+    np.testing.assert_allclose(hartlap_factor(simulations=796, size=400), 394.0 / 795.0)
+    np.testing.assert_allclose(hartlap_factor(simulations=796, size=480), 314.0 / 795.0)
+    with pytest.raises(ValueError, match="N_s > n_d"):
+        hartlap_factor(simulations=6, size=4)
+
+    # Step 2: the two vectors scale by their own factors, priors stay fixed.
+    raw = compare_information(derivatives=derivative, names=names, kind=kind,
+                              covariance=covariance, priors=priors)
+    debiased = compare_information(derivatives=derivative, names=names, kind=kind,
+                                   covariance=covariance, priors=priors, simulations=10)
+    assert debiased["hartlap_joint"] == 4.0 / 9.0
+    assert debiased["hartlap_two_point"] == 6.0 / 9.0
+    assert raw["hartlap_joint"] == raw["hartlap_two_point"] == 1.0
+    np.testing.assert_allclose(debiased["fisher_joint_likelihood"],
+                               4.0 / 9.0 * raw["fisher_joint_likelihood"])
+    np.testing.assert_allclose(debiased["fisher_two_point_likelihood"],
+                               6.0 / 9.0 * raw["fisher_two_point_likelihood"])
+    np.testing.assert_array_equal(debiased["fisher_prior"], raw["fisher_prior"])
+    np.testing.assert_allclose(
+        debiased["fisher_two_point_likelihood"]
+        + debiased["fisher_conditional_three_point"],
+        debiased["fisher_joint_likelihood"], rtol=1.0e-14, atol=0.0)
+
+    # Step 3: fisher_matrix applies the same factor before its priors, and
+    # refuses simulations for a supplied precision.
+    single = fisher_matrix(derivatives=derivative, names=names,
+                           covariance=covariance, priors=priors, simulations=10)
+    np.testing.assert_allclose(single, debiased["fisher_joint"])
+    with pytest.raises(ValueError, match="supplied precision"):
+        fisher_matrix(derivatives=derivative, names=names,
+                      precision=np.linalg.inv(covariance), simulations=10)
+    with pytest.raises(ValueError, match="supplied precision"):
+        compare_information(derivatives=derivative, names=names, kind=kind,
+                            precision=np.linalg.inv(covariance), simulations=10)
 
 
 def test_official_emulator_fisher_compresses_after_scoring(tmp_path):

@@ -303,7 +303,16 @@ The full squared distance is
 Here $C$ is the fixed joint covariance. Retain its cross block. The
 companion intrinsic-alignment note derives how this distance separates
 into a two-point contribution and the additional conditional three-point
-contribution. A large distance identifies model sensitivity, not a
+contribution. Because $C$ is estimated from $N_s=796$ simulations, its
+inverse overestimates the precision, and every distance and Fisher matrix
+in the notebook is multiplied by the Hartlap factor~\cite{hartlap} of its
+own vector,
+\begin{equation}
+ \alpha(n_d)=\frac{N_s-n_d-2}{N_s-1},
+\end{equation}
+which is 0.496 for the 400 two-point rows and 0.395 for all 480 rows. The
+companion note explains why the wider finite-simulation posterior width
+is not applied as well. A large distance identifies model sensitivity, not a
 parameter bias after fitting. Estimating a fitted bias would require
 projecting the difference onto the allowed parameter responses.
 
@@ -339,22 +348,26 @@ clipping a Gaussian contour and calling it a new Fisher result. A bounded
 inference calculation must use the same physical continuation and priors.
 
 \paragraph{The executed five-parameter result.}
-Adding the aperture rows tightens every varied coordinate. The marginalized
-joint-to-two-point error ratios printed by the notebook are 0.720 for the
-sampled amplitude, 0.838 for $p_M$, 0.837 for $p_\eta$, 0.844 for $A_1$
-and 0.858 for $A_2$, and the feedback-pair figure of merit rises from 2.24
-to 3.17. Halving every derivative step changes the five marginalized errors
-by at most $4.2\times10^{-5}$ in relative terms (the $p_\eta$ error).
+Adding the aperture rows tightens every varied coordinate. With each
+vector's Hartlap factor applied, the marginalized joint-to-two-point error
+ratios printed by the notebook are 0.809 for the sampled amplitude, 0.939
+for $p_M$, 0.938 for $p_\eta$, 0.946 for $A_1$ and 0.962 for $A_2$, and
+the feedback-pair figure of merit rises from 1.10 to 1.23. Halving every
+derivative step changes the five marginalized errors by at most
+$5.8\times10^{-5}$ in relative terms (the sampled-amplitude error).
 Replacing the default neutrino prescription by \texttt{cold\us on\us total}
-changes the two figures of merit by at most $2.9\times10^{-6}$ in relative
+changes the two figures of merit by at most $1.5\times10^{-5}$ in relative
 terms. Among the continuation
 alternatives, the high-$k$ anchor case moves the most: its mean shifts by
-$\Delta\chi^2=0.043$ for the joint rows, and its feedback-pair figures of
-merit become 2.30 and 3.25. The boundary check finds the $p_M$ local
-one-sigma interval, 13.51 to 14.49, inside the declared box, while the
-$p_\eta$ interval, $-0.98$ to $0.38$, crosses the declared bounds
-$-0.69$ and $0.19$ on both sides: the local Gaussian error is not a
-bounded posterior interval for $p_\eta$.
+$\Delta\chi^2=0.017$ for the joint rows, and its feedback-pair figures of
+merit become 1.13 and 1.26. The additional three-point distance of the
+low-$k$ anchor case is $-3.9\times10^{-10}$: the difference of the two
+debiased distances can come out slightly negative when the aperture rows
+add almost nothing. The boundary check finds the $p_M$ local one-sigma
+interval, 13.21 to 14.79, inside the declared box, while the $p_\eta$
+interval, $-1.39$ to $0.79$, crosses the declared bounds $-0.69$ and
+$0.19$ on both sides: the local Gaussian error is not a bounded posterior
+interval for $p_\eta$.
 
 \paragraph{Checks needed before a scientific conclusion.}
 Compare full derivatives at both step sizes and at refined response
@@ -382,5 +395,9 @@ shear statistics for the Dark Energy Survey: Methods and simulated analysis},
 \bibitem{burger} P. A. Burger et al., \emph{Euclid: An emulator for baryonic
 effects on the matter bispectrum},
 \href{https://arxiv.org/abs/2506.18974}{arXiv:2506.18974}.
+\bibitem{hartlap} J. Hartlap, P. Simon and P. Schneider, \emph{Why your model
+parameter confidences might be too optimistic. Unbiased estimation of the
+inverse covariance matrix},
+\href{https://arxiv.org/abs/astro-ph/0608064}{arXiv:astro-ph/0608064}.
 \end{thebibliography}
 \end{document}

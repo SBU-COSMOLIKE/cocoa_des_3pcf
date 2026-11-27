@@ -34,8 +34,11 @@ def finite_sign_pair_separation(first, second, covariance):
     for model in ("nla", "tatt"):
         means[model + "_positive"] = first["mean"]
         means[model + "_negative"] = second["mean"]
+    # The latent covariances here are exact, not simulation estimates, so
+    # the notebook's Hartlap factor is switched off: simulations=None.
     namespace = dict(np=np, cnu=cnu, sign_means=means,
-                     row_kind=first["row_kind"], covariance=covariance)
+                     row_kind=first["row_kind"], covariance=covariance,
+                     simulations=None)
     exec(source, namespace)
     result = namespace["distance"]
     two = result["fisher_two_point_likelihood"][0, 0]
