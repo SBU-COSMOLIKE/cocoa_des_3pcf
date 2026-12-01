@@ -16,7 +16,7 @@ YAML selects both theory and likelihood:
 theory:
   camb:
     extra_args:
-      halofit_version: takahashi
+      halofit_version: mead2020
       dark_energy_model: ppf
   bihalofit: {}
 likelihood:

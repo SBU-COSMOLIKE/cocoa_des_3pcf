@@ -23,6 +23,7 @@ when each record was made.
 9. [BACCO Cobaya integration, 19 November 2026](#bacco)
 10. [Covariance build modes, 21 November 2026](#covariance_modes)
 11. [Shared growth definition and the EMUL2 route, 1 December 2026](#emul2_growth)
+12. [EMUL2 route accuracy on mead2020, 1 December 2026](#emul2_mead2020)
 
 ## Executed totals <a name="totals"></a>
 
@@ -288,3 +289,37 @@ These are regression and exit-status checks, not accuracy bounds or
 posterior results. Records above this one name the root-level
 `EXAMPLE_MCMC` and `EXAMPLE_NAUTILUS` files they ran; the sampler
 examples live under `mcmc/`, `min/`, `prof/` and `post/`.
+
+## EMUL2 route accuracy on mead2020, 1 December 2026 <a name="emul2_mead2020"></a>
+
+The CAMB examples run `halofit_version: mead2020` with `nnu: 3.046` and
+`standard_neutrino_neff: 3.046`, and the EMUL2 examples read the
+`w0wa_mead2020` matter-power emulator, so both routes model the
+nonlinear power with HMCode2020. The synthetic data vectors of cases 3
+to 5 were regenerated at these settings
+(`scripts/make_synthetic_datavectors.py`), and their fiducial chi-square
+references are 0 exactly.
+
+The study [emul2_route_accuracy.py](studies/emul2_route_accuracy.py)
+evaluates each case on the CAMB route (`EXAMPLE_EVALUATE<n>.yaml`) and
+on the shipped EMUL2 sampler route (`mcmc/EXAMPLE_EMUL2_MCMC<n>.yaml`,
+with its support cuts) and scores the prediction difference as
+$`\Delta\chi^2=\delta^{\mathsf T}C^{-1}\delta`$, where $`\delta`$ is the
+difference between the two predictions after mask and compression and
+$`C`$ the project covariance. The committed record is
+[emul2_route_accuracy.json](studies/results/emul2_route_accuracy.json),
+and `test_emul2_route_accuracy.py` reruns the points and requires every
+value below 0.2:
+
+| Point | $`\Delta\chi^2`$ (EMUL2 vs CAMB) |
+|---|---|
+| Case 1 fiducial (observed data, published setup) | 0.0062 |
+| Case 2 fiducial | 0.043 |
+| Case 3 fiducial (NLA synthetic) | 0.043 |
+| Case 4 fiducial (TATT synthetic) | 0.041 |
+| Case 5 fiducial (TATT synthetic) | 0.013 |
+| Case 3 at $`H_0=62`$, $`\Omega_m=0.34`$, $`10^9A_s=1.6`$, $`n_s=0.99`$ | 0.021 |
+| Case 3 at $`H_0=78`$, $`\Omega_m=0.24`$, $`10^9A_s=2.6`$, $`n_s=0.93`$, $`\Omega_b=0.055`$ | 0.018 |
+
+These are route-equivalence measurements at fixed points, not accuracy
+bounds on a posterior.

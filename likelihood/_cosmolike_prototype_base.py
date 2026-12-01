@@ -167,8 +167,10 @@ class _cosmolike_prototype_base(DataSetLikelihood):
       use_emulator     = 0: CAMB computes every theory input; 2: the EMUL2
                          route, trained emulators in place of CAMB
                          (emulbaosn: H(z) and the comoving distance;
-                         emulmps: the linear matter power, sigma8(z) and
-                         the nonlinear matter power from the mead2020
+                         emulmps: the linear matter power, the linear
+                         cold (baryon + CDM) power through its
+                         cold_power: eisenstein_hu conversion, sigma8(z)
+                         and the nonlinear matter power from the mead2020
                          (HMcode) emulator, matched by a mead2020 CAMB
                          baseline in the examples); no CAMB product
                          is requested
@@ -177,10 +179,10 @@ class _cosmolike_prototype_base(DataSetLikelihood):
                          likelihood prints no data vector either way
       growth_k         = wavenumber [1/Mpc] at which the growth factor
                          D(z) = sqrt(P_lin(z, k)/P_lin(0, k)) is read;
-                         fixed at the 0.05 default (the lsst_y1 value)
-                         unless joint_shear.yaml declares the key. The
-                         bihalofit theory block reads the same growth
-                         through its own growth_k option
+                         joint_shear.yaml declares 0.05 (the lsst_y1
+                         value). The bihalofit theory block reads the
+                         same growth through its own growth_k option;
+                         keep the two keys equal
     """
 
     def initialize(self, probe):
@@ -546,10 +548,11 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         names a product; the value fixes the redshift grid and options:
         As, H0, omegam, omegab; sigma8_z at z = 0; Hubble on z_interp_2D and
         comoving_radial_distance on z_interp_1D; Pk_interpolator, the
-        linear and nonlinear total-matter P(k, z); with use_emulator = 0
-        also omnuh2, the three Omega_X(z) density fractions on
-        z_interp_2D and the linear cold (baryon + CDM, "delta_nonu")
-        P(k, z); with use_emulator = 2 mnu instead; matter_bispectrum, the custom
+        linear and nonlinear total-matter P(k, z); the linear cold
+        (baryon + CDM, "delta_nonu") P(k, z) in both routes; with
+        use_emulator = 0 also omnuh2 and the three Omega_X(z) density
+        fractions on z_interp_2D; with use_emulator = 2 mnu instead;
+        matter_bispectrum, the custom
         block's bispectrum table (set_cosmo_related documents its axes);
         when external_baryon_response is on, the paired baryonic
         responses R_P and R_B; and, when external_baryon_suppression is

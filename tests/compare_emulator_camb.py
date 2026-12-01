@@ -157,6 +157,9 @@ def main(*, fisher=False):
                         help="log2 bounded-Fisher proposals per repetition")
     parser.add_argument("--advisory", action="store_true",
                         help="Report error sizes; fail only incomplete calculations")
+    parser.add_argument("--matter-power-only", action="store_true",
+                        help="Diagnostic, never a pass/fail: emulate the matter power "
+                             "alone, with CAMB background and sigma8")
     parser.add_argument("--local-points", type=Path,
                         default=None,
                         help="Replace the default bounded-Fisher local points")
@@ -256,7 +259,7 @@ def main(*, fisher=False):
             configuration=configuration,
             get_precision=get_precision,
             select_vector=ci.select_joint_data_vector,
-            use_emulator_switch=False,
+            use_emulator_switch=not args.matter_power_only,
             candidate_extra_args={
                 "cold_power": "eisenstein_hu",
                 "cold_neutrino_species": 1,
