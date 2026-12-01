@@ -32,6 +32,7 @@ Run once from projects/des_3pcf (a few seconds):
 Rerun it only when an upstream FITS file changes.
 """
 
+import argparse
 import configparser
 from pathlib import Path
 import sys
@@ -63,10 +64,17 @@ NZ_SOURCE_BIN_WIDTH = 0.01
 # FITS readers (only this script reads FITS; the likelihood reads ASCII)
 # ---------------------------------------------------------------------------
 def _columns(table, names, extension):
-    """Raise ValueError if the table lacks one of the named columns."""
+    """Raise ValueError if the table lacks one of the named columns.
+
+    Arguments:
+      table = a FITS binary-table data object (hdu.data).
+      names = the column names the caller is about to read.
+      extension = the FITS extension name, used in the error message.
+    """
     for name in names:
         if name not in table.names:
-            raise ValueError(f"{extension} lacks {name}; supply a labeled measurement table.")
+            raise ValueError(
+                f"{extension} lacks {name}; supply a labeled measurement table.")
 
 
 def _angle_column(hdu, name, assumed_unit="arcmin"):
@@ -104,7 +112,11 @@ def read_measurement(two_point_path, aperture_path, nbin):
       (radians: xi lower/upper/centre, Map3 three radii) and values[n].
     """
     kinds, bins, angles, values = [], [], [], []
-    for path, extensions in ((two_point_path, ("xip", "xim")), (aperture_path, ("map3",))):
+    files = (
+        (two_point_path, ("xip", "xim")),
+        (aperture_path, ("map3",)),
+    )
+    for path, extensions in files:
         with fits.open(path, memmap=False) as hdus:
             for name in extensions:
                 hdu = hdus[name]
@@ -120,7 +132,8 @@ def read_measurement(two_point_path, aperture_path, nbin):
                 block[:, 1] = _bin_column(table, "BIN2", nbin)
                 if name == "map3":
                     block[:, 2] = _bin_column(table, "BIN3", nbin)
-                angle = np.column_stack([_angle_column(hdu, column) for column in columns])
+                angle = np.column_stack(
+                    [_angle_column(hdu, column) for column in columns])
                 value = np.asarray(table["VALUE"], dtype=np.float64)
                 if not np.all(np.isfinite(value)):
                     raise ValueError(f"{name}.VALUE must be finite.")
@@ -148,7 +161,8 @@ def read_covariance(path, kind):
         for index, (name, start) in enumerate(expected):
             if (str(image.header.get(f"NAME_{index}", "")).lower() != name
                     or image.header.get(f"STRT_{index}") != start):
-                raise ValueError(f"Covariance block {index} must be {name} starting at {start}.")
+                raise ValueError(
+                    f"Covariance block {index} must be {name} starting at {start}.")
         if f"NAME_{len(expected)}" in image.header:
             raise ValueError("Covariance contains extra blocks absent from the rows.")
         matrix = symmetric_matrix(image.data, name="Joint covariance", positive=True)
@@ -175,12 +189,14 @@ def read_sources(path, nbin, extension="nz_source"):
 # ---------------------------------------------------------------------------
 def check_geometry(kind, bins, angles):
     """Refuse FITS rows that differ from the rows rebuilt from the keys."""
-    edges = np.geomspace(THETA_MIN_ARCMIN, THETA_MAX_ARCMIN, N_THETA + 1) * ARCMIN_TO_RADIAN
+    edges = np.geomspace(THETA_MIN_ARCMIN, THETA_MAX_ARCMIN, N_THETA + 1)
+    edges = edges * ARCMIN_TO_RADIAN
     radii = np.asarray(MAP3_RADII_ARCMIN) * ARCMIN_TO_RADIAN
     rows = survey_rows(nbin=SOURCE_NTOMO, aperture_radii=radii, xi_edges=edges)
     xi = kind != "map3"
     if not (np.array_equal(rows.kind, kind) and np.array_equal(rows.bins, bins)):
-        raise ValueError("FITS row kinds or source bins differ from the dataset geometry.")
+        raise ValueError(
+            "FITS row kinds or source bins differ from the dataset geometry.")
     if not np.allclose(rows.angles[xi, :2], angles[xi, :2], rtol=1.0e-14, atol=0.0):
         raise ValueError("FITS xi bin edges differ from n_theta/theta_min/theta_max.")
     if not np.allclose(rows.angles[~xi], angles[~xi], rtol=1.0e-14, atol=0.0):
@@ -240,14 +256,22 @@ def write_moped_compression(mask):
     """
     source = OBSERVED / "moped/moped-moped-compress-2pt.txt"
     modes = np.loadtxt(source).T
-    edges = np.geomspace(THETA_MIN_ARCMIN, THETA_MAX_ARCMIN, N_THETA + 1) * ARCMIN_TO_RADIAN
+    edges = np.geomspace(THETA_MIN_ARCMIN, THETA_MAX_ARCMIN, N_THETA + 1)
+    edges = edges * ARCMIN_TO_RADIAN
     radii = np.asarray(MAP3_RADII_ARCMIN) * ARCMIN_TO_RADIAN
     rows = survey_rows(nbin=SOURCE_NTOMO, aperture_radii=radii, xi_edges=edges)
     selected = np.flatnonzero(mask)
     xi = selected[rows.kind[selected] != "map3"]
     aperture = selected[rows.kind[selected] == "map3"]
-    if modes.shape != (16, xi.size) or not np.array_equal(selected, np.concatenate((xi, aperture))):
-        raise ValueError("The MOPED file does not match the 227 cut xi rows.")
+    if modes.shape != (16, xi.size):
+        raise ValueError(
+            f"The MOPED file gives an array of shape {modes.shape} (modes, rows); "
+            f"expected (16, {xi.size}): 16 modes over the {xi.size} xi rows the cut "
+            "keeps. Check that the file is the DES Y3 MOPED compression.")
+    if not np.array_equal(selected, np.concatenate((xi, aperture))):
+        raise ValueError(
+            "The kept rows are not all xi rows followed by all Map3 rows; "
+            "block_diag(T, I) needs that order.")
 
     # block_diag(T, I): MOPED modes first, then every Map3 row unchanged.
     matrix = np.zeros((modes.shape[0] + aperture.size, selected.size))
@@ -266,8 +290,9 @@ def write_moped_compression(mask):
             "file": "data/moped/moped-moped-compress-2pt.txt",
             "git_blob_sha1": "ab60986ba020ff3a2e0d2e9202613a4cdfbab734",
             "layout": "block_diag(MOPED modes of the cut xi rows, identity on Map3)",
-            "training_covariance": "analytic DES Y3 cosmic-shear covariance "
-                                   "(2pt_NG_final_2ptunblind_02_24_21_wnz_covupdate.v2.fits)",
+            "training_covariance": (
+                "analytic DES Y3 cosmic-shear covariance "
+                "(2pt_NG_final_2ptunblind_02_24_21_wnz_covupdate.v2.fits)"),
             "covariance_training_independent": True,
             "mode_parameters": names,
         },
@@ -298,12 +323,16 @@ def main():
     """
     # Step 1: the observed and the simulated measurements.
     sets = {
-        "real": (OBSERVED / "dv/real_2pt_desy3_unblind_g2flip_matchElisa_2025Mar10.fits",
-                 OBSERVED / "dv/real_map3_desy3_unblind_scalecut3pcf_796simcov_2025Mar11.fits",
-                 OBSERVED / "covariance/xip_xim_map3_covariance_8ARCMINCUT_25Feb25.fits"),
-        "sim": (SIM / "dv/sim_2pt-NLA-cosmoCosmogrid-04Nov24.fits",
-                SIM / "dv/sim_map3_emu-NLA-cosmoCosmogrid-24FEBRUARY2025_WITH_COV.fits",
-                SIM / "covariance/xip_xim_map3_covariance_8ARCMINCUT_25Feb25.fits"),
+        "real": (
+            OBSERVED / "dv/real_2pt_desy3_unblind_g2flip_matchElisa_2025Mar10.fits",
+            OBSERVED / "dv/real_map3_desy3_unblind_scalecut3pcf_796simcov_2025Mar11.fits",
+            OBSERVED / "covariance/xip_xim_map3_covariance_8ARCMINCUT_25Feb25.fits",
+        ),
+        "sim": (
+            SIM / "dv/sim_2pt-NLA-cosmoCosmogrid-04Nov24.fits",
+            SIM / "dv/sim_map3_emu-NLA-cosmoCosmogrid-24FEBRUARY2025_WITH_COV.fits",
+            SIM / "covariance/xip_xim_map3_covariance_8ARCMINCUT_25Feb25.fits",
+        ),
     }
     covariances = {}
     rows = {}
@@ -329,14 +358,18 @@ def main():
     # Step 4: the processed source n(z) (demonstration/y3_demo_sources.fits,
     # made from the upstream nz_source table), "z n1 ... n4". Every row is a
     # histogram cell of width NZ_SOURCE_BIN_WIDTH centred on z.
-    z, low, high, sources = read_sources(DATA / "demonstration/y3_demo_sources.fits", SOURCE_NTOMO)
+    source_file = DATA / "demonstration/y3_demo_sources.fits"
+    z, low, high, sources = read_sources(source_file, SOURCE_NTOMO)
     half = 0.5 * NZ_SOURCE_BIN_WIDTH
     if not (np.allclose(low, z - half, rtol=0.0, atol=1.0e-15)
             and np.allclose(high, z + half, rtol=0.0, atol=1.0e-15)):
         raise ValueError("Source cells are not z -+ nz_source_bin_width / 2.")
     lines = []
     for index in range(z.size):
-        lines.append(" ".join(repr(float(v)) for v in (z[index], *sources[:, index])) + "\n")
+        row = [repr(float(z[index]))]
+        for value in sources[:, index]:
+            row.append(repr(float(value)))
+        lines.append(" ".join(row) + "\n")
     (DATA / "des_y3_source.nz").write_text("".join(lines))
     print("wrote data/des_y3_source.nz")
 
@@ -345,4 +378,6 @@ def main():
 
 
 if __name__ == "__main__":
+    # No options: --help prints this module's docstring without converting.
+    argparse.ArgumentParser(description=__doc__).parse_args()
     main()

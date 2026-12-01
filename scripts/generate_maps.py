@@ -1,14 +1,18 @@
 """Fit and generate a bounded GPTG shear-map pilot on the DES Y3 footprint.
 
 GPTG (general point-transformed Gaussian, Zhong et al., arXiv:2411.04759)
-makes a non-Gaussian convergence map kappa in three steps: draw a
-correlated Gaussian field on the sphere, apply one monotone function to
-the value of every pixel (the point transformation), and rescale to the
-physical amplitude. The Gaussian spectra are chosen so that the
-transformed field has the target convergence power. The shear maps then
-follow from kappa in harmonic space, and white shape noise is added per
-pixel. The footprint is the HEALPix pixel list of the downloaded CosmoGrid
-DES Y3 maps (chains/rafael/maps_cov_512_v2/indices_512.npy).
+makes a non-Gaussian convergence map kappa in three steps:
+
+  1. draw a correlated Gaussian field on the sphere;
+  2. apply one monotone function to the value of every pixel (the point
+     transformation);
+  3. rescale to the physical amplitude.
+
+The Gaussian spectra are chosen so that the transformed field has the
+target convergence power. The shear maps then follow from kappa in
+harmonic space, and white shape noise is added per pixel. The footprint
+is the HEALPix pixel list of the downloaded CosmoGrid DES Y3 maps
+(chains/rafael/maps_cov_512_v2/indices_512.npy).
 
 This is a research implementation of that method, not the authors'
 released code or fitted model. Its first calibration (the fit operation)
@@ -20,16 +24,20 @@ simulations on the basis of this fit.
 Dependencies: numpy, scipy, ducc0, PyYAML, astropy and astropy-healpix.
 Use one BLAS thread and between one and eight native transform workers
 (--workers; the command refuses more). Run from this folder:
+
   python generate_maps.py fit --runs 32
   python generate_maps.py generate --count 64
-The two commands are separate operations. Generated maps and fit products
-stay under the project's ignored chains/gptg_method directory.
+
+The two commands are separate operations. The generate operation only
+reproduces the original 64-map pilot; the ensemble entry point is
+scripts/generate_ensemble_mpi.py, which imports this module. Generated
+maps and fit products stay under the project's ignored chains/gptg_method
+directory.
 """
 
 import argparse
 import os
 from pathlib import Path
-import sys
 import time
 
 os.environ['OPENBLAS_NUM_THREADS'] = '1'
@@ -38,18 +46,30 @@ os.environ['MKL_NUM_THREADS'] = '1'
 # Preserve an explicit MPI/Slurm allocation when this module is imported.
 os.environ.setdefault('OMP_NUM_THREADS', '4')
 
+from astropy import units as u
+from astropy_healpix import HEALPix
 import ducc0
 import numpy as np
 from scipy.optimize import least_squares
+from scipy.sparse import csr_matrix
+from scipy.spatial import cKDTree
 from scipy.special import roots_hermitenorm, roots_legendre, ndtri, expit
 import yaml
 
 PROJECT = Path(__file__).resolve().parents[1]
 OUTPUT = PROJECT / 'chains' / 'gptg_method'
-# Reuse the identical aperture estimator that measure_covariance_maps.py
-# applies to the downloaded CosmoGrid DES Y3 maps.
-sys.path.insert(0, str(PROJECT / 'scripts'))
-from measure_covariance_maps import aperture_weights
+# First random seeds: the digits of arXiv 2411.04759 (the GPTG paper)
+# behind a leading 2 (this pilot), 3 (ensemble comparison group) or 4
+# (ensemble validation group). Map n of a group uses its start + n.
+PILOT_SEED_START = 241104759
+COMPARISON_SEED_START = 341104759
+VALIDATION_SEED_START = 441104759
+# Iterative harmonic solve (ducc0 pseudo_analysis) of every generator.
+# gpu_scalar_sht.solve's defaults equal these values numerically, but its
+# tolerance bounds the conjugate-gradient normal residual, a different
+# quantity from ducc0's epsilon, so the constants are not shared there.
+SOLVER_MAXITER = 30
+SOLVER_EPSILON = 1.e-6
 
 
 def transform(gaussian, parameters):
@@ -127,6 +147,118 @@ def spectra(first, second, ell, lmax):
     )/(2*np.arange(lmax+1)+1)
 
 
+def aperture_weights(indices, nside=512):
+    """Build the fixed tangential-shear weights without reading any map.
+
+    Equal-area HEALPix pixels approximate the angular integral. The Gaussian
+    Q filter is truncated at four aperture radii, retaining 99.698% of its
+    flat-sky radial weight. Disk counts reject footprint edges first; a
+    second check requires 99% of the truncated filter weight at both radii.
+    This also detects small mask holes near a filter's peak. The exact
+    retained weight is saved; missing pixels are never filled with zero.
+
+    Arguments:
+      indices = one-dimensional HEALPix RING pixel IDs at the given NSIDE.
+      nside = map resolution; the angular apertures stay fixed.
+    Returns:
+      first, second = sparse [128,npixel] matrices multiplying g1 and g2.
+      geometry = [64,5] center pixel ID, RA, Dec, two retained Q weights.
+    Raises:
+      ValueError if there are fewer than 64 sufficiently enclosed centers.
+    """
+    healpix = HEALPix(nside=nside, order="ring")
+    longitude, latitude = healpix.healpix_to_lonlat(healpix_index=indices)
+    ra = longitude.to_value(unit=u.rad)
+    dec = latitude.to_value(unit=u.rad)
+    xyz = np.column_stack((np.cos(dec) * np.cos(ra),
+                           np.cos(dec) * np.sin(ra), np.sin(dec)))
+    tree = cKDTree(data=xyz)
+    # 60 arcminutes is the larger aperture radius; four radii span 4 degrees.
+    radii = np.deg2rad([0.5, 1.0])
+    outer_angle = 4. * radii[-1]
+    chord = 2. * np.sin(outer_angle / 2.)
+    pixel_area = 4. * np.pi / (12 * nside**2)
+    expected_count = 2. * np.pi * (1. - np.cos(outer_angle)) / pixel_area
+    # Pick centers from geometry alone, before any covariance is inspected.
+    # The broad candidates follow the retained pixels' deterministic order.
+    candidates = np.linspace(0, len(indices) - 1, 2048, dtype=int)
+    enclosed = []
+    for index in candidates:
+        count = tree.query_ball_point(x=xyz[index], r=chord, return_length=True)
+        if count >= 0.99 * expected_count:
+            nearby = tree.query_ball_point(x=xyz[index], r=chord)
+            cosine = xyz[nearby] @ xyz[index]
+            angles = np.arccos(np.clip(cosine, -1., 1.))
+            covered = True
+            for radius in radii:
+                x = angles / radius
+                weight = pixel_area * x**2 * np.exp(-0.5 * x**2)
+                weight /= 4. * np.pi * radius**2
+                weight[x > 4.] = 0.
+                # Integral of x^3 exp(-x^2/2)/2 from zero to four: the
+                # weight of the filter truncated at 4R, 1 - 9 exp(-8) = 0.99698.
+                truncated_weight = 1. - 9. * np.exp(-8.)
+                if np.sum(a=weight) < 0.99 * truncated_weight:
+                    covered = False
+            if covered:
+                enclosed.append(index)
+    if len(enclosed) < 64:
+        raise ValueError("Fewer than 64 enclosed centers; inspect the footprint.")
+    positions = np.linspace(0, len(enclosed) - 1, 64, dtype=int)
+    centers = np.asarray(enclosed)[positions]
+    row_numbers = []
+    column_numbers = []
+    first_values = []
+    second_values = []
+    geometry = np.zeros(shape=(64, 5))
+    for center_number, center in enumerate(centers):
+        neighbors = tree.query_ball_point(x=xyz[center], r=chord)
+        neighbors = np.asarray(neighbors, dtype=int)
+        cosine = xyz[neighbors] @ xyz[center]
+        angle = np.arccos(np.clip(cosine, -1., 1.))
+        # Bearing is measured at each shear pixel, toward the aperture center.
+        # Using a bearing at the center instead would rotate the wrong basis.
+        east = np.column_stack((-np.sin(ra[neighbors]), np.cos(ra[neighbors]),
+                                np.zeros(shape=len(neighbors))))
+        north = np.column_stack((-np.sin(dec[neighbors]) * np.cos(ra[neighbors]),
+                                 -np.sin(dec[neighbors]) * np.sin(ra[neighbors]),
+                                 np.cos(dec[neighbors])))
+        east_projection = east @ xyz[center]
+        north_projection = north @ xyz[center]
+        tangent_length2 = east_projection**2 + north_projection**2
+        not_center = angle > 1.e-7
+        cos2 = np.zeros(shape=len(neighbors))
+        sin2 = np.zeros(shape=len(neighbors))
+        cos2[not_center] = (east_projection[not_center]**2
+                           - north_projection[not_center]**2)
+        cos2[not_center] /= tangent_length2[not_center]
+        sin2[not_center] = 2. * east_projection[not_center]
+        sin2[not_center] *= north_projection[not_center]
+        sin2[not_center] /= tangent_length2[not_center]
+        geometry[center_number, :3] = [indices[center],
+                                       np.rad2deg(ra[center]), np.rad2deg(dec[center])]
+        for radius_index, radius in enumerate(radii):
+            x = angle / radius
+            weight = pixel_area * x**2 * np.exp(-0.5 * x**2)
+            weight /= 4. * np.pi * radius**2
+            weight[x > 4.] = 0.
+            weight[~not_center] = 0.
+            geometry[center_number, 3 + radius_index] = np.sum(a=weight)
+            used = weight > 0.
+            count = np.count_nonzero(a=used)
+            # [row] * count is a Python list holding this sparse-matrix row
+            # number once per retained pixel: each retained pixel of this
+            # aperture adds one (row, pixel column, weight) triple below.
+            row_numbers.extend([radius_index * 64 + center_number] * count)
+            column_numbers.extend(neighbors[used])
+            first_values.extend(-weight[used] * cos2[used])
+            second_values.extend(-weight[used] * sin2[used])
+    shape = (128, len(indices))
+    first = csr_matrix((first_values, (row_numbers, column_numbers)), shape=shape)
+    second = csr_matrix((second_values, (row_numbers, column_numbers)), shape=shape)
+    return first, second, geometry
+
+
 def setup(lmax, nside=512, indices=None, index_nside=512):
     """Set geometry and retain the same footprint when pixels are refined.
 
@@ -185,33 +317,37 @@ def pseudo_modes(shear, indices, geometry, lmax, workers, second_sign=1.):
     ) * (4*np.pi/maps.shape[-1])
 
 
-def fit(args):
-    """Fit an initial generator, then leave its accuracy to forward tests.
+def nearest_psd(matrices):
+    """Clip negative eigenvalues: the nearest positive-semidefinite matrices.
 
-    One cut and one draw are used from each selected run. The approximate
-    E-minus-B power removes isotropic noise and some mask leakage; it is
-    not an exact pseudo-Cl deconvolution. Quantile fits use a filtered,
-    masked E reconstruction. Their parameters are initial estimates of
-    a forward model, not measurements of a noiseless convergence PDF.
+    Arguments:
+      matrices = array [n, k, k] of symmetric matrices.
+    Returns:
+      the rebuilt array [n, k, k], same shape.
     """
-    OUTPUT.mkdir(
-        parents=True,
-        exist_ok=True,
-    )
-    indices, geometry, ell, factor, nodes, weights = setup(lmax=args.lmax)
-    first_weight, second_weight, centers = aperture_weights(indices=indices)
-    paths = sorted((PROJECT/'chains/rafael/maps_cov_512_v2').glob(
-        'ShearMaps_DESY3_run_*_ncut0_nreal0.npy'
-    ))[:args.runs]
-    if len(paths) != args.runs:
-        raise ValueError('The requested number of complete primary maps is unavailable.')
-    spectrum = np.zeros((2, 4, 4, args.lmax+1))
+    eigenvalues, eigenvectors = np.linalg.eigh(matrices)
+    clipped = np.maximum(eigenvalues, 0.)
+    return (eigenvectors * clipped[:, None, :]) @ eigenvectors.swapaxes(-1, -2)
+
+
+def measure_fit_inputs(paths, indices, geometry, ell, factor, lmax, workers,
+                       sign, first_weight, second_weight, centers):
+    """Measure the pseudo-spectra, convergence proxies and apertures of each map.
+
+    Arguments:
+      paths = the primary map files; indices, geometry, ell, factor = setup().
+      lmax, workers, sign = the --lmax, --workers and --second-sign options.
+      first_weight, second_weight, centers = aperture_weights().
+    Returns:
+      (spectrum[2, 4, 4, lmax+1], reconstruction, apertures): the mean E
+      and B pseudo-spectra, and per map the smoothed convergence values at
+      the aperture centers and the aperture values.
+    """
+    spectrum = np.zeros((2, 4, 4, lmax+1))
     reconstruction = []
     apertures = []
-    timing = time.monotonic()
     # Sample geometry, not map amplitudes, to choose reconstruction pixels.
     sample_pixels = centers[:, 0].astype(int)
-    sign = args.second_sign
     for run, path in enumerate(paths):
         shear = np.load(
             file=path,
@@ -224,8 +360,8 @@ def fit(args):
                 shear=shear[source],
                 indices=indices,
                 geometry=geometry,
-                lmax=args.lmax,
-                workers=args.workers,
+                lmax=lmax,
+                workers=workers,
                 second_sign=sign,
             )
             modes.append(result)
@@ -237,8 +373,8 @@ def fit(args):
             convergence = ducc0.sht.synthesis(
                 alm=result[:1]*inverse_factor*smooth,
                 spin=0,
-                lmax=args.lmax,
-                nthreads=args.workers,
+                lmax=lmax,
+                nthreads=workers,
                 **geometry,
             )
             proxy.append(convergence[0, sample_pixels])
@@ -246,7 +382,7 @@ def fit(args):
         for i in range(4):
             for j in range(i, 4):
                 for parity in range(2):
-                    value = spectra(modes[i, parity], modes[j, parity], ell, args.lmax)
+                    value = spectra(modes[i, parity], modes[j, parity], ell, lmax)
                     spectrum[parity, i, j] += value
                     if i != j:
                         spectrum[parity, j, i] += value
@@ -255,22 +391,39 @@ def fit(args):
         apertures.append(aperture.T.reshape(4, 2, 64))
         print('fit map', run+1, '/', len(paths), flush=True)
     spectrum /= len(paths)
-    np.savez_compressed(
-        OUTPUT/'fit_measurements.npz',
-        pseudo_cl=spectrum,
-        reconstruction=reconstruction,
-        aperture=apertures,
-        centers=centers,
-    )
+    return spectrum, reconstruction, apertures
+
+
+def deconvolve_spectra(spectrum, pixel_count, lmax):
+    """Turn the mean pseudo-spectra into target convergence spectra and noise.
+
+    Arguments:
+      spectrum = [2, 4, 4, lmax+1] mean E and B pseudo-spectra.
+      pixel_count = number of footprint pixels at NSIDE 512.
+      lmax = the harmonic cutoff.
+    Returns:
+      (cl[lmax+1, 4, 4], sigma_noise[4], change): the repaired target
+      spectra, the per-pixel noise sigma of each source bin, and the
+      relative size of the positive-semidefinite repair.
+    """
     # The mask approximation below is only an initial spectrum estimate.
     # The later forward measurement uses the actual mask again and reports
     # its mismatch instead of declaring this deconvolution exact.
-    fsky = len(indices)/(12*512**2)
-    multipoles = np.arange(args.lmax+1)
-    band_edges = np.unique(np.geomspace(10, args.lmax+1, 18).astype(int))
-    cl = np.zeros((args.lmax+1, 4, 4))
+    fsky = pixel_count/(12*512**2)
+    multipoles = np.arange(lmax+1)
+    # Up to 17 bands with log-spaced integer edges from ell = 10 to lmax
+    # (np.unique merges duplicated integer edges at low ell). Band averages
+    # smooth the mask-induced mode coupling before the spectra are
+    # interpolated back to every ell; no convergence test of the edge
+    # count 18 is recorded in the repository.
+    band_edges = np.unique(np.geomspace(10, lmax+1, 18).astype(int))
+    cl = np.zeros((lmax+1, 4, 4))
     sigma_noise = np.zeros(4)
-    high = multipoles >= int(.75*args.lmax)
+    # The noise level is read from the top quarter of the multipole range,
+    # where the masked B-mode pseudo-spectrum is closest to the flat white
+    # noise N_ell = Omega_pix sigma_n^2 (notes/gptg_simulations); no
+    # convergence test of the 0.75 fraction is recorded in the repository.
+    high = multipoles >= int(0.75*lmax)
     pixel_area = 4*np.pi/(12*512**2)
     for i in range(4):
         white_noise = np.average(spectrum[1, i, i, high], weights=2*multipoles[high]+1)
@@ -292,85 +445,140 @@ def fit(args):
     cl[:2] = 0.
     # Sampling and the approximate mask correction can make cross-spectra
     # incompatible. Record the PSD projection instead of hiding its size.
-    eigenvalues, eigenvectors = np.linalg.eigh(cl)
-    repaired = (eigenvectors*np.maximum(
-        eigenvalues,
-        0.,
-    )[:, None, :]) @ eigenvectors.swapaxes(
-        -1,
-        -2,
-    )
+    repaired = nearest_psd(cl)
     change = np.linalg.norm(repaired-cl)/np.linalg.norm(cl)
-    cl = repaired
+    return repaired, sigma_noise, change
+
+
+def quantile_residual(values, quantiles, gaussian_quantiles, nodes, weights):
+    """Return the quantile misfit plus a penalty on negative slopes.
+
+    The first block compares the normalized transform at the
+    Gaussian quantiles with the measured quantiles; the second is
+    20 times every negative slope on a wide grid, so a fit that
+    turns over in a tail costs more than a small quantile error.
+    """
+    predicted = normalized_transform(gaussian_quantiles, values, nodes, weights)
+    tail_slope = transform_slope_sign(np.linspace(-40., 40., 321), values)
+    return np.concatenate([predicted-quantiles,
+                           20.*np.minimum(tail_slope, 0.)])
+
+
+def four_parameter_residual(values, quantiles, gaussian_quantiles, nodes,
+                            weights):
+    """Return the quantile misfit of the four-parameter family.
+
+    values = (a1, a2, x0, t); b is inserted as zero, so the
+    five-parameter transform evaluates the restricted family.
+    """
+    full = np.array([values[0], values[1], 0., values[2], values[3]])
+    predicted = normalized_transform(gaussian_quantiles, full, nodes, weights)
+    return predicted-quantiles
+
+
+def fit_point_transform(observed, probabilities, nodes, weights):
+    """Fit the point transformation of one source bin to its quantiles.
+
+    Arguments:
+      observed = the reconstructed convergence values of one source bin.
+      probabilities = the cumulative probabilities of the fitted quantiles.
+      nodes, weights = the Gaussian quadrature of setup().
+    Returns:
+      (parameters[5], family, rms): the chosen (a1, a2, b, x0, t), the
+      name of the fitted family and the quantile misfit RMS.
+    """
     # Quantiles rank the reconstructed convergence values. Because a
     # monotone transform preserves ranks, its value at a Gaussian quantile
     # predicts the corresponding output quantile. The fitted distribution
     # is a noisy/smoothed proxy, not a recovered noiseless convergence PDF.
-    probabilities = np.linspace(.02, .98, 49)
     gaussian_quantiles = ndtri(probabilities)
+    observed = (observed-observed.mean())/observed.std()
+    quantiles = np.quantile(observed, probabilities)
+    result = least_squares(
+        fun=quantile_residual,
+        x0=[0.2, 0.15, 0.05, 0., 1.],
+        bounds=([0.005, 0.005, 0., -3., 0.2], [1.5, 1.5, 1., 3., 4.]),
+        max_nfev=300,
+        args=(quantiles, gaussian_quantiles, nodes, weights),
+    )
+    chosen = result.x
+    family = 'five-parameter'
+    if np.min(transform_slope_sign(np.linspace(-40., 40., 4001), chosen)) < -1.e-8:
+        # The same paper also gives a four-parameter family with b = 0.
+        # Its logarithmic derivative interpolates between positive a1
+        # and a2, making it monotone for every real Gaussian input.
+        # Record this model restriction; do not hide a turnover by
+        # clipping generated tail values after drawing a map.
+        four = least_squares(
+            fun=four_parameter_residual,
+            x0=[0.15, 0.15, 0., 1.],
+            bounds=([0.005, 0.005, -3., 0.2], [1.5, 1.5, 3., 4.]),
+            max_nfev=300,
+            args=(quantiles, gaussian_quantiles, nodes, weights),
+        )
+        chosen = np.array([four.x[0], four.x[1], 0., four.x[2], four.x[3]])
+        family = 'four-parameter; b fixed to zero for global monotonicity'
+    error = normalized_transform(gaussian_quantiles, chosen, nodes, weights)
+    error = error-quantiles
+    rms = float(np.sqrt(np.mean(error**2)))
+    return chosen, family, rms
+
+
+def fit(args):
+    """Fit an initial generator, then leave its accuracy to forward tests.
+
+    One cut and one draw are used from each selected run. The approximate
+    E-minus-B power removes isotropic noise and some mask leakage; it is
+    not an exact pseudo-Cl deconvolution. Quantile fits use a filtered,
+    masked E reconstruction. Their parameters are initial estimates of
+    a forward model, not measurements of a noiseless convergence PDF.
+    """
+    OUTPUT.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+    indices, geometry, ell, factor, nodes, weights = setup(lmax=args.lmax)
+    first_weight, second_weight, centers = aperture_weights(indices=indices)
+    folder = PROJECT/'chains/rafael/maps_cov_512_v2'
+    paths = sorted(folder.glob('ShearMaps_DESY3_run_*_ncut0_nreal0.npy'))[:args.runs]
+    if len(paths) != args.runs:
+        raise ValueError(
+            f'Requested {args.runs} primary maps; found {len(paths)} in '
+            f'{folder}; download more runs or lower --runs.')
+    timing = time.monotonic()
+    sign = args.second_sign
+    spectrum, reconstruction, apertures = measure_fit_inputs(
+        paths=paths,
+        indices=indices,
+        geometry=geometry,
+        ell=ell,
+        factor=factor,
+        lmax=args.lmax,
+        workers=args.workers,
+        sign=sign,
+        first_weight=first_weight,
+        second_weight=second_weight,
+        centers=centers,
+    )
+    np.savez_compressed(
+        OUTPUT/'fit_measurements.npz',
+        pseudo_cl=spectrum,
+        reconstruction=reconstruction,
+        aperture=apertures,
+        centers=centers,
+    )
+    cl, sigma_noise, change = deconvolve_spectra(spectrum, len(indices), args.lmax)
+    probabilities = np.linspace(0.02, 0.98, 49)
     parameters = []
     fit_residuals = []
     fitted_family = []
     for source in range(4):
         observed = np.asarray(reconstruction)[:, source].ravel()
-        observed = (observed-observed.mean())/observed.std()
-        quantiles = np.quantile(observed, probabilities)
-        def residual(values):
-            """Return the quantile misfit plus a penalty on negative slopes.
-
-            The first block compares the normalized transform at the
-            Gaussian quantiles with the measured quantiles; the second is
-            20 times every negative slope on a wide grid, so a fit that
-            turns over in a tail costs more than a small quantile error.
-            """
-            predicted = normalized_transform(gaussian_quantiles, values, nodes, weights)
-            tail_slope = transform_slope_sign(np.linspace(-40., 40., 321), values)
-            return np.concatenate([predicted-quantiles,
-                                   20.*np.minimum(tail_slope, 0.)])
-        result = least_squares(
-            fun=residual,
-            x0=[.2, .15, .05, 0., 1.],
-            bounds=([.005, .005, 0., -3., .2], [1.5, 1.5, 1., 3., 4.]),
-            max_nfev=300,
-        )
-        chosen = result.x
-        family = 'five-parameter'
-        if np.min(transform_slope_sign(np.linspace(-40., 40., 4001), chosen)) < -1.e-8:
-            # The same paper also gives a four-parameter family with b = 0.
-            # Its logarithmic derivative interpolates between positive a1
-            # and a2, making it monotone for every real Gaussian input.
-            # Record this model restriction; do not hide a turnover by
-            # clipping generated tail values after drawing a map.
-            def four_residual(values):
-                """Return the quantile misfit of the four-parameter family.
-
-                values = (a1, a2, x0, t); b is inserted as zero, so the
-                five-parameter transform evaluates the restricted family.
-                """
-                full = np.array([values[0], values[1], 0., values[2], values[3]])
-                return normalized_transform(
-                    gaussian_quantiles,
-                    full,
-                    nodes,
-                    weights,
-                )-quantiles
-            four = least_squares(
-                fun=four_residual,
-                x0=[.15, .15, 0., 1.],
-                bounds=([.005, .005, -3., .2], [1.5, 1.5, 3., 4.]),
-                max_nfev=300,
-            )
-            chosen = np.array([four.x[0], four.x[1], 0., four.x[2], four.x[3]])
-            family = 'four-parameter; b fixed to zero for global monotonicity'
+        chosen, family, rms = fit_point_transform(observed, probabilities,
+                                                  nodes, weights)
         parameters.append(chosen)
         fitted_family.append(family)
-        error = normalized_transform(
-            gaussian_quantiles,
-            chosen,
-            nodes,
-            weights,
-        )-quantiles
-        fit_residuals.append(float(np.sqrt(np.mean(error**2))))
+        fit_residuals.append(rms)
     np.savez_compressed(
         OUTPUT/'calibration.npz',
         cl_target=cl,
@@ -412,15 +620,17 @@ def gaussian_spectra(cl, parameters, nodes, weights):
     # Orthonormal Hermite coefficients convert a correlated Gaussian
     # expectation into sum_n a_in*a_jn*rho**n. This avoids reevaluating a
     # two-dimensional integral for every angular separation and bin pair.
+    # The series is truncated at degree 64: the convergence check of
+    # notes/gptg_simulations ("Separate numerical checks from physical
+    # matching") finds that the 64-term relation agrees with direct
+    # bivariate quadrature within 5.9e-12 at the checked correlations and
+    # that extending to 96 terms changes it by less than 4.5e-13.
     hermite = np.empty((65, len(nodes)))
     hermite[0] = 1.
     hermite[1] = nodes
     for degree in range(1, 64):
-        hermite[degree+1] = (nodes*hermite[degree]-np.sqrt(
-            degree,
-        )*hermite[degree-1])/np.sqrt(
-            degree+1,
-        )
+        previous_term = np.sqrt(degree)*hermite[degree-1]
+        hermite[degree+1] = (nodes*hermite[degree]-previous_term)/np.sqrt(degree+1)
     coefficients = []
     for values in parameters:
         if np.min(transform_slope_sign(np.linspace(-40., 40., 4001), values)) < -1.e-8:
@@ -433,6 +643,10 @@ def gaussian_spectra(cl, parameters, nodes, weights):
     # spectral matrices must also permit a joint four-bin Gaussian draw.
     mu, quadrature = roots_legendre(2*lmax+2)
     legendre = np.polynomial.legendre.legvander(mu, lmax)
+    # The relation sum_n a_in*a_jn*rho**n is tabulated on 8193 evenly
+    # spaced correlations (spacing 2/8192) and inverted below by linear
+    # interpolation (np.interp); no convergence test of this grid density
+    # is recorded in the repository.
     rho = np.linspace(-1., 1., 8193)
     latent = np.zeros_like(cl)
     for i in range(4):
@@ -453,14 +667,7 @@ def gaussian_spectra(cl, parameters, nodes, weights):
             gaussian = np.interp(target, relation, rho)
             latent[:, i, j] = 2*np.pi*(legendre.T @ (quadrature*gaussian))
             latent[:, j, i] = latent[:, i, j]
-    eigenvalues, eigenvectors = np.linalg.eigh(latent)
-    repaired = (eigenvectors*np.maximum(
-        eigenvalues,
-        0.,
-    )[:, None, :]) @ eigenvectors.swapaxes(
-        -1,
-        -2,
-    )
+    repaired = nearest_psd(latent)
     correction = np.linalg.norm(repaired-latent)/np.linalg.norm(latent)
     latent = repaired
     diagonal = np.einsum('l,lii->i', (2*np.arange(lmax+1)+1)/(4*np.pi), latent)
@@ -544,8 +751,8 @@ def generate(args):
                 spin=0,
                 lmax=lmax,
                 nthreads=args.workers,
-                maxiter=30,
-                epsilon=1.e-6,
+                maxiter=SOLVER_MAXITER,
+                epsilon=SOLVER_EPSILON,
                 **geometry,
             )
             if result[1] not in (1, 2):
@@ -605,42 +812,54 @@ def generate(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation', choices=['fit', 'generate'])
+    parser.add_argument(
+        'operation',
+        choices=['fit', 'generate'],
+        help='fit: calibrate from the downloaded maps; generate: draw pilot maps.',
+    )
     parser.add_argument(
         '--runs',
         type=int,
         default=32,
+        help='fit: number of downloaded primary maps (cut 0, draw 0) to use.',
     )
     parser.add_argument(
         '--count',
         type=int,
         default=64,
+        help='generate: number of pilot maps to draw.',
     )
     parser.add_argument(
         '--lmax',
         type=int,
         default=1024,
+        help='fit: harmonic cutoff; generate reads it from calibration.yaml.',
     )
     parser.add_argument(
         '--workers',
         type=int,
         default=4,
+        help='Native ducc0 transform threads, one to eight.',
     )
     parser.add_argument(
         '--seed',
         type=int,
-        default=241104759,
+        default=PILOT_SEED_START,
+        help='generate: first random seed; map n uses seed + n. Default: the '
+             'digits of arXiv 2411.04759 behind a leading 2.',
     )
     parser.add_argument(
         '--second-sign',
         type=float,
         choices=[-1., 1.],
         default=1.,
+        help='fit: sign applied to the second shear component before ducc0; '
+             'recorded in calibration.yaml.',
     )
     parser.add_argument(
         '--float64-reference',
         action='store_true',
-        help='Keep a small float64 reference for storage tests; default maps are float32.',
+        help='generate: store float64 maps for storage tests; default float32.',
     )
     args = parser.parse_args()
     if not 1 <= args.workers <= 8:

@@ -3,17 +3,19 @@ alignments on synthetic data made at the fiducial point, fixed Gaussian
 likelihood): nested sampling with the Nautilus package (Bayesian evidence
 and weighted posterior samples).
 
-Case 4 scores the joint DES Y3 vector of two-point shear correlations
-(xi_+ and xi_-) and third-order aperture-mass moments (Map3); the
+Case 4 scores a synthetic joint vector in the DES Y3 row layout of
+two-point shear correlations (xi_+ and xi_-) and third-order
+aperture-mass moments (Map3), made at the fiducial point; the
 project README's table of the five examples describes each case. In these
 physical-theory examples CAMB and the BiHalofit matter bispectrum run as
 Cobaya theory blocks at every likelihood evaluation; no trained emulator
 replaces them (hybrid=False below).
 
 This file binds the shared driver run() of
-cosmolike_core/cocoa_hybrid_sampling.py (its module docstring explains the
-modes and every option) to this project and to EXAMPLE_NAUTILUS4.yaml,
-which defines the Cobaya model and its priors. That YAML's
+cosmolike_core/cocoa_hybrid_sampling.py (its module docstring, which
+--help prints, explains the modes and every option) to this project
+and to EXAMPLE_NAUTILUS4.yaml, which defines the Cobaya model and its
+priors. That YAML's
 sampler.evaluate.override block is the fiducial point evaluated by
 --check, and its likelihood dataset names the fixed inputs in data/.
 

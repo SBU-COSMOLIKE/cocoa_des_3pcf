@@ -11,9 +11,10 @@ Cobaya theory blocks at every likelihood evaluation; no trained emulator
 replaces them (hybrid=False below).
 
 This file binds the shared driver run() of
-cosmolike_core/cocoa_hybrid_sampling.py (its module docstring explains the
-modes and every option) to this project and to EXAMPLE_NAUTILUS1.yaml,
-which defines the Cobaya model and its priors. That YAML's
+cosmolike_core/cocoa_hybrid_sampling.py (its module docstring, which
+--help prints, explains the modes and every option) to this project
+and to EXAMPLE_NAUTILUS1.yaml, which defines the Cobaya model and its
+priors. That YAML's
 sampler.evaluate.override block is the fiducial point evaluated by
 --check, and its likelihood dataset names the fixed inputs in data/.
 

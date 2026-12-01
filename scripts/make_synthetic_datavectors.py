@@ -13,6 +13,7 @@ data/des_y3_tatt_synthetic.datavector ("index value" per line, all 480
 rows, as the converter writes the measured vectors).
 """
 
+import argparse
 from pathlib import Path
 import sys
 
@@ -26,13 +27,18 @@ from convert_desy3_fits import write_vector  # noqa: E402
 
 def main():
     """Evaluate each fiducial and write its full mean as the synthetic vector."""
-    for label, example in (("nla", "EXAMPLE_EVALUATE3.yaml"), ("tatt", "EXAMPLE_EVALUATE4.yaml")):
+    examples = (
+        ("nla", "EXAMPLE_EVALUATE3.yaml"),
+        ("tatt", "EXAMPLE_EVALUATE4.yaml"),
+    )
+    for label, example in examples:
         # Step 1: the example's model and fiducial point; CAMB by absolute path.
         info = yaml_load_file(str(PROJECT / example))
         point = dict(info["sampler"]["evaluate"]["override"])
         info.pop("sampler")
         info.pop("output", None)
-        info["theory"]["camb"]["path"] = str(PROJECT.parents[1] / "external_modules/code/CAMB")
+        camb = PROJECT.parents[1] / "external_modules/code/CAMB"
+        info["theory"]["camb"]["path"] = str(camb)
 
         # Step 2: the full mean at that point (cached=False: always computed).
         with get_model(info_or_yaml_or_file=info) as model:
@@ -42,4 +48,6 @@ def main():
 
 
 if __name__ == "__main__":
+    # No options: --help prints this module's docstring without evaluating.
+    argparse.ArgumentParser(description=__doc__).parse_args()
     main()

@@ -2,9 +2,11 @@
 
 This bounded joint test measures xi_+ of source bin four in the angular
 bins 12..15 (zero-based) of the 20 log bins from 2.5 to 250 arcmin on the
-saved comparison maps; the joint test pairs these with the eight cubic
-aperture moments the generator already saved in its journal. It is not
-the published 480-row statistic. Pixel weights are uniform.
+saved comparison maps. The joint test pairs these with the eight cubic
+aperture moments the generator already saved in its journal.
+
+It is not the published 480-row statistic. Pixel weights are uniform.
+
 Run with TreeCorr and astropy-healpix installed in Cocoa's environment:
 
     python projects/des_3pcf/scripts/measure_joint_xip.py --count 1500
@@ -17,7 +19,8 @@ import os
 os.environ['OPENBLAS_NUM_THREADS'] = '1'
 os.environ['MKL_NUM_THREADS'] = '1'
 os.environ['VECLIB_MAXIMUM_THREADS'] = '1'
-os.environ['OMP_NUM_THREADS'] = '4'
+# Keep a caller's OpenMP allocation; four TreeCorr threads otherwise.
+os.environ.setdefault('OMP_NUM_THREADS', '4')
 from pathlib import Path
 import argparse
 import time
@@ -29,11 +32,17 @@ import treecorr
 def main():
     """Measure the four xi_+ bins on maps 0 .. count - 1 and append each result.
 
+    Raises:
+      ValueError when the measured angular bin edges differ from the
+      expected log bin edges.
     Side effects:
       appends one line per map to joint_xip_measurements.txt.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--count', type=int, default=1500)
+    # Default sample: the first 1500 of the 10000 comparison maps. No
+    # reason for this count is recorded in the repository.
+    parser.add_argument('--count', type=int, default=1500,
+                        help='Measure comparison maps 0 .. count - 1.')
     args = parser.parse_args()
     folder = Path(__file__).resolve().parents[1] / 'chains/gptg_ensemble_15000'
     output = folder / 'joint_xip_measurements.txt'
@@ -44,6 +53,8 @@ def main():
                 completed.add(int(line.split()[0]))
     indices = np.load(folder / 'indices_512.npy')
     ra, dec = HEALPix(nside=512, order='ring').healpix_to_lonlat(indices)
+    # [12:17] keeps the five edges that bound angular bins 12..15 of the
+    # published 20-bin bank, whose 21 edges run from 2.5 to 250 arcmin.
     edges = np.geomspace(2.5, 250., 21)[12:17]
     with output.open('a', buffering=1) as stream:
         if not completed:
@@ -52,8 +63,10 @@ def main():
             if index in completed:
                 continue
             path = folder / 'comparison' / f'GPTG_DES_{index:06d}.npy'
-            while not path.exists():
-                time.sleep(30)
+            if not path.exists():
+                print(f'waiting for {path}', flush=True)
+                while not path.exists():
+                    time.sleep(30)
             start = time.monotonic()
             shear = np.load(path, mmap_mode='r')
             # The GPTG generator stores east/north components; TreeCorr uses west/
@@ -76,10 +89,15 @@ def main():
                 angle_slop=0.,
                 metric='Arc',
             )
-            correlation.process(cat1=catalog, num_threads=4)
-            np.testing.assert_allclose(correlation.left_edges, edges[:-1])
+            correlation.process(cat1=catalog,
+                                num_threads=int(os.environ['OMP_NUM_THREADS']))
+            if not np.allclose(correlation.left_edges, edges[:-1], rtol=1.e-7, atol=0.):
+                raise ValueError(
+                    f'Measured bin edges {correlation.left_edges} differ from the '
+                    f'expected edges {edges[:-1]}; check the TreeCorr version.')
             elapsed = time.monotonic()-start
-            stream.write(f'{index} {elapsed:.6f} ' + ' '.join(f'{v:.17e}' for v in correlation.xip)+'\n')
+            text = ' '.join(f'{value:.17e}' for value in correlation.xip)
+            stream.write(f'{index} {elapsed:.6f} ' + text + '\n')
             print(index, 'seconds', elapsed, flush=True)
 
 

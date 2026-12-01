@@ -52,22 +52,22 @@ def generate_gpu_map(sht, seed, record, data, roots, variance, ell, factor,
     to the next source bin. threads sets ducc0's native CPU thread count;
     the Python consumer is not a second independent pool of ducc0 workers.
 
-    The random stream
-    and noise ordering match the CPU generator for paired comparisons.
+    The random stream and noise ordering match the CPU generator for
+    paired comparisons.
     """
     # Draw independent complex Gaussian coefficients, then correlate bins.
     # Real and imaginary parts each have variance 1/2. The m=0 block must
     # instead be real with variance one to represent a real full-sky field.
     rng = np.random.default_rng(seed)
-    white = rng.normal(size=(len(ell),4))
+    white = rng.normal(size=(len(ell), 4))
     white = (white+1j*rng.normal(size=white.shape))/np.sqrt(2.)
     white[:record['lmax']+1] = np.sqrt(2.)*white[:record['lmax']+1].real
     # roots has one 4x4 covariance square root per degree. Multiplying it
     # by white coefficients creates the chosen cross-bin angular spectra.
     # The coefficients are rounded to complex64 only after this
     # double-precision draw.
-    alms = np.einsum('nij,nj->ni',roots[ell],white).T.astype(np.complex64)
-    result = np.empty((4,2,len(indices)),dtype=np.float32)
+    alms = np.einsum('nij,nj->ni', roots[ell], white).T.astype(np.complex64)
+    result = np.empty((4, 2, len(indices)), dtype=np.float32)
     diagnostics = []
     # A single CPU consumer preserves the noise-draw order across bins.
     # Only this consumer calls rng after the initial harmonic draws above.
@@ -110,7 +110,7 @@ def generate_gpu_map(sht, seed, record, data, roots, variance, ell, factor,
             synthesized = time.monotonic()
             # Ensemble normalization is fixed by Gaussian quadrature, not by
             # the particular sky's mean or variance.
-            values = transform(gaussian=nodes,parameters=data['parameters'][source])
+            values = transform(gaussian=nodes, parameters=data['parameters'][source])
             mean = weights @ values
             norm = np.sqrt(weights @ (values-mean)**2)
             # Evaluate the same fitted point function on GPU. logaddexp is a
@@ -118,11 +118,15 @@ def generate_gpu_map(sht, seed, record, data, roots, variance, ell, factor,
             # The mean and norm above are ensemble quantities, not this map's
             # measured mean or RMS. Per-map renormalization would erase part of
             # the fluctuation a covariance is meant to measure.
-            a1,a2,b,x0,transition = data['parameters'][source].astype(np.float32)
+            a1, a2, b, x0, transition = data['parameters'][source].astype(np.float32)
             g = gaussian
+            # float(np.float32(x)) first rounds a scalar to float32
+            # precision, then hands MLX a plain Python float, so the
+            # kernel arithmetic stays float32 with the same rounded
+            # constants as the Metal point branch of generate_one.
             value = (mx.exp(float(a1)*g-float(a1*a1/2.))+float(b)*g)*mx.exp(
                 float((a2-a1)/transition)*mx.logaddexp(
-                    mx.array(0.,dtype=mx.float32),float(transition)*(g-float(x0)),
+                    mx.array(0., dtype=mx.float32), float(transition)*(g-float(x0)),
                 )
             )
             kappa = float(np.float32(np.sqrt(variance[source])))*(
