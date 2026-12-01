@@ -124,7 +124,7 @@ prior:
 
 params:
   # Optional BACCO feedback: uncomment these five log10 coordinates together
-  # with the theory block and external_baryon_response in this file.
+  # with the theory block, and set external_baryon_response: true in this file.
   # These are fixed example values; sampling needs priors inside the emulator
   # domain, including Omega_cold, Omega_b and sigma8_cold (see the theory guide).
   # M_c_baccoemu: 14.0
@@ -504,7 +504,7 @@ theory:
     # equal to the joint_shear growth_k
     growth_k: 0.05
   # Optional baryonic feedback: keep BiHalofit and uncomment this block,
-  # the five BACCO parameters, and external_baryon_response in the likelihood.
+  # the five BACCO parameters, and set external_baryon_response: true.
   # BACCO supplies ratios: P_hydro = R_P * P_DMO and B_hydro = R_B * B_DMO.
   # It does not supply an absolute B. Do not also apply the power-only bfmt.
   # Both blocks read the YAML's CAMB result; neither runs a private CAMB.

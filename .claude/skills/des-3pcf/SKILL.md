@@ -44,7 +44,7 @@ des_3pcf additions:
   Compression-training utilities are not a runtime likelihood layer.
 - Numbered evaluate, MCMC and Nautilus examples must select identical
   likelihoods, theory, parameters and priors. Only sampler settings and
-  output prefixes differ. Cases 1-5 currently use simulation covariances;
+  output prefixes differ. Cases 1-6 currently use simulation covariances;
   do not replace them with analytical covariances as a sampler change.
 - Teach optional theory choices inside the numbered examples as commented
   YAML blocks, following LSST Y1's FAST-PT/bfmt examples. Include the matching

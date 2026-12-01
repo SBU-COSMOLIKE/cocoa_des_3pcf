@@ -1,0 +1,541 @@
+# EMUL2 case 6: case 1 with w0wa dark energy (w and w0pwa sampled; des_y3_joint6.dataset); the priors of EXAMPLE_EVALUATE6.yaml.
+# Emulated P(k), sigma8(z), H(z) and distances replace CAMB; BiHalofit and CosmoLike compute the rest.
+timing: true
+debug: false
+stop_at_error: true
+
+likelihood:
+  des_3pcf.joint_shear:
+    # path: the folder with this project's data (the .dataset file and the files it names)
+    path: null
+    # data_file: the .dataset file naming the data vector, covariance, n(z) files and mask
+    data_file: des_y3_joint6.dataset
+
+    # baryonic feedback
+    # external_baryon_response: false = gravity-only P and B; true = request the paired
+    # baryonic responses R_P and R_B (feedback over gravity-only) from a theory block
+    external_baryon_response: false
+    # external_baryon_suppression: true = apply the power-only bfmt suppression R_P to
+    # the xi rows; every Map3 row must then be masked
+    external_baryon_suppression: false
+
+    # theory route and run options
+    # use_emulator: theory route: 0 = CAMB, 2 = emulators of P(k), H(z) and chi(z)
+    # in place of CAMB (EMUL2)
+    use_emulator: 2
+    # print_datavector: this likelihood prints nothing; the shared EMUL2 driver
+    # (cocoa_hybrid_sampling) sets it to false
+    print_datavector: false
+    # omp_threads: OpenMP thread count of CosmoLike's parallel loops
+    omp_threads: 1
+
+    # numerical accuracy
+    # accuracyboost: multiplies CosmoLike's internal sampling grids (1.0 = the default)
+    accuracyboost: 1.0
+    # integration_accuracy: base level of the radial quadrature node counts (integer,
+    # 0 = default; higher = more nodes)
+    integration_accuracy: 0
+    # integration_accuracy_ss: multiplier on the cosmic-shear radial quadrature nodes
+    integration_accuracy_ss: 1.0
+    # fpt_internal_boost: boost of the CFAST-PT convolution grid and its output grid
+    # (0.5 = the core default)
+    fpt_internal_boost: 0.5
+    # ell_internal: node count of the internal multipole grid of the Limber C_l tables
+    # (192 = the core default)
+    ell_internal: 192
+    # interpolation_type: n(z) interpolation: 0 = cubic spline, 1 = linear,
+    # 2+ = Steffen (monotone)
+    interpolation_type: 1
+    # threepcf_accuracy: named accuracy preset of the three-point stages (null = the
+    # default preset); init_3pcf_accuracy resolves it into the per-stage boosts
+    threepcf_accuracy: null
+
+    # table limits
+    # zmax: largest redshift of every grid this likelihood builds
+    zmax: 3.1
+    # power_nz, power_nk: z and k node counts of the P(k, z) tables sent to CosmoLike
+    power_nz: 125
+    power_nk: 256
+    # log10k_min, log10k_max: log10 k range [h/Mpc] of the P(k, z) tables
+    log10k_min: -5.0
+    log10k_max: 3.0
+    # kmax_boltzmann: k_max [1/Mpc] requested from the Boltzmann code's P(k) interpolator
+    kmax_boltzmann: 5.0
+    # growth_k: wavenumber [1/Mpc] where the growth D(z) = sqrt(P(z, k)/P(0, k)) is read;
+    # keep it equal to bihalofit's growth_k
+    growth_k: 0.05
+
+    # source n(z) and Map3 grids
+    # source_nz: node count of the common source n(z) grid
+    source_nz: 9601
+    # kernel_nz: node count of the Map3 lensing-kernel tables
+    kernel_nz: 401
+    # los_zmin, los_nz: start and node count of the line-of-sight integration grid of
+    # the Map3 projection
+    los_zmin: 0.005
+    los_nz: 129
+    # table_boost: refinement of the Map3 physics tables
+    table_boost: 8
+    # fit_nz: node count of the Map3 model's fitted n(z) representation
+    fit_nz: 33
+    # source_interpolation: the n(z) reconstruction method of the source bins
+    source_interpolation: pchip_midpoint
+    # source_padding: behavior of the reconstructed n(z) outside the measured
+    # redshift range
+    source_padding: zero_at_measured_edges
+
+    # Map3 angular binning and aperture transform
+    # sas_theta_min_arcmin, sas_theta_max_arcmin, sas_ntheta: the log-spaced side bins of
+    # the side-angle-side three-point function behind the Map3 rows (DES Y3: 20 bins
+    # from 0.5 to 80 arcmin)
+    sas_theta_min_arcmin: 0.5
+    sas_theta_max_arcmin: 80.0
+    sas_ntheta: 20
+    # sas_theta_lower_cut_arcmin: the measurement's scale cut: only side bins whose lower
+    # edge is at least this value enter the Map3 rows (DES Y3: 8 arcmin keeps 9 bins)
+    sas_theta_lower_cut_arcmin: 8.0
+    # phi_bins: azimuthal node count of the aperture transform
+    phi_bins: 63
+    # map_ell_min, map_ell_max: multipole range of the aperture transform
+    map_ell_min: 0.01
+    map_ell_max: 100000
+    # minimum_fft_size: smallest FFT length the aperture-transform plan may choose
+    minimum_fft_size: 512
+    # map_lmax, map_mmax, map_nmu: multipole, azimuthal and angular node caps of the
+    # bispectrum projection
+    map_lmax: 20
+    map_mmax: 20
+    map_nmu: 64
+    # projection_batch_size: triangle batch size of the aperture-transform projection
+    projection_batch_size: 20
+
+    # xi quadrature
+    # xi_theta_count: angular nodes per theta bin of the xi bin average
+    xi_theta_count: 32
+
+    # intrinsic alignments
+    # power_mode: the power spectrum of the Map3 intrinsic-alignment terms: 0 = linear P
+    # times D(z)^2, 1 = the z = 0 nonlinear P times D(z)^2, 2 = the nonlinear P(k, z)
+    power_mode: 2
+
+prior:
+  emulator_omegabh2_cap: "lambda omegab, H0: 0.0 if omegab*(H0/100)**2 < 0.035 else -np.inf"
+  # ns inside the training box of emulmps/npce_emul and w0wa_mead2020 (metadata.joblib)
+  emulator_ns_cap: "lambda ns: 0.0 if ns <= 1.0625 else -np.inf"
+  # w0 inside the range where the w0wa H(z) network of emulbaosn
+  # (BAO_SN_RES/w0wa) is accurate
+  emulator_w_cap: "lambda w: 0.0 if w >= -1.35 else -np.inf"
+  # w0 + wa inside the range where the w0wa H(z) network of emulbaosn
+  # (BAO_SN_RES/w0wa) is accurate
+  emulator_w0pwa_cap: "lambda w0pwa: 0.0 if w0pwa <= -0.7 else -np.inf"
+
+params:
+  As_1e9:
+    prior:
+      min: 1.0000000000000002
+      max: 3.5
+    ref:
+      dist: norm
+      loc: 2.1
+      scale: 0.2
+    proposal: 0.2
+    latex: 10^9 A_\mathrm{s}
+    renames: A
+  ns:
+    prior:
+      min: 0.87
+      max: 1.07
+    ref:
+      dist: norm
+      loc: 0.96605
+      scale: 0.015
+    proposal: 0.015
+    latex: n_\mathrm{s}
+  H0:
+    prior:
+      min: 55
+      max: 84.99999999999999
+    ref:
+      dist: norm
+      loc: 67.32
+      scale: 3
+    proposal: 3
+    latex: H_0
+  omegab:
+    prior:
+      min: 0.03
+      max: 0.07
+    ref:
+      dist: norm
+      loc: 0.0495
+      scale: 0.004
+    proposal: 0.004
+    latex: \Omega_\mathrm{b}
+  omegam:
+    prior:
+      min: 0.20000000000000004
+      max: 0.4999999999999999
+    ref:
+      dist: norm
+      loc: 0.316
+      scale: 0.015
+    proposal: 0.015
+    latex: \Omega_\mathrm{m}
+  # Flat w0wa dark energy (w and w0pwa = w0 + wa sampled, wa derived); the
+  # emulators are trained at mnu = 0.06 eV.
+  w:
+    prior:
+      min: -1.9999999999999998
+      max: -0.01
+    ref:
+      dist: norm
+      loc: -0.99
+      scale: 0.05
+    proposal: 0.05
+    latex: w_{0,\mathrm{DE}}
+  w0pwa:
+    prior:
+      min: -3
+      # Exclusive w0 + wa < -0.4 in Cobaya's float64 prior.
+      max: -0.40000000000000013
+    ref:
+      dist: norm
+      loc: -0.99
+      scale: 0.05
+    proposal: 0.05
+    latex: w_{0,\mathrm{DE}}+w_{a,\mathrm{DE}}
+    drop: true
+  wa:
+    value: 'lambda w0pwa, w: w0pwa - w'
+    latex: w_{a,\mathrm{DE}}
+  mnu: 0.06
+  tau:
+    value: 0.0697186
+    drop: true
+    latex: \tau_\mathrm{reio}
+  # ---------------------------------------------------------------------------------------
+  # ------------------------------------- DERIVED PARAMETERS ------------------------------
+  As:
+    value: 'lambda As_1e9: 1e-9 * As_1e9'
+    latex: A_\mathrm{s}
+  omegabh2:
+    value: 'lambda omegab, H0: omegab*(H0/100)**2'
+    latex: \Omega_\mathrm{b} h^2
+  omegach2:
+    value: 'lambda omegam, omegab, mnu, H0: (omegam-omegab)*(H0/100)**2-(mnu*(3.046/3)**0.75)/94.0708'
+    latex: \Omega_\mathrm{c} h^2
+  omegamh2:
+    derived: 'lambda omegam, H0: omegam*(H0/100)**2'
+    latex: \Omega_\mathrm{m} h^2
+  sigma8:
+    latex: \sigma_8
+  s8h5:
+    derived: 'lambda sigma8, H0: sigma8*(H0*1e-2)**(-0.5)'
+    latex: \sigma_8/h^{0.5}
+  s8omegamp5:
+    derived: 'lambda sigma8, omegam: sigma8*omegam**0.5'
+    latex: \sigma_8 \Omega_\mathrm{m}^{0.5}
+  s8omegamp25:
+    derived: 'lambda sigma8, omegam: sigma8*omegam**0.25'
+    latex: \sigma_8 \Omega_\mathrm{m}^{0.25}
+  # ------------------------------------------------------------------------
+  # Nuisance parameters, listed explicitly so the example does not depend
+  # on defaults that may change (likelihood/params_source.yaml).
+  # ------------------------------------------------------------------------
+  # WL photo-z errors
+  DES_DZ_S1:
+    prior:
+      dist: truncnorm
+      a: -5.555555555555556
+      b: 5.555555555555556
+      loc: 0.0
+      scale: 0.018
+    ref:
+      dist: norm
+      loc: 0.0
+      scale: 0.018
+    proposal: 0.005
+    latex: \Delta z_\mathrm{s,DES}^1
+  DES_DZ_S2:
+    prior:
+      dist: truncnorm
+      a: -6.666666666666667
+      b: 6.666666666666667
+      loc: 0.0
+      scale: 0.015
+    ref:
+      dist: norm
+      loc: 0.0
+      scale: 0.015
+    proposal: 0.005
+    latex: \Delta z_\mathrm{s,DES}^2
+  DES_DZ_S3:
+    prior:
+      dist: truncnorm
+      a: -9.090909090909092
+      b: 9.090909090909092
+      loc: 0.0
+      scale: 0.011
+    ref:
+      dist: norm
+      loc: 0.0
+      scale: 0.011
+    proposal: 0.005
+    latex: \Delta z_\mathrm{s,DES}^3
+  DES_DZ_S4:
+    prior:
+      dist: truncnorm
+      a: -5.88235294117647
+      b: 5.88235294117647
+      loc: 0.0
+      scale: 0.017
+    ref:
+      dist: norm
+      loc: 0.0
+      scale: 0.017
+    proposal: 0.005
+    latex: \Delta z_\mathrm{s,DES}^4
+  # Intrinsic alignment
+  DES_A1_1:
+    prior:
+      min: -5.0
+      max: 5.0
+    ref:
+      dist: norm
+      loc: -0.33
+      scale: 0.5
+    proposal: 0.5
+    latex: A_\mathrm{1-IA,DES}^1
+  DES_A1_2:
+    prior:
+      min: -5.0
+      max: 5.0
+    ref:
+      dist: norm
+      loc: 2.81
+      scale: 0.5
+    proposal: 0.5
+    latex: \eta_\mathrm{1-IA,DES}
+  # NLA: the tidal-torquing and density-weighting terms are off.
+  DES_A2_1: 0.0
+  DES_A2_2: 0.0
+  DES_BTA_1: 0.0
+  # Shear calibration parameters
+  DES_M1:
+    prior:
+      dist: truncnorm
+      a: -10.296703296703297
+      b: 11.68131868131868
+      loc: -0.0063
+      scale: 0.0091
+    ref:
+      dist: norm
+      loc: -0.0063
+      scale: 0.0091
+    proposal: 0.004
+    latex: m_\mathrm{DES}^1
+  DES_M2:
+    prior:
+      dist: truncnorm
+      a: -10.282051282051283
+      b: 15.35897435897436
+      loc: -0.0198
+      scale: 0.0078
+    ref:
+      dist: norm
+      loc: -0.0198
+      scale: 0.0078
+    proposal: 0.004
+    latex: m_\mathrm{DES}^2
+  DES_M3:
+    prior:
+      dist: truncnorm
+      a: -9.98684210526316
+      b: 16.32894736842105
+      loc: -0.0241
+      scale: 0.0076
+    ref:
+      dist: norm
+      loc: -0.0241
+      scale: 0.0076
+    proposal: 0.004
+    latex: m_\mathrm{DES}^3
+  DES_M4:
+    prior:
+      dist: truncnorm
+      a: -8.302631578947368
+      b: 18.013157894736846
+      loc: -0.0369
+      scale: 0.0076
+    ref:
+      dist: norm
+      loc: -0.0369
+      scale: 0.0076
+    proposal: 0.004
+    latex: m_\mathrm{DES}^4
+
+theory:
+  # emulrdrag: Gaussian-process emulator of the sound horizon at the drag epoch r_drag
+  emulrdrag:
+    path: ./cobaya/cobaya/theories/
+    stop_at_error: true
+    provides: [rdrag]
+    extra_args:
+      file:
+      - external_modules/data/emultrf/BAO_SN_RES/emul_lcdm_rdrag_GP.joblib
+      extra:
+      - external_modules/data/emultrf/BAO_SN_RES/extra_lcdm_rdrag.npy
+      ord: [[omegabh2, omegach2]]
+  # emulbaosn: neural emulators of the background expansion (distances and H(z))
+  emulbaosn:
+    path: ./cobaya/cobaya/theories/
+    stop_at_error: true
+    provides: [comoving_radial_distance, angular_diameter_distance, Hubble]
+    extra_args:
+      # device: the torch device ("cpu"; "cuda" only when asked for and available)
+      device: cpu
+      file:
+      - null
+      - external_modules/data/emultrf/BAO_SN_RES/w0wa/emul_w0wa_H.pt
+      extra:
+      - null
+      - external_modules/data/emultrf/BAO_SN_RES/w0wa/extra_w0wa_H.npy
+      ord: [null, [omegam, H0, w, wa]]
+      extrapar:
+      - MLA: INT
+        ZMIN: 0.0001
+        ZMAX: 3
+        NZ: 600
+      - MLA: ResMLP
+        offset: 0.0
+        INTDIM: 4
+        NLAYER: 6
+        TMAT: external_modules/data/emultrf/BAO_SN_RES/w0wa/PCA_w0wa_H.npy
+        ZLIN: external_modules/data/emultrf/BAO_SN_RES/w0wa/z_lin_w0wa.npy
+  # emulmps: neural emulators of the linear P(k) and the nonlinear boost
+  emulmps:
+    path: ./cobaya/cobaya/theories/
+    stop_at_error: true
+    provides:
+    - Pk_interpolator
+    - Pk_grid
+    - sigma8
+    - sigma8_z
+    extra_args:
+      # model_file, metadata_file: the trained linear-P(k) emulator and its metadata bundle
+      model_file: external_modules/data/emultrf/emulmps/npce_emul/emulator_npce.keras
+      metadata_file: external_modules/data/emultrf/emulmps/npce_emul/metadata.joblib
+      # nl_model_file, nl_metadata_file: the trained nonlinear-boost emulator and its
+      # metadata bundle
+      nl_model_file: external_modules/data/emultrf/emulmps/w0wa_mead2020/emulator_mead2020.keras
+      nl_metadata_file: external_modules/data/emultrf/emulmps/w0wa_mead2020/metadata.joblib
+      # cold_power: eisenstein_hu = approximate the linear cold (CDM+baryon) power from
+      # the total P(k) of the same massive-neutrino cosmology
+      cold_power: eisenstein_hu
+      # cold_neutrino_species: equal-mass neutrino species (1, 2 or 3) assumed in that
+      # cold/total ratio; 1 matches this training set
+      cold_neutrino_species: 1
+      # use_syren: debug switch: true bypasses both networks for the pure syren
+      # approximations (keep false)
+      use_syren: false
+      # param_order: the cosmological parameters the emulator reads from cobaya, in
+      # training order
+      param_order:
+      - As_1e9
+      - ns
+      - H0
+      - omegab
+      - omegam
+      - w
+      - wa
+      # emulmps defaults, pinned so an emulmps update cannot change them
+      # nonlinear_method: reserved label for a symbolic fallback; no effect on the
+      # computation today
+      nonlinear_method: "halofit+"
+      # kmax_cut: drop emulator k modes above this value [1/Mpc]
+      kmax_cut: 50.0
+      # lin_source: the linear P(k) handed over: emul = the trained emulator,
+      # camb = hybrid debugging
+      lin_source: "emul"
+      # boost_source: the nonlinear boost applied: emul = the trained emulator,
+      # camb = hybrid debugging
+      boost_source: "emul"
+      # fixed_params: training values of parameters absent from param_order
+      fixed_params: {HMCode_logT_AGN: 7.8, mnu: 0.06}
+  # bihalofit: BiHalofit supplies the gravity-only matter bispectrum from the emulated inputs
+  bihalofit:
+    # use_emulator: bispectrum inputs: 0 = the CAMB provider's Omega_X(z) fractions,
+    # 2 = no CAMB (EMUL2): Omega_m(z) from the emulated H(z), omegam and mnu
+    use_emulator: 2
+    # bihalofit defaults, pinned so a bihalofit update cannot change them
+    # baseline_nz, baseline_nk, baseline_nu, baseline_nv: node counts of the four
+    # uniform axes of the ln B(z, ln k, ln u, v) baseline table
+    baseline_nz: 49
+    baseline_nk: 193
+    baseline_nu: 97
+    baseline_nv: 33
+    # baseline_zmax: upper redshift of the baseline z axis
+    baseline_zmax: 3.1
+    # baseline_logk_min, baseline_logk_max: ln range of the middle-side wavenumber
+    # k [h/Mpc] of the baseline table
+    baseline_logk_min: -18.0
+    baseline_logk_max: 12.0
+    # baseline_logu_min: lower end of ln(k_small/k_middle); the axis ends at 0
+    baseline_logu_min: -24.0
+    # background_nz: node count of the background grid (Omega_m(z) and D(z))
+    background_nz: 125
+    # power_nk: sample count of the default linear-power k axis (1e-5 to 1e3 h/Mpc,
+    # logarithmic)
+    power_nk: 256
+    # baseline_boost: integer upsampling of the four baseline axes inside the C table
+    baseline_boost: 1
+    # baseline_domain: reads outside the baseline axes: error = raise, clamp = use the edge
+    baseline_domain: error
+    # fit_nz: node count of the fit's redshift anchors
+    fit_nz: 33
+    # table_boost: refinement of the Python fit's power and background readers
+    # (the C upsampling is baseline_boost above)
+    table_boost: 8
+    # source_readers: false = uniform production grids; true = the upstream-comparison
+    # anchors of the Python/C check
+    source_readers: false
+    # variance_nodes, slope_nodes: node counts of the variance integral sigma^2(R) and
+    # of its logarithmic slope
+    variance_nodes: 1000
+    slope_nodes: 2000
+    # radius_rtol: relative tolerance of the nonlinear-radius root solve (sigma(R) = 1)
+    radius_rtol: 1.0e-5
+    # kmax_boltzmann: k_max [1/Mpc] of the provider's transfer computation, independent
+    # of the output k grid; higher k uses the interpolator's power-law extension
+    kmax_boltzmann: 5.0
+    # variance_source: local = this module's variance integral; shared = import the
+    # engine named by variance_module
+    variance_source: local
+    # variance_growth: factorized = sigma(R, z) = D(z) sigma(R, 0); evolving needs
+    # the shared engine
+    variance_growth: factorized
+    # growth_k: wavenumber [1/Mpc] of the growth D(z) = sqrt(P(z, k)/P(0, k)); keep it
+    # equal to the joint_shear growth_k
+    growth_k: 0.05
+
+sampler:
+  mcmc:
+    covmat: null
+    learn_proposal: true
+    learn_proposal_Rminus1_min: 0.035
+    learn_proposal_Rminus1_max: 150
+    learn_proposal_Rminus1_max_early: 300.0
+    max_samples: .inf
+    Rminus1_stop: 0.02
+    Rminus1_cl_stop: 0.2
+    Rminus1_cl_level: 0.95
+    measure_speeds: true
+    drag: false
+    oversample_power: 0.2
+    oversample_thin: true
+    learn_every: 10d
+    max_tries: .inf
+    burn_in: 0
+    Rminus1_single_split: 4
+
+output: ./projects/des_3pcf/chains/EXAMPLE_EMUL2_MCMC6

@@ -57,11 +57,13 @@ PROJECT = Path(__file__).resolve().parents[1]
     "EXAMPLE_EVALUATE4.yaml",
     "EXAMPLE_EVALUATE2.yaml",
     "EXAMPLE_EVALUATE5.yaml",
+    "EXAMPLE_EVALUATE6.yaml",
     "mcmc/EXAMPLE_EMUL2_MCMC1.yaml",
     "mcmc/EXAMPLE_EMUL2_MCMC3.yaml",
     "mcmc/EXAMPLE_EMUL2_MCMC4.yaml",
     "mcmc/EXAMPLE_EMUL2_MCMC2.yaml",
     "mcmc/EXAMPLE_EMUL2_MCMC5.yaml",
+    "mcmc/EXAMPLE_EMUL2_MCMC6.yaml",
 ])
 def test_cobaya_loads_project_likelihood_defaults(example):
     """Resolve the installed likelihood and its defaults without a prediction.
@@ -84,10 +86,11 @@ def test_cobaya_loads_project_likelihood_defaults(example):
 
 # The dataset of each numbered case. Cases 1 and 2 read the real DES Y3
 # measurement (plain name); cases 3-5 read simulated or synthetic data
-# vectors, marked by the _sim suffix.
+# vectors, marked by the _sim suffix. Case 6 is case 1 with w0wa dark
+# energy and reads the case-1 dataset.
 DATASETS = {1: "des_y3_joint1.dataset", 2: "des_y3_joint2.dataset",
             3: "des_y3_joint3_sim.dataset", 4: "des_y3_joint4_sim.dataset",
-            5: "des_y3_joint5_sim.dataset"}
+            5: "des_y3_joint5_sim.dataset", 6: "des_y3_joint6.dataset"}
 
 
 @pytest.mark.parametrize("number", [1, 2, 3, 4])
@@ -125,17 +128,18 @@ def test_joint_likelihood_initializes_without_generating_covariance(number):
     likelihood.close()
 
 
-@pytest.mark.parametrize("number", [1, 2, 3, 4, 5])
+@pytest.mark.parametrize("number", [1, 2, 3, 4, 5, 6])
 def test_evaluate_and_emul2_mcmc_use_the_same_science(number):
     """The EMUL2 sampler input keeps the evaluate example's data and priors.
 
     mcmc/EXAMPLE_EMUL2_MCMC<n>.yaml must read the dataset of
     EXAMPLE_EVALUATE<n>.yaml with use_emulator: 2, give every parameter
     with a prior there the same prior, keep its prior block and add only
-    the emulmps ns cut, and sample with mcmc into its own output.
+    the emulmps ns cut (case 6 also the emulbaosn w and w0pwa cuts), and sample
+    with mcmc into its own output.
 
     Arguments:
-      number = the numbered case, 1 to 5.
+      number = the numbered case, 1 to 6.
     """
     reference = yaml.safe_load(
         (PROJECT / f"EXAMPLE_EVALUATE{number}.yaml").read_text(encoding="utf-8"),
@@ -152,6 +156,11 @@ def test_evaluate_and_emul2_mcmc_use_the_same_science(number):
             assert settings["params"][name]["prior"] == specification["prior"], name
     expected = dict(reference["prior"])
     expected["emulator_ns_cap"] = "lambda ns: 0.0 if ns <= 1.0625 else -np.inf"
+    if number == 6:
+        # Case 6 (w0wa) also keeps w0 and w0 + wa inside the range where
+        # the w0wa H(z) network of emulbaosn is accurate.
+        expected["emulator_w_cap"] = "lambda w: 0.0 if w >= -1.35 else -np.inf"
+        expected["emulator_w0pwa_cap"] = "lambda w0pwa: 0.0 if w0pwa <= -0.7 else -np.inf"
     assert settings["prior"] == expected
     assert "camb" not in settings["theory"]
     assert settings["theory"]["bihalofit"]["use_emulator"] == 2
@@ -261,7 +270,7 @@ def test_hybrid_default_keeps_emulator_restrictions(analytic_configuration):
         load_model(filename=analytic_configuration)
 
 
-@pytest.mark.parametrize("number", [1, 2, 3, 4, 5])
+@pytest.mark.parametrize("number", [1, 2, 3, 4, 5, 6])
 def test_each_launcher_uses_shared_check(number, analytic_configuration, tmp_path):
     """The EMUL2 launchers bind run() to their case; --check leaves no chain.
 

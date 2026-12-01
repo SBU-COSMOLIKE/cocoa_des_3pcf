@@ -1,0 +1,573 @@
+# Case 6 (EMUL2 sampler input: mcmc/EXAMPLE_EMUL2_MCMC6.yaml): case 1 with w0wa dark
+# energy (w and w0pwa sampled): the observed DES Y3 data (des_y3_joint6.dataset), the
+# Y3 xi scale cuts and the Percival likelihood with 796 simulations.
+timing: true
+debug: false
+stop_at_error: true
+
+likelihood:
+  des_3pcf.joint_shear:
+    # path: the folder with this project's data (the .dataset file and the files it names)
+    path: null
+    # data_file: the .dataset file naming the data vector, covariance, n(z) files and mask
+    data_file: des_y3_joint6.dataset
+
+    # baryonic feedback
+    # external_baryon_response: false = gravity-only P and B; true = request the paired
+    # baryonic responses R_P and R_B (feedback over gravity-only) from a theory block
+    # (before setting it true, uncomment the BACCO theory block and its five parameters)
+    external_baryon_response: false
+    # external_baryon_suppression: true = apply the power-only bfmt suppression R_P to
+    # the xi rows; every Map3 row must then be masked
+    external_baryon_suppression: false
+
+    # theory route and run options
+    # use_emulator: theory route: 0 = CAMB, 2 = emulators of P(k), H(z) and chi(z)
+    # in place of CAMB (EMUL2)
+    use_emulator: 0
+    # print_datavector: this likelihood prints nothing; the shared EMUL2 driver
+    # (cocoa_hybrid_sampling) sets it to false
+    print_datavector: false
+    # omp_threads: OpenMP thread count of CosmoLike's parallel loops
+    omp_threads: 1
+
+    # numerical accuracy
+    # accuracyboost: multiplies CosmoLike's internal sampling grids (1.0 = the default)
+    accuracyboost: 1.0
+    # integration_accuracy: base level of the radial quadrature node counts (integer,
+    # 0 = default; higher = more nodes)
+    integration_accuracy: 0
+    # integration_accuracy_ss: multiplier on the cosmic-shear radial quadrature nodes
+    integration_accuracy_ss: 1.0
+    # fpt_internal_boost: boost of the CFAST-PT convolution grid and its output grid
+    # (0.5 = the core default)
+    fpt_internal_boost: 0.5
+    # ell_internal: node count of the internal multipole grid of the Limber C_l tables
+    # (192 = the core default)
+    ell_internal: 192
+    # interpolation_type: n(z) interpolation: 0 = cubic spline, 1 = linear,
+    # 2+ = Steffen (monotone)
+    interpolation_type: 1
+    # threepcf_accuracy: named accuracy preset of the three-point stages (null = the
+    # default preset); init_3pcf_accuracy resolves it into the per-stage boosts
+    threepcf_accuracy: null
+
+    # table limits
+    # zmax: largest redshift of every grid this likelihood builds
+    zmax: 3.1
+    # power_nz, power_nk: z and k node counts of the P(k, z) tables sent to CosmoLike
+    power_nz: 125
+    power_nk: 256
+    # log10k_min, log10k_max: log10 k range [h/Mpc] of the P(k, z) tables
+    log10k_min: -5.0
+    log10k_max: 3.0
+    # kmax_boltzmann: k_max [1/Mpc] requested from the Boltzmann code's P(k) interpolator
+    kmax_boltzmann: 5.0
+    # growth_k: wavenumber [1/Mpc] where the growth D(z) = sqrt(P(z, k)/P(0, k)) is read;
+    # keep it equal to bihalofit's growth_k
+    growth_k: 0.05
+
+    # source n(z) and Map3 grids
+    # source_nz: node count of the common source n(z) grid
+    source_nz: 9601
+    # kernel_nz: node count of the Map3 lensing-kernel tables
+    kernel_nz: 401
+    # los_zmin, los_nz: start and node count of the line-of-sight integration grid of
+    # the Map3 projection
+    los_zmin: 0.005
+    los_nz: 129
+    # table_boost: refinement of the Map3 physics tables
+    table_boost: 8
+    # fit_nz: node count of the Map3 model's fitted n(z) representation
+    fit_nz: 33
+    # source_interpolation: the n(z) reconstruction method of the source bins
+    source_interpolation: pchip_midpoint
+    # source_padding: behavior of the reconstructed n(z) outside the measured
+    # redshift range
+    source_padding: zero_at_measured_edges
+
+    # Map3 angular binning and aperture transform
+    # sas_theta_min_arcmin, sas_theta_max_arcmin, sas_ntheta: the log-spaced side bins of
+    # the side-angle-side three-point function behind the Map3 rows (DES Y3: 20 bins
+    # from 0.5 to 80 arcmin)
+    sas_theta_min_arcmin: 0.5
+    sas_theta_max_arcmin: 80.0
+    sas_ntheta: 20
+    # sas_theta_lower_cut_arcmin: the measurement's scale cut: only side bins whose lower
+    # edge is at least this value enter the Map3 rows (DES Y3: 8 arcmin keeps 9 bins)
+    sas_theta_lower_cut_arcmin: 8.0
+    # phi_bins: azimuthal node count of the aperture transform
+    phi_bins: 63
+    # map_ell_min, map_ell_max: multipole range of the aperture transform
+    map_ell_min: 0.01
+    map_ell_max: 100000
+    # minimum_fft_size: smallest FFT length the aperture-transform plan may choose
+    minimum_fft_size: 512
+    # map_lmax, map_mmax, map_nmu: multipole, azimuthal and angular node caps of the
+    # bispectrum projection
+    map_lmax: 20
+    map_mmax: 20
+    map_nmu: 64
+    # projection_batch_size: triangle batch size of the aperture-transform projection
+    projection_batch_size: 20
+
+    # xi quadrature
+    # xi_theta_count: angular nodes per theta bin of the xi bin average
+    xi_theta_count: 32
+
+    # intrinsic alignments
+    # power_mode: the power spectrum of the Map3 intrinsic-alignment terms: 0 = linear P
+    # times D(z)^2, 1 = the z = 0 nonlinear P times D(z)^2, 2 = the nonlinear P(k, z)
+    power_mode: 2
+
+prior:
+  emulator_omegabh2_cap: "lambda omegab, H0: 0.0 if omegab*(H0/100)**2 < 0.035 else -np.inf"
+
+params:
+  # Optional BACCO feedback: uncomment these five log10 coordinates together
+  # with the theory block, and set external_baryon_response: true in this file.
+  # These are fixed example values; sampling needs priors inside the emulator
+  # domain, including Omega_cold, Omega_b and sigma8_cold (see the theory guide).
+  # M_c_baccoemu: 14.0
+  # eta_baccoemu: -0.3
+  # beta_baccoemu: -0.22
+  # M1_z0_cen_baccoemu: 10.5
+  # theta_inn_baccoemu: -0.86
+  As_1e9:
+    prior:
+      min: 1.0000000000000002
+      max: 3.5
+    ref:
+      dist: norm
+      loc: 2.1
+      scale: 0.2
+    proposal: 0.2
+    latex: 10^9 A_\mathrm{s}
+    drop: true
+    renames: A
+  ns:
+    prior:
+      min: 0.87
+      max: 1.07
+    ref:
+      dist: norm
+      loc: 0.96605
+      scale: 0.015
+    proposal: 0.015
+    latex: n_\mathrm{s}
+  H0:
+    prior:
+      min: 55
+      max: 84.99999999999999
+    ref:
+      dist: norm
+      loc: 67.32
+      scale: 3
+    proposal: 3
+    latex: H_0
+  omegab:
+    prior:
+      min: 0.03
+      max: 0.07
+    ref:
+      dist: norm
+      loc: 0.0495
+      scale: 0.004
+    proposal: 0.004
+    latex: \Omega_\mathrm{b}
+    drop: true
+  omegam:
+    prior:
+      min: 0.20000000000000004
+      max: 0.4999999999999999
+    ref:
+      dist: norm
+      loc: 0.316
+      scale: 0.015
+    proposal: 0.015
+    latex: \Omega_\mathrm{m}
+    drop: true
+  # Flat w0wa dark energy with fixed neutrino mass: w and w0pwa = w0 + wa are
+  # sampled and wa = w0pwa - w is derived; mnu is fixed and nnu is stated explicitly.
+  w:
+    prior:
+      min: -1.9999999999999998
+      max: -0.01
+    ref:
+      dist: norm
+      loc: -0.99
+      scale: 0.05
+    proposal: 0.05
+    latex: w_{0,\mathrm{DE}}
+  w0pwa:
+    prior:
+      min: -3
+      # Exclusive w0 + wa < -0.4 in Cobaya's float64 prior.
+      max: -0.40000000000000013
+    ref:
+      dist: norm
+      loc: -0.99
+      scale: 0.05
+    proposal: 0.05
+    latex: w_{0,\mathrm{DE}}+w_{a,\mathrm{DE}}
+    drop: true
+  wa:
+    value: 'lambda w0pwa, w: w0pwa - w'
+    latex: w_{a,\mathrm{DE}}
+  mnu: 0.06
+  nnu: 3.046
+  tau:
+    value: 0.0697186
+    latex: \tau_\mathrm{reio}
+  # ---------------------------------------------------------------------------------------
+  # ------------------------------------- DERIVED PARAMETERS ------------------------------
+  # ---------------------------------------------------------------------------------------
+  # WARNING: DO NOT REMOVE omegabh2/omegach2/omegamh2/wa/As/ FROM DERIVED PARAMETERS
+  # SEE: github.com/CosmoLike/cocoa#warning-warning-warning-weak-lensing-yaml-files-in-cobaya-
+  # ---------------------------------------------------------------------------------------
+  As:
+    value: 'lambda As_1e9: 1e-9 * As_1e9'
+    latex: A_\mathrm{s}
+  omegabh2:
+    value: 'lambda omegab, H0: omegab*(H0/100)**2'
+    latex: \Omega_\mathrm{b} h^2
+  omegach2:
+    value: 'lambda omegam, omegab, mnu, H0: (omegam-omegab)*(H0/100)**2-(mnu*(3.046/3)**0.75)/94.0708'
+    latex: \Omega_\mathrm{c} h^2
+  omegal:
+    latex: \Omega_\Lambda
+  omegamh2:
+    derived: 'lambda omegam, H0: omegam*(H0/100)**2'
+    latex: \Omega_\mathrm{m} h^2
+  sigma8:
+    latex: \sigma_8
+  s8h5:
+    derived: 'lambda sigma8, H0: sigma8*(H0*1e-2)**(-0.5)'
+    latex: \sigma_8/h^{0.5}
+  s8omegamp5:
+    derived: 'lambda sigma8, omegam: sigma8*omegam**0.5'
+    latex: \sigma_8 \Omega_\mathrm{m}^{0.5}
+  s8omegamp25:
+    derived: 'lambda sigma8, omegam: sigma8*omegam**0.25'
+    latex: \sigma_8 \Omega_\mathrm{m}^{0.25}
+  age:
+    latex: '{\rm{Age}}/\mathrm{Gyr}'
+  rdrag:
+    latex: r_\mathrm{drag}
+  yheused:
+    latex: Y_P^\mathrm{BBN}
+  omegan2:
+    latex: \Omega_\mathrm{\\nu} h^2
+  omegan:
+    derived: 'lambda omegan2, H0: omegan2/((H0/100)**2)'
+    latex: \Omega_\mathrm{\\nu}
+  # ------------------------------------------------------------------------
+  # Nuisance parameters, listed explicitly so the example does not depend
+  # on defaults that may change (likelihood/params_source.yaml).
+  # ------------------------------------------------------------------------
+  # WL photo-z errors
+  DES_DZ_S1:
+    prior:
+      dist: truncnorm
+      a: -5.555555555555556
+      b: 5.555555555555556
+      loc: 0.0
+      scale: 0.018
+    ref:
+      dist: norm
+      loc: 0.0
+      scale: 0.018
+    proposal: 0.005
+    latex: \Delta z_\mathrm{s,DES}^1
+  DES_DZ_S2:
+    prior:
+      dist: truncnorm
+      a: -6.666666666666667
+      b: 6.666666666666667
+      loc: 0.0
+      scale: 0.015
+    ref:
+      dist: norm
+      loc: 0.0
+      scale: 0.015
+    proposal: 0.005
+    latex: \Delta z_\mathrm{s,DES}^2
+  DES_DZ_S3:
+    prior:
+      dist: truncnorm
+      a: -9.090909090909092
+      b: 9.090909090909092
+      loc: 0.0
+      scale: 0.011
+    ref:
+      dist: norm
+      loc: 0.0
+      scale: 0.011
+    proposal: 0.005
+    latex: \Delta z_\mathrm{s,DES}^3
+  DES_DZ_S4:
+    prior:
+      dist: truncnorm
+      a: -5.88235294117647
+      b: 5.88235294117647
+      loc: 0.0
+      scale: 0.017
+    ref:
+      dist: norm
+      loc: 0.0
+      scale: 0.017
+    proposal: 0.005
+    latex: \Delta z_\mathrm{s,DES}^4
+  # Intrinsic alignment
+  DES_A1_1:
+    prior:
+      min: -5.0
+      max: 5.0
+    ref:
+      dist: norm
+      loc: -0.33
+      scale: 0.5
+    proposal: 0.5
+    latex: A_\mathrm{1-IA,DES}^1
+  DES_A1_2:
+    prior:
+      min: -5.0
+      max: 5.0
+    ref:
+      dist: norm
+      loc: 2.81
+      scale: 0.5
+    proposal: 0.5
+    latex: \eta_\mathrm{1-IA,DES}
+  # NLA: the tidal-torquing and density-weighting terms are off.
+  DES_A2_1: 0.0
+  DES_A2_2: 0.0
+  DES_BTA_1: 0.0
+  # Shear calibration parameters
+  DES_M1:
+    prior:
+      dist: truncnorm
+      a: -10.296703296703297
+      b: 11.68131868131868
+      loc: -0.0063
+      scale: 0.0091
+    ref:
+      dist: norm
+      loc: -0.0063
+      scale: 0.0091
+    proposal: 0.004
+    latex: m_\mathrm{DES}^1
+  DES_M2:
+    prior:
+      dist: truncnorm
+      a: -10.282051282051283
+      b: 15.35897435897436
+      loc: -0.0198
+      scale: 0.0078
+    ref:
+      dist: norm
+      loc: -0.0198
+      scale: 0.0078
+    proposal: 0.004
+    latex: m_\mathrm{DES}^2
+  DES_M3:
+    prior:
+      dist: truncnorm
+      a: -9.98684210526316
+      b: 16.32894736842105
+      loc: -0.0241
+      scale: 0.0076
+    ref:
+      dist: norm
+      loc: -0.0241
+      scale: 0.0076
+    proposal: 0.004
+    latex: m_\mathrm{DES}^3
+  DES_M4:
+    prior:
+      dist: truncnorm
+      a: -8.302631578947368
+      b: 18.013157894736846
+      loc: -0.0369
+      scale: 0.0076
+    ref:
+      dist: norm
+      loc: -0.0369
+      scale: 0.0076
+    proposal: 0.004
+    latex: m_\mathrm{DES}^4
+
+theory:
+  # Optional hybrid power, at the fixed mnu=0.06 eV and w0wa dark energy above.
+  # Uncomment this block and change drop to false for As_1e9, omegam and
+  # omegab. CAMB still supplies the background; bihalofit below consumes
+  # the selected power. Compare this approximation with the official E5 test.
+  # emulmps:
+  #   path: ./cobaya/cobaya/theories/
+  #   stop_at_error: true
+  #   provides: [Pk_interpolator, Pk_grid]
+  #   extra_args:
+  #     model_file: external_modules/data/emultrf/emulmps/npce_emul/emulator_npce.keras
+  #     metadata_file: external_modules/data/emultrf/emulmps/npce_emul/metadata.joblib
+  #     nl_model_file: external_modules/data/emultrf/emulmps/w0wa_mead2020/emulator_mead2020.keras
+  #     nl_metadata_file: external_modules/data/emultrf/emulmps/w0wa_mead2020/metadata.joblib
+  #     param_order: [As_1e9, ns, H0, omegab, omegam, w, wa]
+  #     fixed_params: {mnu: 0.06}
+  #     cold_power: eisenstein_hu
+  #     cold_neutrino_species: 1
+  camb:
+    path: ./external_modules/code/CAMB
+    stop_at_error: true
+    use_renames: true
+    extra_args:
+      # halofit_version: the recipe of CAMB's nonlinear Halofit class (mead2020 = HMCode-2020)
+      halofit_version: mead2020
+      # AccuracyBoost: CAMB's global accuracy boost
+      AccuracyBoost: 1.0
+      # kmax: floor of the transfer-function k range [1/Mpc]; the likelihood raises the
+      # effective value to kmax_boltzmann x accuracyboost when that is larger
+      kmax: 5.0
+      # k_per_logint: transfer-function k samples per log interval (0 = CAMB's optimized spacing)
+      k_per_logint: 0
+      # standard_neutrino_neff: the N_eff assumed in the mnu -> omeganuh2 conversion
+      # and in the BBN Delta N_eff
+      standard_neutrino_neff: 3.046
+      # num_massive_neutrinos: number of massive neutrino eigenstates
+      num_massive_neutrinos: 1
+      # dark_energy_model: ppf = w0-wa dark energy whose perturbations can cross w = -1
+      dark_energy_model: ppf
+      # accurate_massive_neutrino_transfers: full massive-neutrino transfer accuracy
+      accurate_massive_neutrino_transfers: false
+      # WantCls: false = compute no CMB C_l (this likelihood requests none); the
+      # set_for_lmax keys (lens_potential_accuracy, lens_margin, k_eta_fac,
+      # lens_k_eta_reference) are then dropped, so they are not pinned here
+      WantCls: false
+      # CAMB 1.6.7 defaults, pinned so a CAMB update cannot change them
+      # neutrino_hierarchy: neutrino mass splitting (degenerate, normal or inverted)
+      neutrino_hierarchy: degenerate
+      # MassiveNuMethod: massive-neutrino perturbation approximation (Nu_best = CAMB's
+      # accurate default)
+      MassiveNuMethod: Nu_best
+      # meffsterile: effective sterile-neutrino mass [eV] (0 = none)
+      meffsterile: 0.0
+      # TCMB: the CMB temperature today [K]
+      TCMB: 2.7255
+      # bbn_predictor: the BBN table that sets Y_He from ombh2 and Delta N_eff
+      bbn_predictor: "PRIMAT_Yp_DH_ErrorMC_2021.dat"
+      # Alens: scaling of the CMB lensing potential (acts on C_l only)
+      Alens: 1.0
+      # omk: curvature density (0 = flat)
+      omk: 0.0
+      # recombination_model: the recombination history code
+      recombination_model: Recfast
+      # reionization_model: the reionization history (tau is a params entry)
+      reionization_model: TanhReionization
+      # non_linear_model: the nonlinear P(k) class (its recipe is halofit_version above)
+      non_linear_model: Halofit
+      # initial_power_model: the primordial power spectrum class
+      initial_power_model: InitialPowerLaw
+      # lSampleBoost: density of the sampled C_l multipoles
+      lSampleBoost: 1.0
+      # lAccuracyBoost: Boltzmann hierarchy multipole cap boost
+      lAccuracyBoost: 1.0
+      # DoLateRadTruncation: truncate the late-time radiation hierarchies
+      DoLateRadTruncation: true
+  # bihalofit: BiHalofit supplies the gravity-only matter bispectrum B_DMO
+  bihalofit:
+    # use_emulator: bispectrum inputs: 0 = the CAMB provider's Omega_X(z) fractions,
+    # 2 = no CAMB (EMUL2): Omega_m(z) from the emulated H(z), omegam and mnu
+    use_emulator: 0
+    # bihalofit defaults, pinned so a bihalofit update cannot change them
+    # baseline_nz, baseline_nk, baseline_nu, baseline_nv: node counts of the four
+    # uniform axes of the ln B(z, ln k, ln u, v) baseline table
+    baseline_nz: 49
+    baseline_nk: 193
+    baseline_nu: 97
+    baseline_nv: 33
+    # baseline_zmax: upper redshift of the baseline z axis
+    baseline_zmax: 3.1
+    # baseline_logk_min, baseline_logk_max: ln range of the middle-side wavenumber
+    # k [h/Mpc] of the baseline table
+    baseline_logk_min: -18.0
+    baseline_logk_max: 12.0
+    # baseline_logu_min: lower end of ln(k_small/k_middle); the axis ends at 0
+    baseline_logu_min: -24.0
+    # background_nz: node count of the background grid (Omega_m(z) and D(z))
+    background_nz: 125
+    # power_nk: sample count of the default linear-power k axis (1e-5 to 1e3 h/Mpc,
+    # logarithmic)
+    power_nk: 256
+    # baseline_boost: integer upsampling of the four baseline axes inside the C table
+    baseline_boost: 1
+    # baseline_domain: reads outside the baseline axes: error = raise, clamp = use the edge
+    baseline_domain: error
+    # fit_nz: node count of the fit's redshift anchors
+    fit_nz: 33
+    # table_boost: refinement of the Python fit's power and background readers
+    # (the C upsampling is baseline_boost above)
+    table_boost: 8
+    # source_readers: false = uniform production grids; true = the upstream-comparison
+    # anchors of the Python/C check
+    source_readers: false
+    # variance_nodes, slope_nodes: node counts of the variance integral sigma^2(R) and
+    # of its logarithmic slope
+    variance_nodes: 1000
+    slope_nodes: 2000
+    # radius_rtol: relative tolerance of the nonlinear-radius root solve (sigma(R) = 1)
+    radius_rtol: 1.0e-5
+    # kmax_boltzmann: k_max [1/Mpc] of the provider's transfer computation, independent
+    # of the output k grid; higher k uses the interpolator's power-law extension
+    kmax_boltzmann: 5.0
+    # variance_source: local = this module's variance integral; shared = import the
+    # engine named by variance_module
+    variance_source: local
+    # variance_growth: factorized = sigma(R, z) = D(z) sigma(R, 0); evolving needs
+    # the shared engine
+    variance_growth: factorized
+    # growth_k: wavenumber [1/Mpc] of the growth D(z) = sqrt(P(z, k)/P(0, k)); keep it
+    # equal to the joint_shear growth_k
+    growth_k: 0.05
+  # Optional baryonic feedback: keep BiHalofit and uncomment this block,
+  # the five BACCO parameters, and set external_baryon_response: true.
+  # BACCO supplies ratios: P_hydro = R_P * P_DMO and B_hydro = R_B * B_DMO.
+  # It does not supply an absolute B. Do not also apply the power-only bfmt.
+  # Both blocks read the YAML's CAMB result; neither runs a private CAMB.
+  # The neutrino conversion and continuation below are model assumptions.
+  # The fixed simulation covariance and quadratic IA retain their DMO model.
+  # bacco_bispectrum:
+  #   response_settings:
+  #     neutrino_model: coherent_linear_neutrinos
+  #     low_k_anchor: 0.02      # h/Mpc; low-k responses approach unity.
+  #     high_k_anchor: 10.0     # h/Mpc; rescale triangles beyond this anchor.
+  #     high_k_mode: shape_preserving
+  #     high_z_mode: hold      # Hold the z=3 response above the training range.
+  #     nz: 17                 # Coarse response grid, separate from CAMB sampling.
+  #     nk: 97
+  #     nu: 33
+  #     nv: 9
+  #     boost: 2               # Native cubic preparation, then linear reads.
+  #   zmax: 3.1                # Must cover the likelihood redshift grid.
+  #   kmax_boltzmann: 5.0      # Actual CAMB transfer limit, in 1/Mpc.
+
+sampler:
+  evaluate:
+    override:
+      omegam: 0.289
+      omegab: 0.0463
+      H0: 72.2
+      ns: 0.959
+      As_1e9: 1.8520355901334418
+      DES_A1_1: -0.33
+      DES_A1_2: 2.81
+      DES_M1: -0.0063
+      DES_M2: -0.0198
+      DES_M3: -0.0241
+      DES_M4: -0.0369
+      DES_DZ_S1: 0
+      DES_DZ_S2: 0
+      DES_DZ_S3: 0
+      DES_DZ_S4: 0
+      w: -1.0
+      w0pwa: -1.0
+
+output: ./projects/des_3pcf/chains/EXAMPLE_EVALUATE6

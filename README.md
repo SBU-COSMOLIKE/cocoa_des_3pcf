@@ -2,7 +2,7 @@
 
 1. [Overview](#overview)
 2. [Running the first example](#running_cosmolike_projects)
-3. [The five cases](#examples)
+3. [The six cases](#examples)
 4. [Reading path through the examples](#reading_path)
 5. [Sampling: the EMUL2 examples](#sampling)
 6. [Running on an HPC cluster](#hpc)
@@ -46,7 +46,7 @@ matching its estimator, selection, priors and covariance treatment
 Each case number names one analysis configuration (data, intrinsic-alignment
 model, likelihood, row selection) and selects, through that one number, an
 evaluate YAML, an MCMC YAML and a Nautilus launcher. The
-[case table](#examples) lists all five.
+[case table](#examples) lists all six.
 
 # Running the first example <a name="running_cosmolike_projects"></a> <a name="build"></a> <a name="evaluate"></a>
 
@@ -120,7 +120,7 @@ separate theory-table preparation command exists. The likelihood's `omp_threads`
 `likelihood/joint_shear.yaml` sets the OpenMP workers of each likelihood
 evaluation (the examples ship 1).
 
-# The five cases <a name="examples"></a>
+# The six cases <a name="examples"></a>
 
 Each case number selects one analysis. `EXAMPLE_EVALUATE<n>.yaml`
 (CAMB) and the EMUL2 sampler set of case `n` --
@@ -128,7 +128,7 @@ Each case number selects one analysis. `EXAMPLE_EVALUATE<n>.yaml`
 `min/EXAMPLE_EMUL2_MINIMIZE<n>.py`, `prof/EXAMPLE_EMUL2_PROFILE<n>.py`
 and `post/EXAMPLE_POST<n>.yaml` -- share the data, covariance and priors
 of that case; only the sampler and the theory route change. A `_sim` suffix on a dataset name
-marks inputs built on simulated or synthetic vectors. All five cases read
+marks inputs built on simulated or synthetic vectors. All six cases read
 the supplied simulation-estimated joint covariance, including its
 two-/three-point cross terms.
 
@@ -144,16 +144,19 @@ predictions and Fisher derivatives recomputed with one massive neutrino.
 | 3 | Synthetic NLA fiducial mean | NLA | Fixed Gaussian | `des_y3_joint3_sim.dataset`; `EXAMPLE_EVALUATE3.yaml`, `mcmc/EXAMPLE_EMUL2_MCMC3.yaml`, `mcmc/EXAMPLE_EMUL2_NAUTILUS3.py` |
 | 4 | Synthetic TATT fiducial mean | TATT | Fixed Gaussian | `des_y3_joint4_sim.dataset`; `EXAMPLE_EVALUATE4.yaml`, `mcmc/EXAMPLE_EMUL2_MCMC4.yaml`, `mcmc/EXAMPLE_EMUL2_NAUTILUS4.py` |
 | 5 | Synthetic TATT fiducial mean | TATT | [Percival](#percival) + MOPED (pilot) | `des_y3_joint5_sim.dataset`; `EXAMPLE_EVALUATE5.yaml`, `mcmc/EXAMPLE_EMUL2_MCMC5.yaml`, `mcmc/EXAMPLE_EMUL2_NAUTILUS5.py` |
+| 6 | Observed (unblinded) Y3 measurements; case 1 with w0wa dark energy (`w` and `w0pwa` sampled) | NLA | [Percival](#percival) + MOPED | `des_y3_joint6.dataset`; `EXAMPLE_EVALUATE6.yaml`, `mcmc/EXAMPLE_EMUL2_MCMC6.yaml`, `mcmc/EXAMPLE_EMUL2_NAUTILUS6.py` |
 
 Cases 2-4 keep all 480 rows and use a Gaussian likelihood with the
-covariance treated as exact. Cases 1 and 5 use the Percival likelihood,
+covariance treated as exact. Cases 1, 5 and 6 use the Percival likelihood,
 which corrects for the finite number of simulations the covariance was
 estimated from ([Percival FAQ](#percival)).
 
 Case 1 keeps 227 of the 400 $`\xi`$ rows (the Y3 cosmic-shear scale
 cuts) and all 80 Map3 rows, and the published 16-mode MOPED compression
 replaces the cut $`\xi`$ rows, so 96 rows are scored, with
-`mock_count = 796` and `parameter_count = 15`. Case 5 feeds all 480
+`mock_count = 796` and `parameter_count = 15`. Case 6 is case 1 with
+w0wa dark energy; its dataset differs only by `parameter_count = 17`
+(`w` and `w0pwa` sampled). Case 5 feeds all 480
 rows into an independently trained pilot MOPED compression.
 
 Cases 1 and 2 score the observed DES Y3 data. Case 1 reruns the
@@ -181,16 +184,16 @@ flowchart TB
   A["EXAMPLE_EVALUATE3.yaml: first evaluation"] --> B["EXAMPLE_EVALUATE3.ipynb: joint vector and Fisher"]
   B --> C["EXAMPLE_FISHER_IA / _ACCURACY / _BACCO notebooks: Fisher studies"]
   C --> D["notes/: the teaching notes behind each study"]
-  A --> E["mcmc/EXAMPLE_EMUL2_MCMC1-5.yaml: EMUL2 chains"]
-  E --> F["mcmc/EXAMPLE_EMUL2_NAUTILUS1-5.py: nested sampling"]
+  A --> E["mcmc/EXAMPLE_EMUL2_MCMC1-6.yaml: EMUL2 chains"]
+  E --> F["mcmc/EXAMPLE_EMUL2_NAUTILUS1-6.py: nested sampling"]
   A --> G["EXAMPLE_EVALUATE_COVARIANCE.yaml: analytic covariance"]
   G --> H["covariance/compute_covariance.py: production covariance"]
   A --> I["EXAMPLE_COVARIANCE_PME / _MAPS notebooks: simulation covariance"]
   I --> J["Map generation and TreeCorr measurement on the HPC"]
 ```
 
-- The numbered evaluate, MCMC and Nautilus examples share the five cases
-  ([the five cases](#examples)); only the sampler changes.
+- The numbered evaluate, MCMC and Nautilus examples share the six cases
+  ([the six cases](#examples)); only the sampler changes.
 - The Fisher notebooks and their teaching notes live under `notes/`
   ([exploring notebooks](#notebooks)).
 - The analytic covariance needs the optional covariance build
@@ -199,7 +202,7 @@ flowchart TB
 
 # Sampling: the EMUL2 examples <a name="sampling"></a>
 
-The EMUL2 examples sample the five cases ([the five cases](#examples))
+The EMUL2 examples sample the six cases ([the six cases](#examples))
 with trained emulators in place of CAMB (`use_emulator: 2`): emulbaosn
 supplies H(z) and the distances, emulmps the linear and nonlinear
 matter power and sigma8(z). The emulated nonlinear model is the
@@ -221,7 +224,7 @@ We assume this project is compiled
 ([running the first example](#running_cosmolike_projects)), the Cocoa
 Conda environment is active after `source start_cocoa.sh`, the shell is
 Bash, and the current folder is `cocoa/Cocoa/`. The commands below use
-case 3; replace the number 3 with 1, 2, 4 or 5 to select another case.
+case 3; replace the number 3 with 1, 2, 4, 5 or 6 to select another case.
 Each YAML writes to its own `chains/` prefix.
 
 **Step :one:**: Select the number of OpenMP cores (the commands below set it to 8).
