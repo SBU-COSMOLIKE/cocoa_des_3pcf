@@ -8,7 +8,7 @@ physical/numerical choices and must never be changed by an implicit boost.
 To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
 sourced):
 
-    python -m pytest -q ./projects/des_3pcf/tests/test_accuracy.py
+    python -m pytest -q ./projects/des_3pcf/tests/test_accuracy_controls.py
 """
 
 import numpy as np

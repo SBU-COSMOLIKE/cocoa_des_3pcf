@@ -188,7 +188,7 @@ is needed.
 
 | File | Mechanism |
 |---|---|
-| `test_accuracy.py` | Count refinement separately from the physical convergence tests: exact half/quarter/double-step stencil reuse, QR/SVD nuisance projection, weak directions and joint observable-block substitutions. |
+| `test_accuracy_controls.py` | Count refinement separately from the physical convergence tests: exact half/quarter/double-step stencil reuse, QR/SVD nuisance projection, weak directions and joint observable-block substitutions. |
 | `test_full_smaller_step_study.py` | The quarter-step cells of the Fisher accuracy notebook, with polynomial means supplying exact derivatives. |
 | `test_coupling_high_orders.py` | The geometric coupling against independent quadrature at the larger study orders. |
 
