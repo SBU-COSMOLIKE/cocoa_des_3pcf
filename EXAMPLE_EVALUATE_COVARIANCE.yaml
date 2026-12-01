@@ -3,9 +3,121 @@
 timing: true
 debug: false
 stop_at_error: true
+
 likelihood:
   des_3pcf.joint_shear:
+    # path: the folder with this project's data (the .dataset file and the files it names)
+    path: null
+    # data_file: the .dataset file naming the data vector, covariance, n(z) files and mask
     data_file: des_y3_joint3_sim.dataset
+
+    # baryonic feedback
+    # external_baryon_response: false = gravity-only P and B; true = request the paired
+    # baryonic responses R_P and R_B (feedback over gravity-only) from a theory block
+    external_baryon_response: false
+    # external_baryon_suppression: true = apply the power-only bfmt suppression R_P to
+    # the xi rows; every Map3 row must then be masked
+    external_baryon_suppression: false
+
+    # theory route and run options
+    # use_emulator: theory route: 0 = CAMB, 2 = emulators of P(k), H(z) and chi(z)
+    # in place of CAMB (EMUL2)
+    use_emulator: 0
+    # print_datavector: this likelihood prints nothing; the shared EMUL2 driver
+    # (cocoa_hybrid_sampling) sets it to false
+    print_datavector: false
+    # omp_threads: OpenMP thread count of CosmoLike's parallel loops
+    omp_threads: 1
+
+    # numerical accuracy
+    # accuracyboost: multiplies CosmoLike's internal sampling grids (1.0 = the default)
+    accuracyboost: 1.0
+    # integration_accuracy: base level of the radial quadrature node counts (integer,
+    # 0 = default; higher = more nodes)
+    integration_accuracy: 0
+    # integration_accuracy_ss: multiplier on the cosmic-shear radial quadrature nodes
+    integration_accuracy_ss: 1.0
+    # fpt_internal_boost: boost of the CFAST-PT convolution grid and its output grid
+    # (0.5 = the core default)
+    fpt_internal_boost: 0.5
+    # ell_internal: node count of the internal multipole grid of the Limber C_l tables
+    # (192 = the core default)
+    ell_internal: 192
+    # interpolation_type: n(z) interpolation: 0 = cubic spline, 1 = linear,
+    # 2+ = Steffen (monotone)
+    interpolation_type: 1
+    # threepcf_accuracy: named accuracy preset of the three-point stages (null = the
+    # default preset); init_3pcf_accuracy resolves it into the per-stage boosts
+    threepcf_accuracy: null
+
+    # table limits
+    # zmax: largest redshift of every grid this likelihood builds
+    zmax: 3.1
+    # power_nz, power_nk: z and k node counts of the P(k, z) tables sent to CosmoLike
+    power_nz: 125
+    power_nk: 256
+    # log10k_min, log10k_max: log10 k range [h/Mpc] of the P(k, z) tables
+    log10k_min: -5.0
+    log10k_max: 3.0
+    # kmax_boltzmann: k_max [1/Mpc] requested from the Boltzmann code's P(k) interpolator
+    kmax_boltzmann: 5.0
+    # growth_k: wavenumber [1/Mpc] where the growth D(z) = sqrt(P(z, k)/P(0, k)) is read;
+    # keep it equal to bihalofit's growth_k
+    growth_k: 0.05
+
+    # source n(z) and Map3 grids
+    # source_nz: node count of the common source n(z) grid
+    source_nz: 9601
+    # kernel_nz: node count of the Map3 lensing-kernel tables
+    kernel_nz: 401
+    # los_zmin, los_nz: start and node count of the line-of-sight integration grid of
+    # the Map3 projection
+    los_zmin: 0.005
+    los_nz: 129
+    # table_boost: refinement of the Map3 physics tables
+    table_boost: 8
+    # fit_nz: node count of the Map3 model's fitted n(z) representation
+    fit_nz: 33
+    # source_interpolation: the n(z) reconstruction method of the source bins
+    source_interpolation: pchip_midpoint
+    # source_padding: behavior of the reconstructed n(z) outside the measured
+    # redshift range
+    source_padding: zero_at_measured_edges
+
+    # Map3 angular binning and aperture transform
+    # sas_theta_min_arcmin, sas_theta_max_arcmin, sas_ntheta: the log-spaced side bins of
+    # the side-angle-side three-point function behind the Map3 rows (DES Y3: 20 bins
+    # from 0.5 to 80 arcmin)
+    sas_theta_min_arcmin: 0.5
+    sas_theta_max_arcmin: 80.0
+    sas_ntheta: 20
+    # sas_theta_lower_cut_arcmin: the measurement's scale cut: only side bins whose lower
+    # edge is at least this value enter the Map3 rows (DES Y3: 8 arcmin keeps 9 bins)
+    sas_theta_lower_cut_arcmin: 8.0
+    # phi_bins: azimuthal node count of the aperture transform
+    phi_bins: 63
+    # map_ell_min, map_ell_max: multipole range of the aperture transform
+    map_ell_min: 0.01
+    map_ell_max: 100000
+    # minimum_fft_size: smallest FFT length the aperture-transform plan may choose
+    minimum_fft_size: 512
+    # map_lmax, map_mmax, map_nmu: multipole, azimuthal and angular node caps of the
+    # bispectrum projection
+    map_lmax: 20
+    map_mmax: 20
+    map_nmu: 64
+    # projection_batch_size: triangle batch size of the aperture-transform projection
+    projection_batch_size: 20
+
+    # xi quadrature
+    # xi_theta_count: angular nodes per theta bin of the xi bin average
+    xi_theta_count: 32
+
+    # intrinsic alignments
+    # power_mode: the power spectrum of the Map3 intrinsic-alignment terms: 0 = linear P
+    # times D(z)^2, 1 = the z = 0 nonlinear P times D(z)^2, 2 = the nonlinear P(k, z)
+    power_mode: 2
+
 prior:
   emulator_omegabh2_cap: "lambda omegab, H0: 0.0 if omegab*(H0/100)**2 < 0.035 else -np.inf"
 
@@ -250,19 +362,121 @@ params:
       scale: 0.0076
     proposal: 0.004
     latex: m_\mathrm{DES}^4
+
 theory:
   camb:
     path: ./external_modules/code/CAMB
     stop_at_error: true
     use_renames: true
     extra_args:
+      # halofit_version: the recipe of CAMB's nonlinear Halofit class (mead2020 = HMCode-2020)
       halofit_version: mead2020
-      dark_energy_model: ppf
-      num_massive_neutrinos: 1
+      # AccuracyBoost: CAMB's global accuracy boost
+      AccuracyBoost: 1.0
+      # kmax: floor of the transfer-function k range [1/Mpc]; the likelihood raises the
+      # effective value to kmax_boltzmann x accuracyboost when that is larger
       kmax: 5.0
+      # k_per_logint: transfer-function k samples per log interval (0 = CAMB's optimized spacing)
       k_per_logint: 0
+      # standard_neutrino_neff: the N_eff assumed in the mnu -> omeganuh2 conversion
+      # and in the BBN Delta N_eff
+      standard_neutrino_neff: 3.046
+      # num_massive_neutrinos: number of massive neutrino eigenstates
+      num_massive_neutrinos: 1
+      # dark_energy_model: ppf = w0-wa dark energy whose perturbations can cross w = -1
+      dark_energy_model: ppf
+      # accurate_massive_neutrino_transfers: full massive-neutrino transfer accuracy
+      accurate_massive_neutrino_transfers: false
+      # WantCls: false = compute no CMB C_l (this likelihood requests none); the
+      # set_for_lmax keys (lens_potential_accuracy, lens_margin, k_eta_fac,
+      # lens_k_eta_reference) are then dropped, so they are not pinned here
       WantCls: false
-  bihalofit: {}
+      # CAMB 1.6.7 defaults, pinned so a CAMB update cannot change them
+      # neutrino_hierarchy: neutrino mass splitting (degenerate, normal or inverted)
+      neutrino_hierarchy: degenerate
+      # MassiveNuMethod: massive-neutrino perturbation approximation (Nu_best = CAMB's
+      # accurate default)
+      MassiveNuMethod: Nu_best
+      # meffsterile: effective sterile-neutrino mass [eV] (0 = none)
+      meffsterile: 0.0
+      # TCMB: the CMB temperature today [K]
+      TCMB: 2.7255
+      # bbn_predictor: the BBN table that sets Y_He from ombh2 and Delta N_eff
+      bbn_predictor: "PRIMAT_Yp_DH_ErrorMC_2021.dat"
+      # Alens: scaling of the CMB lensing potential (acts on C_l only)
+      Alens: 1.0
+      # omk: curvature density (0 = flat)
+      omk: 0.0
+      # recombination_model: the recombination history code
+      recombination_model: Recfast
+      # reionization_model: the reionization history (tau is a params entry)
+      reionization_model: TanhReionization
+      # non_linear_model: the nonlinear P(k) class (its recipe is halofit_version above)
+      non_linear_model: Halofit
+      # initial_power_model: the primordial power spectrum class
+      initial_power_model: InitialPowerLaw
+      # lSampleBoost: density of the sampled C_l multipoles
+      lSampleBoost: 1.0
+      # lAccuracyBoost: Boltzmann hierarchy multipole cap boost
+      lAccuracyBoost: 1.0
+      # DoLateRadTruncation: truncate the late-time radiation hierarchies
+      DoLateRadTruncation: true
+  # bihalofit: BiHalofit supplies the gravity-only matter bispectrum B_DMO
+  bihalofit:
+    # use_emulator: bispectrum inputs: 0 = the CAMB provider's Omega_X(z) fractions,
+    # 2 = no CAMB (EMUL2): Omega_m(z) from the emulated H(z), omegam and mnu
+    use_emulator: 0
+    # bihalofit defaults, pinned so a bihalofit update cannot change them
+    # baseline_nz, baseline_nk, baseline_nu, baseline_nv: node counts of the four
+    # uniform axes of the ln B(z, ln k, ln u, v) baseline table
+    baseline_nz: 49
+    baseline_nk: 193
+    baseline_nu: 97
+    baseline_nv: 33
+    # baseline_zmax: upper redshift of the baseline z axis
+    baseline_zmax: 3.1
+    # baseline_logk_min, baseline_logk_max: ln range of the middle-side wavenumber
+    # k [h/Mpc] of the baseline table
+    baseline_logk_min: -18.0
+    baseline_logk_max: 12.0
+    # baseline_logu_min: lower end of ln(k_small/k_middle); the axis ends at 0
+    baseline_logu_min: -24.0
+    # background_nz: node count of the background grid (Omega_m(z) and D(z))
+    background_nz: 125
+    # power_nk: sample count of the default linear-power k axis (1e-5 to 1e3 h/Mpc,
+    # logarithmic)
+    power_nk: 256
+    # baseline_boost: integer upsampling of the four baseline axes inside the C table
+    baseline_boost: 1
+    # baseline_domain: reads outside the baseline axes: error = raise, clamp = use the edge
+    baseline_domain: error
+    # fit_nz: node count of the fit's redshift anchors
+    fit_nz: 33
+    # table_boost: refinement of the Python fit's power and background readers
+    # (the C upsampling is baseline_boost above)
+    table_boost: 8
+    # source_readers: false = uniform production grids; true = the upstream-comparison
+    # anchors of the Python/C check
+    source_readers: false
+    # variance_nodes, slope_nodes: node counts of the variance integral sigma^2(R) and
+    # of its logarithmic slope
+    variance_nodes: 1000
+    slope_nodes: 2000
+    # radius_rtol: relative tolerance of the nonlinear-radius root solve (sigma(R) = 1)
+    radius_rtol: 1.0e-5
+    # kmax_boltzmann: k_max [1/Mpc] of the provider's transfer computation, independent
+    # of the output k grid; higher k uses the interpolator's power-law extension
+    kmax_boltzmann: 5.0
+    # variance_source: local = this module's variance integral; shared = import the
+    # engine named by variance_module
+    variance_source: local
+    # variance_growth: factorized = sigma(R, z) = D(z) sigma(R, 0); evolving needs
+    # the shared engine
+    variance_growth: factorized
+    # growth_k: wavenumber [1/Mpc] of the growth D(z) = sqrt(P(z, k)/P(0, k)); keep it
+    # equal to the joint_shear growth_k
+    growth_k: 0.05
+
 sampler:
   evaluate:
     override:
@@ -282,7 +496,9 @@ sampler:
       DES_DZ_S2: 0
       DES_DZ_S3: 0
       DES_DZ_S4: 0
+
 covariance:
   # mnu = 0.06 eV enters the halo model as one clustering matter fluid.
   neutrino_model: single_fluid_effective_growth
+
 output: ./projects/des_3pcf/chains/EXAMPLE_EVALUATE_COVARIANCE.npz

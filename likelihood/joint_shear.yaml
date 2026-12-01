@@ -1,58 +1,114 @@
-# Numerical settings for the joint shear projection. Theory is selected in the example YAML.
+# Numerical settings for the joint shear projection. Theory is selected in the
+# example YAML.
+# path: the folder with this project's data (the .dataset file and the files it names)
 path: null
+# data_file: the .dataset file naming the data vector, covariance, n(z) files and mask
 data_file: des_y3_joint3_sim.dataset
-# False: gravity-only P and B. True: request paired R_P/R_B from a theory block.
+
+# baryonic feedback
+# external_baryon_response: false = gravity-only P and B; true = request the paired
+# baryonic responses R_P and R_B (feedback over gravity-only) from a theory block
 external_baryon_response: false
-# True: apply the power-only bfmt R_P to the xi rows; every Map3 row must be masked.
+# external_baryon_suppression: true = apply the power-only bfmt suppression R_P to
+# the xi rows; every Map3 row must then be masked
 external_baryon_suppression: false
-# 0: CAMB; 2: emulators of P(k), H(z) and chi(z) instead of CAMB (EMUL2).
+
+# theory route and run options
+# use_emulator: theory route: 0 = CAMB, 2 = emulators of P(k), H(z) and chi(z)
+# in place of CAMB (EMUL2)
 use_emulator: 0
-# Set to false by the shared EMUL2 driver (cocoa_hybrid_sampling); this likelihood prints nothing.
+# print_datavector: this likelihood prints nothing; the shared EMUL2 driver
+# (cocoa_hybrid_sampling) sets it to false
 print_datavector: false
+# omp_threads: OpenMP thread count of CosmoLike's parallel loops
 omp_threads: 1
+
+# numerical accuracy
+# accuracyboost: multiplies CosmoLike's internal sampling grids (1.0 = the default)
 accuracyboost: 1.0
+# integration_accuracy: base level of the radial quadrature node counts (integer,
+# 0 = default; higher = more nodes)
 integration_accuracy: 0
-# Multipliers for each probe’s radial integration resolution.
+# integration_accuracy_ss: multiplier on the cosmic-shear radial quadrature nodes
 integration_accuracy_ss: 1.0
+# fpt_internal_boost: boost of the CFAST-PT convolution grid and its output grid
+# (0.5 = the core default)
 fpt_internal_boost: 0.5
+# ell_internal: node count of the internal multipole grid of the Limber C_l tables
+# (192 = the core default)
 ell_internal: 192
+# interpolation_type: n(z) interpolation: 0 = cubic spline, 1 = linear,
+# 2+ = Steffen (monotone)
 interpolation_type: 1
+# threepcf_accuracy: named accuracy preset of the three-point stages (null = the
+# default preset); init_3pcf_accuracy resolves it into the per-stage boosts
 threepcf_accuracy: null
+
+# table limits
+# zmax: largest redshift of every grid this likelihood builds
 zmax: 3.1
+# power_nz, power_nk: z and k node counts of the P(k, z) tables sent to CosmoLike
 power_nz: 125
 power_nk: 256
+# log10k_min, log10k_max: log10 k range [h/Mpc] of the P(k, z) tables
 log10k_min: -5.0
 log10k_max: 3.0
+# kmax_boltzmann: k_max [1/Mpc] requested from the Boltzmann code's P(k) interpolator
 kmax_boltzmann: 5.0
-# Wavenumber [1/Mpc] where D(z) = sqrt(P(z,k)/P(0,k)) is read; keep equal to bihalofit's growth_k.
+# growth_k: wavenumber [1/Mpc] where the growth D(z) = sqrt(P(z, k)/P(0, k)) is read;
+# keep it equal to bihalofit's growth_k
 growth_k: 0.05
+
+# source n(z) and Map3 grids
+# source_nz: node count of the common source n(z) grid
 source_nz: 9601
+# kernel_nz: node count of the Map3 lensing-kernel tables
 kernel_nz: 401
+# los_zmin, los_nz: start and node count of the line-of-sight integration grid of
+# the Map3 projection
 los_zmin: 0.005
 los_nz: 129
+# table_boost: refinement of the Map3 physics tables
 table_boost: 8
+# fit_nz: node count of the Map3 model's fitted n(z) representation
 fit_nz: 33
+# source_interpolation: the n(z) reconstruction method of the source bins
 source_interpolation: pchip_midpoint
+# source_padding: behavior of the reconstructed n(z) outside the measured
+# redshift range
 source_padding: zero_at_measured_edges
-# Map3 side bins of the DES Y3 measurement (Gomes et al.): 20 log bins from
-# 0.5 to 80 arcmin; the scale cut keeps those with lower edge >= 8 arcmin.
+
+# Map3 angular binning and aperture transform
+# sas_theta_min_arcmin, sas_theta_max_arcmin, sas_ntheta: the log-spaced side bins of
+# the side-angle-side three-point function behind the Map3 rows (DES Y3: 20 bins
+# from 0.5 to 80 arcmin)
 sas_theta_min_arcmin: 0.5
 sas_theta_max_arcmin: 80.0
 sas_ntheta: 20
+# sas_theta_lower_cut_arcmin: the measurement's scale cut: only side bins whose lower
+# edge is at least this value enter the Map3 rows (DES Y3: 8 arcmin keeps 9 bins)
 sas_theta_lower_cut_arcmin: 8.0
+# phi_bins: azimuthal node count of the aperture transform
 phi_bins: 63
+# map_ell_min, map_ell_max: multipole range of the aperture transform
 map_ell_min: 0.01
 map_ell_max: 100000
+# minimum_fft_size: smallest FFT length the aperture-transform plan may choose
 minimum_fft_size: 512
+# map_lmax, map_mmax, map_nmu: multipole, azimuthal and angular node caps of the
+# bispectrum projection
 map_lmax: 20
 map_mmax: 20
 map_nmu: 64
+# transform_options: settings passed through to the aperture-transform plan
 transform_options:
   projection: centroid
   window: false
   npsi: 200
   ordered_legs: true
   padding: 0
+# projection_settings: node counts and ranges of the prepared multipole projection
+# of the bispectrum onto the aperture statistics
 projection_settings:
   ell_min: 0.001
   ell_max: 300000
@@ -79,12 +135,23 @@ projection_settings:
   residual_scaling: 1
   psi_scale: 0.02
   prepare_multipoles: 1
+# projection_batch_size: triangle batch size of the aperture-transform projection
 projection_batch_size: 20
+
+# xi quadrature
+# xi_ell: lower/upper/count/logarithmic of the multipole quadrature that turns the
+# shear C_l into the binned xi rows
 xi_ell:
   lower: 1
   upper: 40000
   count: 4096
   logarithmic: true
+# xi_theta_count: angular nodes per theta bin of the xi bin average
 xi_theta_count: 32
+
+# intrinsic alignments
+# power_mode: the power spectrum of the Map3 intrinsic-alignment terms: 0 = linear P
+# times D(z)^2, 1 = the z = 0 nonlinear P times D(z)^2, 2 = the nonlinear P(k, z)
 power_mode: 2
+
 params: !defaults [params_source]
