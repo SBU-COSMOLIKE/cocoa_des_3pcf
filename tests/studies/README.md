@@ -275,6 +275,19 @@ and the diagnosis of the first failure are in
 acceptance statement is in
 [shared smoothing controls](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/README.md#shared-smoothing).
 
+The comparison outputs are committed byte copies in
+[results/shared_variance/](results/shared_variance), pinned with their
+source revisions and hashes by
+[results/shared_variance/provenance.json](results/shared_variance/provenance.json).
+The reader
+[shared_variance_records.py](shared_variance_records.py) checks every
+file against provenance.json, recomputes the maxima and pass decisions,
+and prints every number the study page quotes:
+
+```bash
+python projects/des_3pcf/tests/studies/shared_variance_records.py
+```
+
 ## Cobaya provider and state checks <a name="cobaya_state"></a>
 
 The [joint check](cobaya_joint_check.py) loads the NLA and TATT example

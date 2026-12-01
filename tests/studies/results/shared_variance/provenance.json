@@ -1,0 +1,88 @@
+{
+ "scope": "Byte copies of the shared-variance comparison records cited by tests/studies/shared_variance_validation.md. Read them with tests/studies/shared_variance_records.py.",
+ "source_repository": "SBU-COSMOLIKE/cocoa (paths relative to its root)",
+ "hash": "sha256 of each file's bytes",
+ "scripts": "The two .py.txt files are the producing scripts, stored as text; they do not run in this project.",
+ "files": [
+  {
+   "path": "check_power_normalization.json",
+   "source_path": "to_reproduce/threepcf_consolidation_20261119/check_power_normalization.json",
+   "source_revision": "93bfe8cd4f711bb47c607292e235dcdd252970de",
+   "sha256": "2bc1412b279c7f175a18dca4b6fcdffe055263ced9875ffe5aefe6d063cca390",
+   "bytes": 8009,
+   "holds": "Legacy power multiplier on the refined CAMB inputs at the fiducial and the h and omega_m stencil points (nine points)."
+  },
+  {
+   "path": "check_power_normalization.py.txt",
+   "source_path": "to_reproduce/threepcf_consolidation_20261119/check_power_normalization.py",
+   "source_revision": "93bfe8cd4f711bb47c607292e235dcdd252970de",
+   "sha256": "10342f96bd42542a8bfc51d0fe411d5042d2585038cb0e4cef2e83fc639be48a",
+   "bytes": 3438,
+   "holds": "Producing script of check_power_normalization.json (CAMB AccuracyBoost 2, k_per_logint 50, 1025 log-k samples)."
+  },
+  {
+   "path": "compare_shared_forecasts.py.txt",
+   "source_path": "to_reproduce/threepcf_consolidation_20261119/compare_shared_forecasts.py",
+   "source_revision": "93bfe8cd4f711bb47c607292e235dcdd252970de",
+   "sha256": "8c816044578875ab7720971e5b2135a9df35ab5278263ad5928aa90f785d34d4",
+   "bytes": 5936,
+   "holds": "Producing script of every *_comparison.json here: the metrics and the acceptance bounds."
+  },
+  {
+   "path": "highaccuracy_nla_refinement_comparison.json",
+   "source_path": "to_reproduce/threepcf_consolidation_20261119/highaccuracy_nla_refinement_comparison.json",
+   "source_revision": "93bfe8cd4f711bb47c607292e235dcdd252970de",
+   "sha256": "b9040ba970e9948974688409ef8c038ee314ba5ef285adfc3ef51403623c5b54",
+   "bytes": 16883,
+   "holds": "Refined CAMB inputs, NLA: four-times against eight-times shared sampling."
+  },
+  {
+   "path": "highaccuracy_nla_shared4_comparison.json",
+   "source_path": "to_reproduce/threepcf_consolidation_20261119/highaccuracy_nla_shared4_comparison.json",
+   "source_revision": "93bfe8cd4f711bb47c607292e235dcdd252970de",
+   "sha256": "107b458d05ff85f7b8808a9501d488eeaed897bb84817b2feb8ed8caf1f2e7bf",
+   "bytes": 16899,
+   "holds": "Refined CAMB inputs, NLA: four-times shared sampling against the refined local reference."
+  },
+  {
+   "path": "highaccuracy_nla_shared8_comparison.json",
+   "source_path": "to_reproduce/threepcf_consolidation_20261119/highaccuracy_nla_shared8_comparison.json",
+   "source_revision": "93bfe8cd4f711bb47c607292e235dcdd252970de",
+   "sha256": "94f454867fb1162ed13b873502e603bd1eead3bfb741d46e3c2f88101c62761e",
+   "bytes": 16901,
+   "holds": "Refined CAMB inputs, NLA: eight-times shared sampling against the refined local reference."
+  },
+  {
+   "path": "highaccuracy_tatt_shared4_comparison.json",
+   "source_path": "to_reproduce/threepcf_consolidation_20261119/highaccuracy_tatt_shared4_comparison.json",
+   "source_revision": "90a0c2e1e475301a77daddcc06b77d1fa2748104",
+   "sha256": "d0c8d8ef7397e959cc05273b6db32743fab8cb52e0da2a838f1b145b486b74be",
+   "bytes": 22060,
+   "holds": "Refined CAMB inputs, TATT: four-times shared sampling against the refined local reference."
+  },
+  {
+   "path": "nla_refined_legacy_shared_normalized4_comparison.json",
+   "source_path": "to_reproduce/threepcf_consolidation_20261119/nla_refined_legacy_shared_normalized4_comparison.json",
+   "source_revision": "93bfe8cd4f711bb47c607292e235dcdd252970de",
+   "sha256": "ca36ad8c2599729629836f5147d83ce677da92c3564d80e4b5f3aaa754375d7f",
+   "bytes": 16892,
+   "holds": "NLA diagnostic: four-times shared sampling with the legacy sigma8 multiplier applied, against the refined local reference."
+  },
+  {
+   "path": "nla_shared1_to2_comparison.json",
+   "source_path": "to_reproduce/threepcf_consolidation_20261119/nla_shared1_to2_comparison.json",
+   "source_revision": "b4e601862a4d51e9b33bda31a737e22cb7b49a7c",
+   "sha256": "7c9d803c5da10053313a974da24114e6dceff55919379e6ebb2350474e0f9230",
+   "bytes": 16865,
+   "holds": "NLA shared smoothing, baseline against twice-baseline sampling."
+  },
+  {
+   "path": "nla_shared2_fisher_comparison.json",
+   "source_path": "to_reproduce/threepcf_consolidation_20261119/nla_shared2_fisher_comparison.json",
+   "source_revision": "b4e601862a4d51e9b33bda31a737e22cb7b49a7c",
+   "sha256": "99c44a6c1e09d4c8b77600ac11d0ea55bda9fcbf509a635fcca4b97773a3f8ac",
+   "bytes": 16864,
+   "holds": "First full NLA comparison: shared smoothing at twice the baseline sampling against the local reference."
+  }
+ ]
+}

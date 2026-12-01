@@ -1,12 +1,14 @@
 """Gate supplied B in a small fixed joint two/three-point covariance metric.
 
-The refinement study saved in tests/studies/results/
-bihalofit_refinement.json (its delta_chi2_internal entries) gives
-Delta chi2 = 0.0797234, 0.00622678 and 1.62025e-5 for its coarse,
-medium and fine tables. The permanent fine-grid limit 5e-5 allows about
-three times that measured error; it is also much stricter than the
-group's 0.2 route-comparison ceiling. This is a controlled four-row
-integration regression, not a DES convergence declaration.
+The committed record tests/studies/results/bihalofit_refinement.json
+(its delta_chi2_internal entries) gives Delta chi2 = 0.0797234,
+0.00622678 and 1.62025e-5 for its coarse, medium and fine tables. The
+record stores the hashes of the extension build that computed it, with
+six OpenMP threads; the study driver rerun with a newer build prints
+slightly different values. The permanent fine-grid limit 5e-5 allows
+about three times the recorded fine error; it is also much stricter
+than the group's 0.2 route-comparison ceiling. This is a controlled
+four-row integration regression, not a DES convergence declaration.
 
 To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
 sourced):

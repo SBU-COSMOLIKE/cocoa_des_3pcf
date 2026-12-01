@@ -1,5 +1,5 @@
 {
- "scope": "Saved numerical records cited by the study pages in tests/studies/ and by CHECKPOINT.md. The BACCO records in results/bacco/ carry their own hashes in results/bacco/execution.json and are not repeated here.",
+ "scope": "Saved numerical records cited by the study pages in tests/studies/ and by CHECKPOINT.md. The BACCO records in results/bacco/ carry their own hashes in results/bacco/execution.json, and the shared-variance records in results/shared_variance/ in results/shared_variance/provenance.json; neither is repeated here.",
  "hash": "sha256 of each file's bytes",
  "files": [
   {

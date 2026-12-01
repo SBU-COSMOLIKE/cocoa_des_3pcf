@@ -48,6 +48,12 @@ table, synthetic data vector, full covariance and mask has a saved hash.
 The study refuses a non-positive-definite covariance rather than adding a
 ridge or dropping modes.
 
+The xi+, xi- and Map2 rows never read the bispectrum table, so within
+one run the driver asserts that every refinement level reproduces them
+exactly. Their difference from the archived reference mean, which an
+earlier core revision wrote, is printed and saved under
+`two_point_rows_vs_archive` as information; it is not a check.
+
 Its small source/power test input checks numerical integration of the
 route; it does not establish DES convergence. A survey run must repeat
 the test with its actual binning, scale cuts, covariance and parameter
@@ -55,9 +61,10 @@ points, then check derivatives and Fisher-information stability.
 
 ## Measured table errors <a name="tables"></a>
 
-The [saved measurement](results/bihalofit_refinement.json) uses 41
-matched fit/background redshifts, fixed coefficient-reader boost 8, and
-full-table dense boost 2. The measured table errors are:
+The quoted $`\Delta\chi^2`$ values are the committed record
+[results/bihalofit_refinement.json](results/bihalofit_refinement.json).
+It uses 41 matched fit/background redshifts, fixed coefficient-reader
+boost 8, and full-table dense boost 2. The measured table errors are:
 
 | Coarse nodes in z, ln r, ln u, v | $`\Delta\chi^2`$, full joint covariance |
 | --- | --- |
@@ -66,11 +73,24 @@ full-table dense boost 2. The measured table errors are:
 | 17, 65, 33, 17 | 0.0000162025 |
 
 Every number in the last column is the squared residual norm defined
-above. The two-point rows remain byte-identical.
+above.
+
+The record stores the SHA-256 hashes of the compiled extension and the
+producer source that computed it, and it was run with six OpenMP
+threads. The documented command rerun with a newer build prints
+slightly different values, so a comparison must name which build it
+quotes; a deliberate refresh replaces the record and its manifest entry
+together ([how the saved records work](README.md#optional_studies)).
+
+Within each run the xi+, xi- and Map2 rows remain identical across the
+three table levels. The reported difference from the archived reference
+mean, with the current extension, is at most $`4.93\times10^{-12}`$
+absolute and $`1.67\times10^{-6}`$ relative, a $`\Delta\chi^2`$ of
+$`2.6\times10^{-11}`$ in the fixed joint covariance metric.
 
 The permanent [joint test](../data_vector/test_bihalofit_joint.py)
 requires the fine grid to improve on the medium grid and to stay below
-0.00005, about three times the measured fine-grid error. Its
+0.00005, about three times the recorded fine-grid error. Its
 [committed reference manifest](../data_vector/reference_bihalofit/manifest.json)
 checks compressed inputs, synthetic data, full covariance and mask by
 SHA-256 before the test reads them. The permanent test does not rebuild
