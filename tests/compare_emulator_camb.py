@@ -137,7 +137,8 @@ def main(*, fisher=False):
     parser.add_argument("--points", type=Path,
                         help="Named-column parameter table instead of random draws")
     parser.set_defaults(no_fisher=False, fisher_reference=None, plot_only=None,
-                        validate_fisher_steps=False, save_fisher_contours=False)
+                        validate_fisher_steps=False, save_fisher_contours=False,
+                        matter_power_only=False)
     if fisher:
         parser.add_argument("--validate-fisher-steps", action="store_true",
                             help="Explicitly audit full h/h2 and higher-accuracy grids")
@@ -157,9 +158,10 @@ def main(*, fisher=False):
                         help="log2 bounded-Fisher proposals per repetition")
     parser.add_argument("--advisory", action="store_true",
                         help="Report error sizes; fail only incomplete calculations")
-    parser.add_argument("--matter-power-only", action="store_true",
-                        help="Diagnostic, never a pass/fail: emulate the matter power "
-                             "alone, with CAMB background and sigma8")
+    if not fisher:
+        parser.add_argument("--matter-power-only", action="store_true",
+                            help="Diagnostic, never a pass/fail: emulate the matter "
+                                 "power alone, with CAMB background and sigma8")
     parser.add_argument("--local-points", type=Path,
                         default=None,
                         help="Replace the default bounded-Fisher local points")
