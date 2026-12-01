@@ -1,8 +1,9 @@
 # Fiducial angular-order study for NLA and TATT
 
-This study compared five numerical configurations for each
-intrinsic-alignment model, NLA and TATT. Every case starts from that
-model's completed `triangle_1p5` Fisher configuration, keeps its accuracy
+This study compared the baseline and five candidate numerical
+configurations for each intrinsic-alignment model, NLA and TATT. Every
+case starts from that model's completed `triangle_1p5` Fisher
+configuration, keeps its accuracy
 settings, including the triangle boost of 1.5, and evaluates one 480-row
 mean at the same physical parameter point. The study evaluates no
 derivatives. In every case the 400 two-point rows stay bitwise unchanged,
@@ -10,12 +11,12 @@ and the 80 aperture rows keep their ordering, source inputs and fixed
 joint covariance.
 
 1. [The three angular controls](#controls)
-2. [The five cases](#cases)
+2. [The baseline and five candidates](#cases)
 3. [Why the Fourier cutoff stops at 50](#alias)
-4. [Memory budget](#memory)
-5. [Measured distances between predictions](#distances)
-6. [Independent check of the geometric coupling](#coupling)
-7. [What the study establishes, and remaining checks](#scope)
+4. [Measured distances between predictions](#distances)
+5. [Independent check of the geometric coupling](#coupling)
+6. [What the study establishes, and remaining checks](#scope)
+7. [Memory sizing detail](#memory)
 8. [Saved records and reproduction](#records)
 
 ## The three angular controls <a name="controls"></a>
@@ -27,7 +28,7 @@ reconstructs each Fourier mode from the Legendre coefficients through a
 rational angular phase whose harmonics extend beyond the finite Legendre
 series, so M need not equal L. The source evaluates that coupling as a
 finite sum for each requested order pair and side ratio.
-[Coupling derivation](https://github.com/SBU-COSMOLIKE/cocoa-cosmolike-core/blob/lowrank_fftlog/cosmolike/3pcf/coupling_3pcf.c#L18)
+[Coupling derivation](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/coupling_3pcf.c)
 
 The baseline sets `lmax=mmax=20`, ten logarithmic side bins from 8 to
 80 arcmin, 63 opening-angle centers on the interval from 0 to $`\pi`$,
@@ -47,7 +48,7 @@ interval weights; its counts are `projection_settings.nmu_log` and
 `aperture_settings.nmu=64` does not enter this calculation. The engine
 requires the projection and transform `lmax` values to agree, so the study
 changes both together.
-[Angular weights](https://github.com/SBU-COSMOLIKE/cocoa-cosmolike-core/blob/lowrank_fftlog/cosmolike/3pcf/physics_grid_3pcf.c#L563);
+[Angular weights](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/physics_grid_3pcf.c);
 the count rules are in [the accuracy guide](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/README.md#accuracy-controls).
 
 The third control, `transform_options.npsi`, concerns the geometric
@@ -58,9 +59,9 @@ removes that interpolation without changing the estimator, the physical
 bispectrum or the floating-point roundoff. The separate
 `projection_settings.npsi=80` samples the physical multipole table and
 stays unchanged throughout this study.
-[Coupling branches](https://github.com/SBU-COSMOLIKE/cocoa-cosmolike-core/blob/lowrank_fftlog/cosmolike/3pcf/coupling_3pcf.c#L129)
+[Coupling branches](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/coupling_3pcf.c)
 
-## The five cases <a name="cases"></a>
+## The baseline and five candidates <a name="cases"></a>
 
 Every case overrides its model's `triangle_1p5` Fisher configuration and
 inherits the remaining accuracy settings unchanged. The physical
@@ -88,7 +89,12 @@ that boost also rescales other integrations, including the line-of-sight
 nodes, so it would not give an isolated angular test. No validation in the
 engine relates `mmax` to the number of angle centers, which is why the
 study measures that relation itself.
-[Transform domain checks](https://github.com/SBU-COSMOLIKE/cocoa-cosmolike-core/blob/lowrank_fftlog/cosmolike/3pcf/transform_3pcf.c#L125)
+[Transform domain checks](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/transform_3pcf.c)
+
+Including the L=50 tables, the named persistent arrays total near
+4.2 GiB (an allocation estimate, not a measured peak), so the study ran
+one process at a time with serial BLAS and at most four OpenMP workers;
+[the sizing detail](#memory) holds the allocation formulas.
 
 ## Why the Fourier cutoff stops at 50 <a name="alias"></a>
 
@@ -113,7 +119,7 @@ does not establish convergence of the full angular integrand, which also
 contains angle-dependent aperture weights and centroid rotations.
 Angle construction: the retired `scripts/run_3pcf.py`, kept in Git
 history;
-[mode average and phase](https://github.com/SBU-COSMOLIKE/cocoa-cosmolike-core/blob/lowrank_fftlog/cosmolike/3pcf/transform_3pcf.c#L212)
+[mode average and phase](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/transform_3pcf.c)
 
 The radial grid stays explicit as well. `aligned_fft_grid` chooses its
 spacing and length from the fixed side bins and Fourier request,
@@ -123,53 +129,7 @@ to M+3; the transform permits that order without certifying its
 Fourier-boundary or FFT accuracy, which is why an FFT-density check
 appears in the remaining-checks list below.
 [Aligned radial grid](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/transform_interface.cpp),
-[Bessel orders](https://github.com/SBU-COSMOLIKE/cocoa-cosmolike-core/blob/lowrank_fftlog/cosmolike/3pcf/transform_3pcf.c#L418)
-
-## Memory budget <a name="memory"></a>
-
-These allocation formulas sized the study before execution; they are not
-measured process memory. The worked example uses the original grid counts;
-the `triangle_1p5` adjustment follows below. Let N=576 be the FFT length,
-T=10 the kept side count, P=63 the angle count, B=20 the triplet batch
-size and W=4 the maximum OpenMP workers. The prepared multipole table has
-dense axes E=127 and Q=159, since its coarse 64 and 80 nodes are each
-refined with ratio two. Its four planes hold two physical components and
-two ordered-side charts, including the allocated zero residual planes in
-NLA.
-
-| Persistent allocation | Formula in bytes | Size at L=M=20 | Size at L=50, M=20 | Size at L=M=50 |
-|---|---|---:|---:|---:|
-| Geometric coupling | `8*(M+1)*(L+1)*(2*N-1)` | 3.87 MiB | 9.40 MiB | 22.84 MiB |
-| All prepared multipole charts, B=20 | `8*B*4*(L+1)*E*Q` | 258.82 MiB | 628.57 MiB | 628.57 MiB |
-| Plan's refilled physical multipoles | `8*(L+1)*N*N` | 53.16 MiB | 129.09 MiB | 129.09 MiB |
-| Kept signed-mode outputs | `8*(2*M+1)*4*T*T` | 0.13 MiB | 0.13 MiB | 0.31 MiB |
-| Two complex Mellin tables, no padding | `16*(M+4)*(N+N/2+1)` | 0.32 MiB | 0.32 MiB | 0.71 MiB |
-
-Exact coupling (`npsi=0`) keeps the same coupling allocation; its
-temporary Legendre coefficient array at L=50 is `8*51*51` bytes, and it
-allocates no dense operator mapping every triangle to every multipole.
-The FFT scratch is about 40.57 MiB for four workers at the fixed 576
-grid and does not grow with the number of M jobs. The owned query map is
-about 13.92 MiB with an eight-byte `size_t`.
-[Plan allocations](https://github.com/SBU-COSMOLIKE/cocoa-cosmolike-core/blob/lowrank_fftlog/cosmolike/3pcf/transform_3pcf.c#L151),
-[FFT scratch and kernels](https://github.com/SBU-COSMOLIKE/cocoa-cosmolike-core/blob/lowrank_fftlog/cosmolike/3pcf/fftlog_3pcf.c#L245),
-[query storage](https://github.com/SBU-COSMOLIKE/cocoa-cosmolike-core/blob/lowrank_fftlog/cosmolike/3pcf/physics_grid_3pcf.c#L1252)
-
-The fixed triangle tables add to this. The `triangle_1p5` baseline
-resolves its coarse counts to nr=np=48, nu=nv=36 and nshape=240; with
-dense ratio two, its twenty residual tables have shape (95,479,479) and
-occupy about 3.25 GiB, and its signed-baseline planes about 146 MiB
-across twenty triplets. Including the L=50 multipole and transform arrays
-puts the named persistent arrays near 4.2 GiB, before upsampling scratch,
-physical models and process overhead; this is an allocation estimate, not
-an observed peak. The triplets finalize one after another, so the
-temporary upsampling peak of `finish_grid` is not multiplied by twenty.
-The study therefore ran one process at a time with serial BLAS and at
-most four OpenMP workers, releasing earlier plans and grids between
-cases, and kept `projection_batch_size` fixed so an execution change
-would not enter the comparison.
-[Preparation lifecycle](https://github.com/SBU-COSMOLIKE/cocoa-cosmolike-core/blob/lowrank_fftlog/cosmolike/3pcf/physics_grid_3pcf.c#L889),
-[batch finalization](https://github.com/SBU-COSMOLIKE/cocoa-cosmolike-core/blob/lowrank_fftlog/cosmolike/3pcf/physics_grid_3pcf.c#L1151)
+[Bessel orders](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/transform_3pcf.c)
 
 ## Measured distances between predictions <a name="distances"></a>
 
@@ -279,7 +239,53 @@ The independent parameter-step investigation continues on the
 triangle-refined configuration, because it asks a different question on
 an explicitly identified grid.
 
-## Reproduction <a name="records"></a>
+## Memory sizing detail <a name="memory"></a>
+
+These allocation formulas sized the study before execution; they are not
+measured process memory. The worked example uses the original grid counts;
+the `triangle_1p5` adjustment follows below. Let N=576 be the FFT length,
+T=10 the kept side count, P=63 the angle count, B=20 the triplet batch
+size and W=4 the maximum OpenMP workers. The prepared multipole table has
+dense axes E=127 and Q=159, since its coarse 64 and 80 nodes are each
+refined with ratio two. Its four planes hold two physical components and
+two ordered-side charts, including the allocated zero residual planes in
+NLA.
+
+| Persistent allocation | Formula in bytes | Size at L=M=20 | Size at L=50, M=20 | Size at L=M=50 |
+|---|---|---:|---:|---:|
+| Geometric coupling | `8*(M+1)*(L+1)*(2*N-1)` | 3.87 MiB | 9.40 MiB | 22.84 MiB |
+| All prepared multipole charts, B=20 | `8*B*4*(L+1)*E*Q` | 258.82 MiB | 628.57 MiB | 628.57 MiB |
+| Plan's refilled physical multipoles | `8*(L+1)*N*N` | 53.16 MiB | 129.09 MiB | 129.09 MiB |
+| Kept signed-mode outputs | `8*(2*M+1)*4*T*T` | 0.13 MiB | 0.13 MiB | 0.31 MiB |
+| Two complex Mellin tables, no padding | `16*(M+4)*(N+N/2+1)` | 0.32 MiB | 0.32 MiB | 0.71 MiB |
+
+Exact coupling (`npsi=0`) keeps the same coupling allocation; its
+temporary Legendre coefficient array at L=50 is `8*51*51` bytes, and it
+allocates no dense operator mapping every triangle to every multipole.
+The FFT scratch is about 40.57 MiB for four workers at the fixed 576
+grid and does not grow with the number of M jobs. The owned query map is
+about 13.92 MiB with an eight-byte `size_t`.
+[Plan allocations](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/transform_3pcf.c),
+[FFT scratch and kernels](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/fftlog_3pcf.c),
+[query storage](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/physics_grid_3pcf.c)
+
+The fixed triangle tables add to this. The `triangle_1p5` baseline
+resolves its coarse counts to nr=np=48, nu=nv=36 and nshape=240; with
+dense ratio two, its twenty residual tables have shape (95,479,479) and
+occupy about 3.25 GiB, and its signed-baseline planes about 146 MiB
+across twenty triplets. Including the L=50 multipole and transform arrays
+puts the named persistent arrays near 4.2 GiB, before upsampling scratch,
+physical models and process overhead; this is an allocation estimate, not
+an observed peak. The triplets finalize one after another, so the
+temporary upsampling peak of `finish_grid` is not multiplied by twenty.
+The study therefore ran one process at a time with serial BLAS and at
+most four OpenMP workers, releasing earlier plans and grids between
+cases, and kept `projection_batch_size` fixed so an execution change
+would not enter the comparison.
+[Preparation lifecycle](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/physics_grid_3pcf.c),
+[batch finalization](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/physics_grid_3pcf.c)
+
+## Saved records and reproduction <a name="records"></a>
 
 Use [EXAMPLE_FISHER_ACCURACY.ipynb](../../EXAMPLE_FISHER_ACCURACY.ipynb).
 Select the numbered NLA or TATT Cobaya example and run the full-refinement

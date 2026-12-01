@@ -14,7 +14,12 @@ It uses an independently differentiable distance and observes the actual
 bridge input. Production C/C++ source and the installed extension are not
 modified by the test.
 
-## An independent derivative
+1. [An independent derivative](#derivative)
+2. [Why intrinsic alignments care about this conversion](#ia)
+3. [Sampling used by the examples](#sampling)
+4. [Measured results](#results)
+
+## An independent derivative <a name="derivative"></a>
 
 The controlled geometry is
 
@@ -65,7 +70,7 @@ This explains the expected rate. The numerical test still compares the
 actual C input with the analytic derivative $`J(z)`$; the expression above
 is not used to manufacture its reference array.
 
-## Why intrinsic alignments care about this conversion
+## Why intrinsic alignments care about this conversion <a name="ia"></a>
 
 Conservation of the source count gives
 
@@ -117,7 +122,7 @@ quantity, the reported error is the maximum absolute difference divided
 by that quantity's maximum reference magnitude, avoiding an unstable ratio
 at a single zero crossing.
 
-## Sampling used by the examples
+## Sampling used by the examples <a name="sampling"></a>
 
 Two additional checks read the background count and upper redshift from
 the Y3 example YAML files. These are 101 nodes to redshift three for the
@@ -133,7 +138,7 @@ vector or its covariance. Their errors cannot be quoted as bounds on DES
 IA errors or on a Fisher figure of merit. Those claims require the actual
 survey prediction and a fixed full covariance.
 
-## Measured results
+## Measured results <a name="results"></a>
 
 The final checks passed all five cases in each of the strict and debug
 builds. The existing debug extension checks undefined behavior and floating
@@ -194,8 +199,7 @@ NPZ file and reloaded before either model runs. The same archive contains
 the ordinary-core scalars, angular queries and IA controls. JSON records
 identify each archive by SHA256 and retain the extension, both public
 headers, test source and observer-source hashes. No data vector, covariance
-or mask is used in these raw-observable comparisons. The combined record
-also describes the initial observation-order error: a cached refresh returns
-no new input. The corrected observer copies the first refresh and resets
-before a model factory is called. The original failed log remains identified
-by path and hash; no production source or binary was changed to fix the test.
+or mask is used in these raw-observable comparisons. The observer copies the
+first refresh and resets before any model factory is called; a cached
+refresh returns no new input. The combined record retains the earlier
+failed log by path and hash.

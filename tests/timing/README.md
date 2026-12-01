@@ -70,6 +70,9 @@ driver on two points at one and two threads.
 python -m pytest -q projects/des_3pcf/tests/test_benchmark_scaling.py
 ```
 
+If the functional check fails, the driver itself is broken for the
+current build; fix that before trusting any timed run.
+
 ## Outputs and checks <a name="results"></a>
 
 The output directory holds `points.npz` (the saved points),

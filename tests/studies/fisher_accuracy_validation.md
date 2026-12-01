@@ -1,6 +1,6 @@
-# Fisher accuracy after the interpolation and source corrections
+# Fisher accuracy: derivative steps and triangle-grid refinement
 
-The corrected NLA and TATT calculations have complete Fisher bases at the
+The demonstration NLA and TATT calculations have complete Fisher bases at the
 default resolution and on the triangle-refined grid, with full derivative
 matrices at three step lengths on that refined grid. Neither model is yet
 accepted as numerically converged. This page separates the complete
@@ -15,7 +15,7 @@ marginalization weights. The executable presentation is
 5. [Two-column step studies](#steps)
 6. [Full smaller-step derivatives on the refined grid](#h4)
 7. [Remaining comparisons](#remaining)
-8. [Reproduce the saved-array and step studies](#reproduce)
+8. [Reproduce the comparisons](#reproduce)
 
 ## What is held fixed <a name="fixed"></a>
 
@@ -39,7 +39,9 @@ measured-estimator questions stay open.
 Each parameter has a five-point derivative at displacement $`h`$ and
 $`h/2`$. The stencils share points, giving six distinct displaced means
 per parameter and one common central mean, so the full NLA base requires
-103 distinct means and the full TATT base 121.
+103 distinct means and the full TATT base 121. The tables below
+report the $`w_0`$–$`w_a`$ figure of merit (FoM), the inverse area of
+the marginalized $`w_0`$–$`w_a`$ error ellipse.
 
 | Model | $`w_0`$–$`w_a`$ FoM at $`h`$ | $`w_0`$–$`w_a`$ FoM at $`h/2`$ | FoM change, $`h`$ to $`h/2`$ |
 |---|---:|---:|---:|
@@ -139,13 +141,21 @@ marginalized parameter combination enough to change the ellipse area.
 An independent saved-array check rules out matrix inversion as the cause
 of this amplification. The parameter-scaled Fisher condition number is
 about $`3.74\times10^{4}`$ at default and $`4.32\times10^{4}`$ after the
-triangle substitution. QR projection of nuisance directions,
+triangle substitution, and QR projection of nuisance directions,
 singular-value decomposition of the whitened derivative matrix and the
-existing Fisher inverse agree in FoM to about $`10^{-12}`$. Substituting
-only the refined $`\Omega_m`$ column gives a FoM ratio 0.91267,
-substituting only the Hubble parameter gives 1.00588, and substituting
-$`w_0`$ and $`w_a`$ together gives 1.01558; these are diagnostic changes
-to a shared matrix, not independent likelihood experiments.
+existing Fisher inverse agree in FoM to about $`10^{-12}`$.
+
+Substituting single refined columns into the default base locates the
+sensitivity:
+
+| Substituted refined column(s) | FoM ratio to the default base |
+|---|---:|
+| $`\Omega_m`$ only | 0.91267 |
+| Hubble parameter only | 1.00588 |
+| $`w_0`$ and $`w_a`$ together | 1.01558 |
+
+These are diagnostic changes to a shared matrix, not independent
+likelihood experiments.
 
 The whitened data space makes the reason visible. Express each derivative
 in measurement-error units, add rows representing the Gaussian priors,
@@ -210,9 +220,11 @@ from 0.01546466 to 0.01542283. For TATT the same ratio changes from
 $`\sigma(S_8)`$ from 0.01550684 to 0.01548462. These are local
 demonstration constraints under the stated uncut vector and priors, not
 the paper's posterior comparison. Like every matrix on this page, they use
-the raw inverse of the 796-simulation covariance without a Hartlap factor.
-That is enough for step and grid comparisons, which a common factor leaves
-nearly unchanged, but the ratios themselves overstate the Map3 gain: the
+the raw inverse of the 796-simulation covariance without a Hartlap
+factor; the Hartlap factor shrinks the inverse of a covariance estimated
+from a finite number of simulations, correcting the bias of inverting a
+noisy matrix. The raw inverse is enough for step and grid comparisons,
+which a common factor leaves nearly unchanged, but the ratios themselves overstate the Map3 gain: the
 Hartlap factor is 0.395 for the 480 joint rows and 0.496 for the 400 xi
 rows. The debiased forecast gains are in
 [the IA forecast notebook](../../notes/intrinsic_alignments/EXAMPLE_FISHER_IA.ipynb). The two-point derivative rows stay
@@ -384,26 +396,31 @@ published improvements as targets the calculation must reach.
 ## Reproduce the comparisons <a name="reproduce"></a>
 
 Open [EXAMPLE_FISHER_ACCURACY.ipynb](../../EXAMPLE_FISHER_ACCURACY.ipynb)
-in activated Cocoa. Select the numbered NLA or TATT example near the top;
-its covariance, fiducial parameters and priors remain explicit. The
-notebook sets BLAS to one thread and limits OpenMP before imports.
+in activated Cocoa, select the numbered NLA or TATT example near the
+top, and run its sections in order. Its covariance, fiducial parameters
+and priors remain explicit; the notebook sets BLAS to one thread and
+limits OpenMP before imports, and numerical output belongs under
+`chains/fisher_accuracy/`. Each section computes one comparison:
 
-First compute the complete default derivatives and noise weights. The
-selected-column screen identifies promising settings cheaply. Then choose
-a setting and compute its complete derivatives at both spacings; a screen
-alone is not a convergence result. Full and selected-column comparisons
-use the joint covariance, including its cross block, and add each prior
-once. They also report constraints with dark energy varied and fixed.
+- Complete default derivatives and noise weights: new physical means
+  (103 for NLA, 121 for TATT).
+- Selected-column screen of a candidate setting: 17 new means per
+  candidate; a screen alone is not a convergence result.
+- Complete derivatives of a chosen setting at both spacings: a new
+  full base at that setting.
+- Quarter-step section: reuses the retained full-refinement stencil
+  and adds only the missing near-center pair per column.
+- Wider-step section: adds the missing outer pair for matter density
+  and Hubble h; its selected-column substitutions diagnose those
+  parameters without claiming that all columns have converged at the
+  wider spacing.
+- Array-only sections: nuisance QR projection, independent SVD and
+  inverse checks of the dark-energy ellipse, weak parameter
+  directions, and separate two-point/aperture row substitutions. They
+  require no new physical means.
+- Final angular-order loop: new fiducial predictions, with settings
+  recorded separately from the derivative step tests.
 
-The quarter-step section reuses the retained full-refinement stencil and
-adds only the missing near-center pair per column. The wider-step section
-adds the missing outer pair for matter density and Hubble h. Its selected
-column substitutions diagnose those parameters without claiming that all
-columns have converged at the wider spacing.
-
-The following array-only sections expose nuisance QR projection, independent
-SVD and inverse checks of the dark-energy ellipse, weak parameter
-directions, and separate two-point/aperture row substitutions. They require
-no new physical means. The final angular-order loop does require new
-fiducial predictions and records its settings separately from the derivative
-step tests. Numerical output belongs under `chains/fisher_accuracy/`.
+Full and selected-column comparisons use the joint covariance,
+including its cross block, and add each prior once; they report
+constraints with dark energy varied and fixed.

@@ -18,8 +18,8 @@ converged forecast.
 ## The rejected first Fisher result <a name="rejected"></a>
 
 The first full TATT demonstration gave a marginalized $`w_0`$–$`w_a`$
-figure of merit of 12.929976, compared with 0.185420 for NLA. **That TATT
-result is rejected as a scientific forecast.** The raw residual
+figure of merit of 12.929976, compared with 0.185420 for NLA. That TATT
+result is rejected as a scientific forecast. The raw residual
 interpolation generated large artificial aperture contributions, and the
 $`\Omega_m`$ derivative changed by about 38.65% between the two
 finite-difference steps in a covariance-weighted norm; a norm mixing
@@ -71,7 +71,8 @@ integrates each linear angular segment against its Legendre polynomial
 with an independent Gauss rule exact for that product. The comparison
 therefore tests interpolation of the prepared multipoles alone.
 
-The source triplet is (0, 1, 0). The test Fourier magnitudes
+The source triplet, the three tomographic source-bin indices of the
+ordered legs, is (0, 1, 0). The test Fourier magnitudes
 $`\sqrt{\ell_1^2+\ell_2^2}`$ are 100, 1000, 10000 and 100000, with angles
 0.17, 0.43 and 0.68 radians in both ordered-leg
 charts. The reported error is divided by one half the integral of the

@@ -1,9 +1,5 @@
 # Per-point rebuild versus prepared-geometry reuse
 
-1. [Mean prediction](#mean)
-2. [Covariance workload](#covariance)
-3. [Numerical checks and saved inputs](#checks)
-
 ## Mean prediction <a name="mean"></a>
 
 The table gives the median elapsed time for ten distinct parameter points
@@ -84,13 +80,15 @@ Each dot is a different physical point. Ranges show the observed minimum
 and maximum, including parameter dependence and machine variation; they
 are not uncertainty estimates from repeated measurements of one model.
 
-We assume Cocoa is active and the current directory is this benchmark
-folder. The plotting operation uses only the saved numbers.
+We assume Cocoa is active and the current directory is `Cocoa/`. The
+plotting operation uses only the saved numbers: the script reads
+`data.json` beside itself and writes the figures into this folder, so it
+runs from any directory.
 
 **Step :one:**: regenerate the separate mean and covariance PNG/PDF figures.
 
 ```bash
-python plot_optimization.py
+python projects/des_3pcf/tests/timing/2026-11-18/plot_optimization.py
 ```
 
 The plotting script needs NumPy and Matplotlib only. The data file explains

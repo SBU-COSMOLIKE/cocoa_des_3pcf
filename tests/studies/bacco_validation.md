@@ -65,14 +65,17 @@ $`\log_{10}\eta`$ is not an additive error on $`\eta`$. Intrinsic alignment
 The two IA columns permit that shape response to compensate for some of
 the feedback signal.
 
-The neutrino mass sum stays fixed at 0.06 eV, in three massive species. CAMB
-gives $`f_\nu=0.0042805308`$ and $`\sigma_{8,c}=0.7899674755`$ for the
-combined cold-dark-matter and baryon field. Both numbers come from the same
-cosmology and primordial amplitude as the saved spectra. The calculation
-regenerates the paired feedback responses when the cosmology or a gas
-coordinate changes.
-The physical gas parameters replace variation of the generic logarithmic
-feedback amplitude, which remains exactly one.
+The neutrino mass sum stays fixed at 0.06 eV, in three massive species.
+CAMB gives, from the same cosmology and primordial amplitude as the
+saved spectra:
+
+    f_nu: 0.0042805308            # neutrino fraction of the total matter
+    sigma8_c: 0.7899674755        # sigma8 of the cold (CDM plus baryon) field
+
+The calculation regenerates the paired feedback responses when the
+cosmology or a gas coordinate changes. The physical gas parameters
+replace variation of the generic logarithmic feedback amplitude, which
+remains exactly one.
 
 The mean uses the [archived triangle geometry](../../README.md#estimator), its
 minimum-side selection, and the scalar HEALPix pixel window. The
@@ -248,7 +251,8 @@ errors. The displayed range makes sub-percent differences visible.
 
 ## Implementation and restoration checks <a name="implementation"></a>
 
-The affected regression collection passed 155 tests. This includes direct
+The dated test totals are in [VALIDATION.md](../VALIDATION.md). The
+relevant tests include direct
 CAMB neutrino-power comparisons with the reference queried in different
 wavenumber and power units, a cold-$`\sigma_8`$ comparison using a physical
 smoothing radius, and preservation of the neutrino spectrum when the tests
@@ -271,12 +275,8 @@ All five such restorations were bitwise exact. The baseline uses 31 distinct
 mean points; each central-derivative case uses eleven. Mean-only cases do
 not claim a displaced-parameter restoration check.
 
-All eight notebook code cells executed in a fresh kernel without an error
-output. The run rendered its four exported figures, and a visual inspection
-checked each for label clipping. The runs used at most four OpenMP workers;
-BLAS and emulator CPU work each used one. These checks used the existing
-compiled extensions. This change touches no cosmolike_core C source or
-README.
+The runs used at most four OpenMP workers; BLAS and emulator CPU work
+each used one. These checks used the existing compiled extensions.
 
 ## What remains to be tested <a name="remaining"></a>
 

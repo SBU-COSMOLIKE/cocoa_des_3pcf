@@ -62,6 +62,10 @@ records the controlled refinement results and their limits.
 
 ## The test files <a name="files"></a>
 
+The test files load the shared project harness
+([`../cocoa_test_utils.py`](../cocoa_test_utils.py)) by path as `u`, and
+no file imports another test file.
+
 | Test file | Calculation checked |
 |---|---|
 | `test_components.py` | Filtered Gaussian pairs against the analytic polynomial-times-Gaussian integral, and all fifteen Wick pairings of six positions. |
@@ -69,6 +73,7 @@ records the controlled refinement results and their limits.
 | `test_pt_contraction_reuse.py` | The nine P-field choices shared by one-halo P-times-T covariance terms. |
 | `test_large_area_reuse.py` | Which prepared arrays actually enter the large-area formulas: an unused shear-profile grid or changed halo-center offset nodes must leave every term unchanged, bit for bit in both adapters. |
 | `test_setting_sequences.py` | Covariance setting changes in one Python process, compared bit for bit with separately initialized interpreters. |
+| `test_covariance_driver.py` | Build the Cobaya model of `EXAMPLE_EVALUATE_COVARIANCE.yaml` once and run the production covariance driver and the DES Y3 adapter on the likelihood's 480 rows: a symmetric, finite, positive-definite matrix, byte-identical on a second call, one white-shape-noise hand calculation, and the driver's and adapter's refusals. Skipped entirely on a covariance-off build. |
 
 Equal aperture radii and repeated xi bins test the exact sharing of
 geometry across different source labels. For a quadratic-only request,
@@ -94,3 +99,33 @@ They use no halo catalogue, survey mask or external covariance file.
 Agreement validates these calculations for their controlled inputs.
 A survey covariance still requires matched estimators, its catalogue
 inputs and refinement of every integral contributing to the final matrix.
+
+**The covariance-off build.** The installation default compiles the
+project interface with `IGNORE_COSMOLIKE_DES_3PCF_COVARIANCE` set, which
+leaves out the production covariance bindings. On that build,
+`test_covariance_driver.py` is skipped as a whole (its skip message names
+the missing binding); the other files in this folder build their own
+small inputs and still run. A covariance skip in a deliberately disabled
+build is expected; it is not a successful covariance check. The dated
+build-mode totals for both builds are in the
+[validation record](../VALIDATION.md).
+
+To run the driver check, rebuild with the covariance bindings enabled:
+
+**Step :one:**: enable covariance generation.
+
+```bash
+unset IGNORE_COSMOLIKE_DES_3PCF_COVARIANCE
+```
+
+**Step :two:**: recompile the project interface.
+
+```bash
+source ./projects/des_3pcf/scripts/compile_des_3pcf.sh
+```
+
+**Step :three:**: rerun the covariance checks.
+
+```bash
+python -m pytest -q projects/des_3pcf/tests/covariance
+```

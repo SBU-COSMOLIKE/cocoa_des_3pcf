@@ -1,18 +1,57 @@
 # Physical mean, transform and aperture checks
 
-1. [What the references measure](#measures)
-2. [The aperture reference](#reference)
-3. [Physical tables and angular transforms](#physics)
-4. [The test files](#files)
-5. [Running the checks](#running)
+These tests pin the physical bispectra, the angular transforms,
+interpolation and both aperture routes against independent references.
+Numerical accuracy is measured by the prediction difference
+
+```math
+\Delta\chi^2 = \delta d^{\mathsf T} C^{-1} \delta d.
+```
+
+Here $`\delta d`$ is the tested prediction minus the reference
+prediction, and $`C`$ is the measurement covariance. Numerical settings
+pass when $`\Delta\chi^2 < 0.2`$ at every tested point. The
+hybrid-emulator comparison is advisory: it reports distances without a
+pass limit; every other check asserts its stated condition.
+
+1. [Running the checks](#running)
+2. [What the references measure](#measures)
+3. [The aperture reference](#reference)
+4. [Physical tables and angular transforms](#physics)
+5. [The test files](#files)
 6. [Photo-z convention checks](#photoz-conventions)
-7. [Matter-spectrum emulator accuracy test](#matter-spectrum-emulator-accuracy-test)
-8. [FoM convergence](#fom-convergence)
-9. [Appendix](#appendix)
+7. [Comparison with the original codes](#code_comparison)
+8. [Matter-spectrum emulator accuracy test](#matter-spectrum-emulator-accuracy-test)
+9. [FoM convergence](#fom-convergence)
+10. [Appendix](#appendix)
     1. [FAQ: How do the setting-sequence tests compare a notebook with a fresh process?](#state)
     2. [FAQ: Why do grouped SIMD outputs keep identical bits?](#simd)
     3. [FAQ: How are invalid inputs tested?](#refusals)
     4. [FAQ: How is the aperture reference kept without a generator?](#regenerate)
+
+## Running the checks <a name="running"></a>
+
+Use the [test environment](../README.md#running): BLAS has one thread,
+OpenMP has at most four, and only one test process runs at a time. Set the
+environment before Python starts; child processes inherit it.
+
+The folder's `conftest.py` loads the project harness
+([`../cocoa_test_utils.py`](../cocoa_test_utils.py)) and builds the
+shared physical model that the test files reuse, one model per test
+file. The test files load the harness by path under the module name
+`des_3pcf_cocoa_test_utils`, bound to `u`, and import no other test
+file.
+
+**Step :one:**: run from an activated `Cocoa/` directory.
+
+```bash
+python -m pytest -q projects/des_3pcf/tests/data_vector
+```
+
+Pytest lists passed, failed and skipped checks at the end. A skipped
+comparison has not been validated. Do not regenerate a reference to
+silence an unexplained failure; the appendix
+[FAQ](#regenerate) states when the aperture reference may change.
 
 ## What the references measure <a name="measures"></a>
 
@@ -68,23 +107,31 @@ explains what the saved reference checks.
 
 ## Physical tables and angular transforms <a name="physics"></a>
 
-`test_physics_model.py` checks the matter fit, all nineteen active
-intrinsic-shape terms, projected baseline/residual separation, NLA power
-and full-filter aperture normalization. The saved physical reference
-records the pinned fastnc source and conventions. Exact source-reader
-comparisons remain separate from production uniform-table refinement.
-The latter compares off-node triangles, ordered unequal legs, squeezed
-and nearly flattened limits, and signed residuals against direct physical
-evaluation. Errors near a zero crossing use a physical amplitude scale
-instead of dividing by a vanishing answer.
+The physical references pin the matter fit, all nineteen active
+intrinsic-shape terms, the projected baseline/residual separation, the
+NLA power and the full-filter aperture normalization. The saved physical
+reference records the pinned fastnc source and conventions. Exact
+source-reader comparisons stay separate from the production
+uniform-table refinement.
 
-The transform tests compare angular coupling with its defining integral,
-two-Bessel transforms with analytic and independently evaluated Mellin
-references, and the shear rotations with Cartesian Gaussian moments.
-Unequal ordered TATT legs exercise both signs of angular mode. High-order
-tests compare the Gamma recurrence with direct complex log-Gamma values,
-including orders 97 and 103. Selected output bins, padding, radial-bin
-averaging, windows, array ownership and worker counts have separate checks.
+The uniform-table refinement is compared with direct physical evaluation
+at off-node triangles, ordered unequal legs, and squeezed and nearly
+flattened limits, including the signed residuals. Near a zero crossing
+the error is measured against a physical amplitude scale instead of
+dividing by a vanishing answer.
+
+Each transform check has an independent reference:
+
+| Checked calculation | Independent reference |
+|---|---|
+| Angular coupling | Direct integration of its defining integral |
+| Two-Bessel transforms | Analytic and independently evaluated Mellin transforms |
+| Shear rotations | Cartesian Gaussian moments |
+| Gamma recurrence at high order, including orders 97 and 103 | Direct complex log-Gamma values |
+
+Unequal ordered TATT legs exercise both signs of angular mode. Selected
+output bins, padding, radial-bin averaging, windows, array ownership and
+worker counts have separate checks in the files below.
 
 These tests establish the tested formulas and numerical transformations.
 They do not fix a universal number of angular modes, Fourier nodes or
@@ -122,8 +169,9 @@ explains which controls must be refined independently.
 | [test_photoz_conventions.py](test_photoz_conventions.py) | Change the native reader of the prepared source redshifts and compare the cosmic-shear and joint predictions. |
 | `test_bihalofit_python.py` | The Python BiHalofit equation against the C code on saved copies of every input, plus quadrature, special-function tails, the explicit background input, block-table layout and cache ownership. |
 | `test_bihalofit_squeezed.py` | Very squeezed triangles with a nonzero gap: an 80-digit reconstruction of F2 from each route's own power values bounds the rounding the tree terms amplify. |
-| `test_bihalofit_joint.py` | A supplied bispectrum B in a small fixed joint two- and three-point covariance metric: on a finer B table the Δχ² against the archived full vector must fall, and stay below 5e-5, while the two-point rows stay bit for bit unchanged. |
+| `test_bihalofit_joint.py` | A supplied bispectrum B in a small fixed joint two- and three-point covariance metric: on a finer B table the $`\Delta\chi^2`$ against the archived full vector must fall, and stay below $`5\times10^{-5}`$, while the two-point rows stay bit for bit unchanged. |
 | `test_piecewise_physics.py` | Power interpolation at the joins of the redshift grid pieces, on an analytic spectrum, with the Python and native piecewise growth preparation compared. |
+| [test_emul2.py](test_emul2.py) | The pytest entry point of the [matter-spectrum emulator accuracy test](#matter-spectrum-emulator-accuracy-test), plus its joint-metric checks on a toy covariance. |
 
 The lane-invariance pair tests whether the numerical answer depends on
 how unrelated outputs are grouped for SIMD. A SIMD (single instruction,
@@ -139,18 +187,6 @@ require an accuracy comparison instead of bitwise equality. The appendix
 [FAQ: Why do grouped SIMD outputs keep identical bits?](#simd)
 explains the compiler mechanism.
 
-## Running the checks <a name="running"></a>
-
-Use the [test environment](../README.md#running): BLAS has one thread,
-OpenMP has at most four, and only one test process runs at a time. Set the
-environment before Python starts; child processes inherit it.
-
-**Step :one:**: run from an activated `Cocoa/` directory.
-
-```bash
-python -m pytest -q projects/des_3pcf/tests/data_vector
-```
-
 ## Photo-z convention checks <a name="photoz-conventions"></a>
 
 [**Mechanism**](https://github.com/CosmoLike/cocoa-cosmolike-core/blob/main/README.md#dv_photoz).
@@ -165,15 +201,16 @@ The test uses the uncompressed joint vector at the fiducial point of
 cubic spline, Steffen interpolation or a left-edge reading. The
 reconstructed curves and all 80 Map3 entries must remain identical.
 Restoring the default after each change
-must reproduce the joint vector bit for bit. The test measures Δχ²
-using the marginal covariance of the 400 shear entries, then using the
-full 480-entry covariance including the shear–Map3 correlations.
+must reproduce the joint vector bit for bit. The test measures
+$`\Delta\chi^2`$ using the marginal covariance of the 400 shear entries,
+then using the full 480-entry covariance including the shear–Map3
+correlations.
 
-| Native reader change | Shear Δχ² | Joint Δχ² |
+| Native reader change | Shear $`\Delta\chi^2`$ | Joint $`\Delta\chi^2`$ |
 | --- | ---: | ---: |
-| Cubic spline | 1.8×10⁻⁹ | 2.8×10⁻⁹ |
-| Steffen | 2.3×10⁻⁹ | 3.6×10⁻⁹ |
-| Left edges | 8×10⁻⁴ | 1.3×10⁻³ |
+| Cubic spline | $`1.8\times10^{-9}`$ | $`2.8\times10^{-9}`$ |
+| Steffen | $`2.3\times10^{-9}`$ | $`3.6\times10^{-9}`$ |
+| Left edges | $`8\times10^{-4}`$ | $`1.3\times10^{-3}`$ |
 
 The left-edge interpretation moves the native samples by half a grid
 interval and produces the largest difference. All three alternatives stay
@@ -207,67 +244,126 @@ OpenMP threads.
 python -m pytest -s projects/des_3pcf/tests/data_vector/test_photoz_conventions.py
 ```
 
+## Comparison with the original codes <a name="code_comparison"></a>
+
+The committed notebook outputs of
+[EXAMPLE_COMPARE_CODES.ipynb](../../EXAMPLE_COMPARE_CODES.ipynb) use one
+OpenMP worker, one thread for every BLAS library, and this transform
+configuration:
+
+    nfft: 32            # Fourier grid points
+    lmax: 3             # Legendre truncation
+    mmax: 5             # angular Fourier truncation
+    opening angles: 7
+
+The full-array diagnostics below belong to that configuration; the
+smaller automated comparison tests in this folder keep their own
+16-point values. Each value is a dimensionless maximum scaled
+difference, not a percentage or a forecast error budget.
+
+| Comparison | Maximum scaled difference | Interpretation |
+| --- | ---: | --- |
+| TATT untapered two-Bessel transform | 1.36e-14 | Matching finite operator |
+| Main tapered two-Bessel transform | 1.47e-14 | Matching corrected operator |
+| TATT angular-coupling table | 2.44e-4 | Demonstrated source rectangle bias |
+| Natural components, matching 200-node interpolation | 4.34e-4 | Source integration bias remains |
+| Natural components, exact C coupling | 3.37e-3 | Different interpolation rule |
+| Equal-filter aperture integral | 1.16e-15 | Matching finite operator |
+| Unequal-filter aperture integral | 7.58e-1 | Expected original branch error |
+| Stored matter reference | 6.43e-6 | Includes the source fit's root error |
+| Stored IA, linear-power prescription | 4.25e-15 | Saved reference, all 19 terms |
+| Stored IA, nonlinear-power prescription | 1.69e-15 | Saved reference, all 19 terms |
+
+The notebook keeps these cells with their outputs, including all five
+figures. The measurements above were produced by live execution of the
+original codes; the current notebook compares against saved JSON
+references in this folder that record the source revisions, and the
+project no longer imports or runs those codes.
+
+The fastnc implementations are credited to Sunao Sugiyama and Rafael
+Heringer Gomes. The `fast_map3.py` in 3pcf_integrator credits Mike
+Jarvis and TreeCorr and carries its redistribution notice. The retired
+live-execution route imported those files from local checkouts and
+distributed no modified copies; it is kept in Git history.
+
+The retired `tests/test_code_comparison.py`, kept in Git history,
+checked source-hash refusal, missing-source reporting, thread settings
+and real execution of the available original files, with equal-filter
+agreement and a required unequal-filter difference. It retired with the
+live-execution route; the comparison with saved reference files lives
+in the notebook.
+
 ## Matter-spectrum emulator accuracy test <a name="matter-spectrum-emulator-accuracy-test"></a>
 
 <a name="hybrid-emulator-accuracy-test"></a>
 
+**Advisory:** this check measures emulator accuracy; it does not require
+every tested cosmology to pass a numerical-convergence tolerance. It
+reports large finite $`\Delta\chi^2`$ values and failed evaluations
+separately. Missing CAMB reference predictions or no valid comparisons
+still cause a test failure.
+
 **Mechanism.** Replace the matter power spectra with emulator predictions
 at the same saved cosmologies and nuisance values. Both routes use CAMB
 for the expansion and redshift-dependent density and growth inputs.
-Score the prediction differences using the benchmark mask and covariance.
+Score the prediction differences with $`\Delta\chi^2`$, using the
+benchmark mask and covariance.
 
 The observed joint vector contains 16 MOPED shear modes and 80 Map3
 measurements. The likelihood requests linear cold power. For CPL, the
 candidate rescales Eisenstein–Hu growth by the square root of the ratio
 of linear power in the CPL cosmology to its matched ΛCDM cosmology at
-$k=0.05\,\mathrm{Mpc}^{-1}$.
+$`k=0.05\,\mathrm{Mpc}^{-1}`$.
 
-<!-- hybrid-emulator figure -->
 **Emulator training range**
 
 | Parameter | Range |
 | --- | --- |
-| Total matter density | 0.2 < Ωm < 0.5 |
-| Primordial amplitude | 1 < 10⁹ Aₛ ≤ 3.5 |
-| Hubble constant | H₀ < 85 km/s/Mpc |
-| Present dark-energy equation of state | w₀ > −2 |
-| Early-time dark-energy equation of state | w₀ + wₐ < −0.4 |
-| Physical baryon density | Ωb (H₀ / 100)² < 0.035 |
+| Total matter density | $`0.2 < \Omega_m < 0.5`$ |
+| Primordial amplitude | $`1 < 10^9 A_s \leq 3.5`$ |
+| Hubble constant | $`H_0 < 85`$ km/s/Mpc |
+| Dark energy today | $`w_0 > -2`$ |
+| Dark energy at early times | $`w_0 + w_a < -0.4`$ |
+| Physical baryon density | $`\Omega_b (H_0/100)^2 < 0.035`$ |
 
 The fixed model tables intersect these limits with the project priors.
-3/50 broad and 0/25 focused points extend beyond the common observed
-$n_s$ extrema of the two installed scalers. These are coordinate bounds.
+Three of the 50 broad points, and none of the 25 focused points, have
+spectral-index values beyond the range recorded by the installed
+emulators' training-data scaling files; these are extrapolation checks.
 
 CAMB uses one massive neutrino at 0.06 eV, `AccuracyBoost: 1.0`,
 `k_per_logint: 0` and `kmax: 5.0`.
 The broad table provides cosmological and nuisance coordinates. The focused
 table holds nuisances at the benchmark fiducial.
 
-The comparison scores the squared prediction difference with the joint data
-precision, $E=(d_{\rm emul}-d_{\rm CAMB})^\mathsf{T}C^{-1}(d_{\rm emul}-d_{\rm CAMB})$.
 The plot shows 50 broad draws as open symbols and 25 focused draws as filled
 symbols. Solid and dashed curves enclose 68% and 95% of the saved bounded,
 nuisance-marginalized Fisher distribution.
 
 ![DES 3PCF - Joint 2PCF + Map³](figures/emulator_precision_w0wa.png)
 
-Counts use the strict thresholds 0.2, 0.5, 1 and 4 in that order.
+The counts below give, for each saved table, how many points fall under
+each $`\Delta\chi^2`$ threshold; every comparison gave a finite value.
+They are quoted from the committed
+[broad summary](figures/emulator_accuracy_w0wa_broad.txt) and
+[focused summary](figures/emulator_accuracy_w0wa_focused.txt), verbatim
+copies of the summaries of the 25 November 2026 CPL benchmark run (two
+MPI ranks with four OpenMP threads each, the saved `w0wa` benchmark).
 
-| Case | Broad below threshold (50) | Focused below threshold (25) | Nonfinite broad/focused |
-| --- | --- | --- | --- |
-| Joint 2PCF + Map³ | 39/40/42/43 | 25/25/25/25 | 0/0 |
+| Case | $`\Delta\chi^2<0.2`$ | $`<0.5`$ | $`<1`$ | $`<4`$ | Nonfinite |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Broad (50) | 39 | 40 | 42 | 43 | 0 |
+| Focused (25) | 25 | 25 | 25 | 25 | 0 |
 
-The broad maximum was $E=27417.01$ at draw 43 ($w_0=-0.975$, $w_a=-1.114$,
-$\Omega_m=0.420$). The Map3 rows contributed 99.99% to the sum
-$\sum_j \delta d_j(C^{-1}\delta d)_j$ with the joint precision, which includes
-cross-probe terms. The largest focused error was $E=0.01074$.
+The broad maximum was $`\Delta\chi^2=27417.0086`$ at draw 43 of
+[the broad table](../fisher_reference/w0wa/prior_50.txt)
+($`w_0=-0.975`$, $`w_a=-1.114`$, $`\Omega_m=0.420`$). The largest
+focused distance was $`\Delta\chi^2=0.0107364756`$.
 
-<!-- end hybrid-emulator figure -->
-
-The [frozen CPL inputs](../fisher_reference/w0wa/) record both tables, numerical
-settings, mask, priors and ordinary CAMB Fisher geometry. The local run keeps
-[broad results](../../chains/hybrid_emulator_tests/ordinary_accuracy_2x4_20261125-w0pwa_m0p4-w0wa/summary.txt) and [focused results](../../chains/hybrid_emulator_tests/ordinary_accuracy_2x4_20261125-w0pwa_m0p4-w0wa/local/summary.txt),
-including the input settings and both model vectors.
+The [frozen CPL inputs](../fisher_reference/w0wa/) record both tables,
+numerical settings, mask, priors and ordinary CAMB Fisher geometry. The
+run directory keeps the input settings and both model vectors under the
+untracked `chains/`.
 
 The pytest entry is test E5 of `test_emul2.py` (E5 is the name the Cocoa
 projects share for this hybrid-emulator study). It treats large prediction
@@ -281,6 +377,7 @@ python -m pytest projects/des_3pcf/tests/data_vector/test_emul2.py -k e5
 For MPI, run from the main `Cocoa/` directory with the environment activated.
 
 **Step :one:** Set four OpenMP threads and one BLAS thread per rank.
+<a name="four_threads"></a>
 
 - Linux
 
@@ -310,99 +407,115 @@ For MPI, run from the main `Cocoa/` directory with the environment activated.
         projects/des_3pcf/tests/compare_emulator_camb.py --mpi --advisory
 
 Use `--plot-only /path/to/run` to redraw a completed result. The
-[archived ΛCDM figure](figures/emulator_precision.png) and
+[archived ΛCDM figure](figures/emulator_precision.png), its committed
+[broad](figures/emulator_accuracy_broad.txt) and
+[focused](figures/emulator_accuracy_focused.txt) summaries (verbatim
+from the 25 November 2026 ΛCDM benchmark run) and
 [its benchmark inputs](../fisher_reference/) record the same comparison
 for a ΛCDM benchmark.
 
 ## FoM convergence <a name="fom-convergence"></a>
 
 The figure of merit (FoM) measures how tightly the forecast constrains
-$`w_0`$ and $`w_a`$ after allowing nuisance parameters to vary. It is
-$`1/\sqrt{\det C_{w_0,w_a}}`$, where this C is the forecast parameter
-covariance: the inverse of the Fisher matrix, restricted to the dark-energy
-pair. Gaussian priors are included in the Fisher matrix, and prior bounds
-limit the stencil positions. The example samples $`w_0`$ and $`w_0+w_a`$;
-this change of variables has unit Jacobian determinant, so the ellipse
-area and the FoM are the same.
+$`w_0`$ and $`w_a`$ after the nuisance parameters are allowed to vary.
+It is the inverse area scale $`1/\sqrt{\det S_{ww}}`$ of the
+marginalized forecast, where $`S`$ is the forecast parameter covariance
+defined below and $`w`$ denotes the dark-energy pair. Gaussian priors
+are included in the Fisher matrix, and prior bounds limit the stencil
+positions. The example samples $`w_0`$ and $`w_0+w_a`$; this change of
+variables has unit Jacobian determinant, so the ellipse area and the FoM
+are the same.
+
+All derivatives use a five-point stencil with a 2.5% relative step,
+shortened near a prior boundary so that the stencil stays inside the
+prior. A parameter whose fiducial value is zero uses its specified
+absolute step or one tenth of its proposal width.
 
 **Mechanism.** Compute all data-vector derivatives at the ordinary
 settings. At higher accuracy, recompute only the derivatives expected to
-contribute most to the numerical noise in the forecast. Use their measured
-noise to estimate the fractional change in FoM at each refinement.
-
-Each derivative uses five model evaluations (a five-point stencil). The
-step is 2.5% of the parameter value, shortened near a prior boundary so
-that the stencil stays inside the prior. A parameter whose fiducial value
-is zero uses its specified absolute step or one tenth of its proposal
-width.
+contribute most to the numerical noise in the forecast. Use their
+measured noise to estimate the fractional change in FoM at each
+refinement.
 
 **Why one full Fisher calculation is enough for this estimate.** Numerical
 noise in a data-vector derivative can look like extra information and
-artificially tighten a forecast. Let D hold the derivatives of the
-predicted data vector with respect to every cosmological and nuisance
-parameter, C the data covariance and P the Gaussian-prior precision. The
-baseline Fisher matrix is $`F_0=D^{\mathsf T}C^{-1}D+P`$, with
-$`S=F_0^{-1}`$ and $`\mathrm{FoM}=[\det S_{ww}]^{-1/2}`$, where $`w`$
-denotes the dark-energy pair. The noise model
-assumes centered, uncorrelated derivative errors $`e_j`$ and gives
-derivative j the average diagonal Fisher contribution
-$`a_j=\langle e_j^{\mathsf T}C^{-1}e_j\rangle`$. The fourth difference of
-the five stencil evaluations estimates $`a_j`$: for a smooth prediction it
-nearly cancels, so what remains is mostly numerical jitter.
-
-To first order the FoM then changes by
-$`\delta\ln\mathrm{FoM}\simeq\frac12\sum_j R_j^2\,a_j\,\sigma_j^2`$,
-with $`\sigma_j^2=S_{jj}`$ the marginalized variance of parameter $`j`$ and
-$`R_j^2=S_{j,w}S_{ww}^{-1}S_{w,j}/\sigma_j^2`$ the fraction of that variance
-shared with the dark-energy pair. Noise therefore matters most in the
-derivatives with large weights $`R_j^2\sigma_j^2`$; the test refines only
-those selected derivatives at each higher setting.
+artificially tighten a forecast. Let $`D`$ contain the derivatives of the
+predicted data vector with respect to all cosmological and nuisance
+parameters. With data covariance $`C`$ and Gaussian-prior precision
+$`P`$, the baseline calculation gives
 
 ```math
-F_q \simeq F_0 + \operatorname{diag}(a_q), \qquad S_q = F_q^{-1}.
+F_0=D^{\mathsf T}C^{-1}D+P,\qquad
+S=F_0^{-1},\qquad
+\mathrm{FoM}=[\det S_{ww}]^{-1/2}.
 ```
 
-Here $`F_0`$ is the full default Fisher matrix, and each entry in
-$`a_q`$ is the fourth-difference noise estimate for one selected
-derivative at setting $`q`$, weighted by the inverse data covariance. The FoM
-uses the dark-energy block of the full inverse $`S_q`$, which marginalizes
-over the other parameters. The reported change at setting q is the ratio
-$`\mathrm{FoM}[F_0+\mathrm{diag}(a^{(q)})]/\mathrm{FoM}[F_0+\mathrm{diag}(a^{(0)})]`$.
-Only the baseline needs every model derivative. The higher settings reuse
-$`F_0`$ and reevaluate the same selected derivatives, and both sides of the
-ratio use that selection, so $`F_0`$ itself need not be noise-free. This
-estimates convergence under the diagonal-noise model. It does not
-establish the absolute FoM accuracy, and it does not measure noise in the
-omitted derivatives or smooth shifts of any derivative.
+Here $`w`$ denotes the dark-energy pair; taking its 2×2 block from the
+**full inverse** $`S`$ includes the marginalization over the other
+parameters.
 
-CAMB supplies the cold-matter spectrum for [the saved CPL benchmark](../fisher_reference/w0wa/benchmark.yaml).
+The numerical-noise model assumes centered, uncorrelated errors and
+assigns an average diagonal Fisher contribution
+$`a_j=\langle e_j^{\mathsf T}C^{-1}e_j\rangle`$ to derivative $`j`$,
+where $`e_j`$ is the derivative error. To first order the FoM then
+changes by $`\delta\ln\mathrm{FoM}\simeq\frac12\sum_j R_j^2\,a_j\,\sigma_j^2`$,
+with $`\sigma_j^2=S_{jj}`$ the marginalized variance of parameter $`j`$
+and $`R_j^2=S_{j,w}S_{ww}^{-1}S_{w,j}/\sigma_j^2`$ the fraction of that
+variance shared with the dark-energy pair. Noise therefore matters most
+in the derivatives with large weights $`R_j^2\sigma_j^2`$. Fourth
+differences of the model evaluations estimate $`a_j`$ at the fixed
+parameter spacing: for a smooth prediction the fourth difference nearly
+cancels, so what remains is mostly numerical jitter. The test refines
+only the selected influential derivatives at each higher-accuracy
+setting.
 
-The trials raise the Map3 triangle boost to 1.25 and 1.5 and hold CAMB
-and two-point settings fixed. The saved accuracy study with uncompressed
-NLA vectors found a −6.7% FoM shift from replacing four derivative columns
-at triangle boost 1.5, while the fourth-difference estimate for those
-columns was +1.7×10⁻³%. Smooth derivative changes can therefore move the
-FoM even when the numerical jitter estimate is small.
-[Fisher accuracy study](../studies/fisher_accuracy_validation.md)
+The reported estimate evaluates the small matrices
+$`F_0 + \operatorname{diag}(a)`$ directly, rather than relying on the
+first-order expansion above. For a setting $`q`$ relative to the
+baseline setting 0, it uses
 
-| Setting | Default | Higher | Highest |
+```math
+\frac{\widehat{\mathrm{FoM}}_q}{\widehat{\mathrm{FoM}}_0}
+=
+\frac{\mathrm{FoM}[F_0+\mathrm{diag}(a^{(q)})]}
+     {\mathrm{FoM}[F_0+\mathrm{diag}(a^{(0)})]}.
+```
+
+Only the baseline needs every model derivative. The other settings reuse
+$`F_0`$ and measure the selected $`a_j`$ values. Both sides of the ratio
+use the same selected derivatives; $`F_0`$ itself need not be
+noise-free. This estimates convergence under the diagonal-noise model;
+it does not establish the absolute FoM accuracy, and it does not measure
+noise in the omitted derivatives or smooth shifts of any derivative. The
+[Fisher accuracy study](../studies/fisher_accuracy_validation.md) found,
+with uncompressed NLA vectors, a −6.7% FoM shift from replacing four
+derivative columns at triangle boost 1.5 while the fourth-difference
+estimate for those columns was $`+1.7\times10^{-3}`$%: smooth derivative
+changes can move the FoM even when the numerical jitter estimate is
+small.
+
+The trials raise only the Map3 triangle boost; every CAMB, two-point and
+CosmoLike setting is held at the values of
+[the saved CPL benchmark](../fisher_reference/w0wa/benchmark.yaml), and
+CAMB supplies the cold-matter spectrum for that benchmark. The benchmark
+sets `k_per_logint: 0`, which asks CAMB for its own optimized, irregular
+k spacing, sets no `AccuracyBoost`, so CAMB runs at its default of 1,
+and uses CAMB `kmax` 5 Mpc⁻¹.
+
+| Control | Default | Higher | Highest |
 | --- | ---: | ---: | ---: |
-| CosmoLike `accuracyboost` | 1 | 1 | 1 |
-| CosmoLike `integration_accuracy` | 0 | 0 | 0 |
-| CAMB `AccuracyBoost` | 1 | 1 | 1 |
-| CAMB `k_per_logint` | 0 | 0 | 0 |
 | Map3 `triangle_boost` | 1 | 1.25 | 1.5 |
 
-The CAMB rows repeat the benchmark's own settings. The benchmark sets
-`k_per_logint: 0`, which asks CAMB for its own optimized, irregular
-k spacing, and sets no `AccuracyBoost`, so CAMB runs at its default of
-1. The benchmark's CAMB `kmax` is 5 Mpc⁻¹.
-
-The entries are estimated FoM changes between successive settings.
+The entries below are estimated FoM changes between successive
+settings, quoted from the committed
+[FoM record](figures/fom_accuracy.tsv): a verbatim copy of
+`fisher/fom_accuracy.tsv` from the 25 November 2026 joint run, whose
+stages `default_accuracy`, `refined_accuracy` and
+`confirmation_accuracy` are this table's default, higher and highest.
 
 | Likelihood | Default → higher | Higher → highest |
 | --- | ---: | ---: |
-| Joint cosmic shear and Map3 | +3.8×10⁻⁴% | +1.0×10⁻³% |
+| Joint cosmic shear and Map3 | $`+3.8\times10^{-4}`$% | $`+1.0\times10^{-3}`$% |
 
 The convergence check requires an estimated FoM change below 1% from
 higher to highest accuracy; the first column shows the response to the
@@ -414,25 +527,11 @@ estimate.
 
 - Joint cosmic shear and Map3 — `H0`, `omegam`, `omegab`, `w`, `w0pwa`.
 
-Run from the main `Cocoa/` directory with the Cocoa environment activated.
+Run from the main `Cocoa/` directory with the Cocoa environment
+activated and the [four-thread settings](#four_threads), applied per MPI
+rank.
 
-**Step :one:** Set four OpenMP threads and one BLAS thread per rank.
-
-- Linux
-
-      export OMP_NUM_THREADS=4 OMP_DYNAMIC=FALSE \
-        OMP_PROC_BIND=close OMP_PLACES=cores \
-        OPENBLAS_NUM_THREADS=1 \
-          OPENBLAS_DEFAULT_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
-
-- macOS (arm)
-
-      export OMP_NUM_THREADS=4 OMP_DYNAMIC=FALSE \
-        OMP_PROC_BIND=disabled OMP_PLACES=cores \
-        OPENBLAS_NUM_THREADS=1 \
-          OPENBLAS_DEFAULT_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
-
-**Step :two:** Run the check with two MPI ranks.
+**Step :one:** Run the check with two MPI ranks.
 
 - Linux
 
@@ -454,12 +553,11 @@ settings, and the measured and omitted columns.
 ## :interrobang: FAQ: How do the setting-sequence tests compare a notebook with a fresh process? <a name="state"></a>
 
 A reused object is compared with a separate process configured directly
-at the requested state. The physical-model checks contain 150 such
-references, the transform/aperture checks 66, and the physical-covariance
-checks of `../covariance/` 82. They grow and shrink dimensions, change
-coordinates without changing sizes, interleave models they keep alive, restore
-earlier settings and mutate caller or returned arrays. Identical
-operations require identical float64 bits.
+at the requested state. The setting-sequence files of this folder and of
+`../covariance/` hold these references. They grow and shrink dimensions,
+change coordinates without changing sizes, interleave models they keep
+alive, restore earlier settings and mutate caller or returned arrays.
+Identical operations require identical float64 bits.
 
 The project checks also change IA parameters, source shifts, calibration,
 physical-table settings and global/stage accuracy controls behind the

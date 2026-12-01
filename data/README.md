@@ -1,12 +1,12 @@
-# Input data and generated calculations
+# Table of contents
 
 1. [Input files and their sources](#inputs)
 2. [The ASCII likelihood inputs](#ascii)
-3. [Acknowledgements](#acknowledgements)
-4. [Generated calculations](#generated)
-5. [Demonstration source processing](#sources)
+3. [Generated calculations](#generated)
+4. [Demonstration source processing](#sources)
+5. [Acknowledgements](#acknowledgements)
 
-## Input files and their sources <a name="inputs"></a>
+# Input files and their sources <a name="inputs"></a>
 
 The project includes these inputs in version control (the FITS and NPZ
 files through Git LFS), so nothing needs to be downloaded before running
@@ -14,17 +14,18 @@ the examples. Every input names its origin:
 
 | Input | Origin and pinned revision | Paper |
 |---|---|---|
-| `upstream_y3/`: simulated DES Y3 $`\xi_\pm`$ and Map3 vectors at the CosmoGrid cosmology, the joint covariance from 796 mocks (four cutouts of each of 199 CosmoGrid skies), and nine CosmoSIS configurations | [3pcf_integrator](https://github.com/rchgomes/3pcf_integrator) at commit `d6098d326dcb03bc750adcc9627119f52d928944`; manifest [y3_reference_manifest.yaml](y3_reference_manifest.yaml) | [Methods paper](https://arxiv.org/abs/2503.03964); simulations from [CosmoGrid](https://arxiv.org/abs/2209.04662) |
-| `upstream_y3_observed/`: observed unblinded DES Y3 $`\xi_\pm`$ and Map3 vectors, the same covariance, nine configurations and the published 16-mode MOPED matrix of the cut $`\xi`$ rows (trained on the analytic DES Y3 covariance) | Same repository and commit; manifest [y3_observed_manifest.yaml](y3_observed_manifest.yaml) | [DES Y3 third-order shear results](https://arxiv.org/abs/2508.14018) |
+| `upstream_y3/`: simulated DES Y3 $`\xi_\pm`$ and Map3 vectors at the CosmoGrid cosmology, the 796-mock joint covariance and nine CosmoSIS configurations | [3pcf_integrator](https://github.com/rchgomes/3pcf_integrator) at commit `d6098d326dcb03bc750adcc9627119f52d928944`; manifest [y3_reference_manifest.yaml](y3_reference_manifest.yaml) | [Methods paper](https://arxiv.org/abs/2503.03964); simulations from [CosmoGrid](https://arxiv.org/abs/2209.04662) |
+| `upstream_y3_observed/`: observed unblinded DES Y3 $`\xi_\pm`$ and Map3 vectors, the same covariance, nine configurations and the published 16-mode MOPED matrix of the cut $`\xi`$ rows | Same repository and commit; manifest [y3_observed_manifest.yaml](y3_observed_manifest.yaml) | [DES Y3 third-order shear results](https://arxiv.org/abs/2508.14018) |
 | `upstream_healpix/pixel_window_n1024.fits`: scalar HEALPix pixel window at NSIDE 1024 | [healpy-data](https://github.com/healpy/healpy-data) at the commit and URL in [pixel_window_manifest.yaml](pixel_window_manifest.yaml) | [HEALPix, Górski et al. 2005](https://arxiv.org/abs/astro-ph/0409513) |
-| `upstream_cosmosis/des-y3-scale-cuts.ini`: the DES Y3 cosmic-shear $`\xi_\pm`$ scale cuts, from which `scripts/convert_desy3_fits.py` builds `des_y3_xi_scale_cut.mask` (227 of 400 $`\xi`$ rows, all 80 Map3 rows), used by `des_y3_joint1.dataset` | [cosmosis-standard-library](https://github.com/cosmosis-developers/cosmosis-standard-library/blob/a1dfcdac225ab184fa0acefed88064887a9ef07c/examples/des-y3-scale-cuts.ini) at commit a1dfcda (SHA-256 92b5f050…6a14); the mask is rebuilt and checked by [tests/test_y3_scale_cut_mask.py](../tests/test_y3_scale_cut_mask.py) | [DES Y3 cosmic shear, Secco et al. 2022](https://arxiv.org/abs/2105.13544) |
+| `upstream_cosmosis/des-y3-scale-cuts.ini`: the DES Y3 cosmic-shear $`\xi_\pm`$ scale cuts, the source of `des_y3_xi_scale_cut.mask` | [cosmosis-standard-library](https://github.com/cosmosis-developers/cosmosis-standard-library/blob/a1dfcdac225ab184fa0acefed88064887a9ef07c/examples/des-y3-scale-cuts.ini) at commit a1dfcda (SHA-256 92b5f050…6a14) | [DES Y3 cosmic shear, Secco et al. 2022](https://arxiv.org/abs/2105.13544) |
 | `demonstration/`: the processed source distribution (`y3_demo_sources.fits`) and its processing record (`y3_demo_sources.yaml`) | Produced in this project from the `upstream_y3/` inputs ([demonstration source processing](#sources)) | |
-| `chains/rafael/datavector_2pt3pt/` (local, never committed): 400 measured joint $`\xi_\pm`$/Map3 vectors (`.npy`, in the released row order) and their FITS files (all bin and scale information), the four independent DES cutouts of each of 100 CosmoGrid skies at NSIDE 1024 | Supplied by the author of the DES Y3 measurement ([acknowledgements](#acknowledgements)) on the group's server; manifest [rafael_datavector_2pt3pt.sha256](rafael_datavector_2pt3pt.sha256); downloaded by [scripts/download_rafael_sims.sh](../scripts/download_rafael_sims.sh) | [Methods paper](https://arxiv.org/abs/2503.03964); [CosmoGrid](https://arxiv.org/abs/2209.04662) |
-| `chains/rafael/maps_cov_512_v2/` (local, never committed): CosmoGrid DES Y3 shear maps at NSIDE 512 with repeated noise realizations | Supplied by the same author on the group's server; manifest [rafael_maps_cov_512_v2.sha256](rafael_maps_cov_512_v2.sha256); downloaded by the same script and described in the [map download guide](../notes/covariance_from_simulations/MAPS_README.md) | [Methods paper](https://arxiv.org/abs/2503.03964); [CosmoGrid](https://arxiv.org/abs/2209.04662) |
+| `chains/rafael/datavector_2pt3pt/` (local, never committed): 400 measured joint $`\xi_\pm`$/Map3 vectors and their FITS files | Supplied by the author of the DES Y3 measurement ([acknowledgements](#acknowledgements)) on the group's server; manifest [rafael_datavector_2pt3pt.sha256](rafael_datavector_2pt3pt.sha256); downloaded by [scripts/download_rafael_sims.sh](../scripts/download_rafael_sims.sh) | [Methods paper](https://arxiv.org/abs/2503.03964); [CosmoGrid](https://arxiv.org/abs/2209.04662) |
+| `chains/rafael/maps_cov_512_v2/` (local, never committed): CosmoGrid DES Y3 shear maps at NSIDE 512 with repeated noise realizations | Supplied by the same author on the group's server; manifest [rafael_maps_cov_512_v2.sha256](rafael_maps_cov_512_v2.sha256); downloaded by the same script and described in the [map guide](../notes/covariance_from_simulations/MAPS_README.md) | [Methods paper](https://arxiv.org/abs/2503.03964); [CosmoGrid](https://arxiv.org/abs/2209.04662) |
 
 The manifests record the source commit, the Git blob hash and the byte
 length of every copied file, and the upstream INI files document the
 source analysis; they are not scripts that this project executes.
+
 [scripts/download_y3_data.sh](../scripts/download_y3_data.sh) names all
 24 DES Y3 files: it downloads each from the pinned commit and checks its
 hash against the manifests. A present file with the right hash is left
@@ -58,28 +59,46 @@ bash scripts/download_rafael_sims.sh datavector_2pt3pt
 
 The script checks every file against the committed manifests named in the
 table and keeps it only when its SHA-256 matches, so an interrupted
-download can be restarted. The released joint covariance in
-`upstream_y3/` came from these simulations. Every covariance there used
-796 mocks, the four cutouts of each of 199 CosmoGrid skies: the joint
-xi/Map3 matrix and the Map3-only matrix, which is a block of the joint
-one (the measurement's author, private communication). The
-COVMAT headers disagree and are typos: `NSIM=500` in
-`xip_xim_map3_covariance_8ARCMINCUT_25Feb25.fits` and in the observed
-`real_map3_desy3_unblind_scalecut3pcf_796simcov_2025Mar11.fits`, and
-`NSIM=400` in `sim_map3_emu-NLA-cosmoCosmogrid-24FEBRUARY2025_WITH_COV.fits`.
-The files are kept as released; 796 is the count to use.
+download can be restarted.
 
-The released simulated vectors and the observed measurements are different
-scientific inputs. They belong in `data/`; predictions saved to detect a
-change in our calculation belong in `tests/`. Neither input establishes
-that this port matches the published estimator, cuts or likelihood. See
-[the five examples](../README.md#examples) for the examples' choices and
-[the paper comparison](../README.md#estimator) for the remaining differences.
-The full simulation realizations are not included, and the released
-covariance does not replace the simulations needed to calibrate a
-covariance correction.
+The released joint covariance in `upstream_y3/` came from these
+simulations. Every covariance there used 796 mocks, the four cutouts of
+each of 199 CosmoGrid skies (confirmed by the measurement's author).
+Three COVMAT headers disagree and are typos; the files are kept as
+released, and 796 is the count to use:
 
-## The ASCII likelihood inputs <a name="ascii"></a>
+- `NSIM=500` in `xip_xim_map3_covariance_8ARCMINCUT_25Feb25.fits`
+- `NSIM=500` in `real_map3_desy3_unblind_scalecut3pcf_796simcov_2025Mar11.fits`
+- `NSIM=400` in `sim_map3_emu-NLA-cosmoCosmogrid-24FEBRUARY2025_WITH_COV.fits`
+
+The Map3-only matrix is a block of the joint xi/Map3 one, but the
+standalone two-point covariance differs from the joint file's two-point
+block. Use the joint reference consistently; do not splice the two
+products together. The scripts that produced the released measurements
+are stored at NERSC.
+
+The `datavector_2pt3pt` download holds the NSIDE 1024 paper-estimator
+measurements: 400 matched NPY/FITS pairs, the four independent DES
+cutouts of each of 100 fiducial CosmoGrid simulations. Each `.npy`
+holds one joint vector in the released data-vector row order (200
+xi-plus, 200 xi-minus and 80 Map3 entries), its `.fits` carries all bin
+and scale information, and the NPY ordering agrees exactly with the
+FITS columns. The paper covariance used 199 simulations; the
+measurement's author retains only these first 400 vectors.
+
+The released simulated vectors and the observed measurements are
+different scientific inputs. They belong in `data/`; predictions saved
+to detect a change in our calculation belong in `tests/`.
+
+Neither input establishes that this port matches the published
+estimator, cuts or likelihood. See
+[the five cases](../README.md#examples) for the examples' choices and
+[the paper comparison](../README.md#estimator) for the remaining
+differences. The full simulation realizations are not included, and the
+released covariance does not replace the simulations needed to
+calibrate a covariance correction.
+
+# The ASCII likelihood inputs <a name="ascii"></a>
 
 The likelihood reads only plain-text files in `data/`, in the lsst_y1
 formats; it never opens a FITS file.
@@ -98,7 +117,7 @@ vectors are model predictions, written by
 | `des_y3_nla_synthetic.datavector` | `index value` | This project's fixed synthetic NLA fiducial mean |
 | `des_y3_tatt_synthetic.datavector` | `index value` | The matching synthetic TATT fiducial mean |
 | `des_y3_joint.cov` | `i j value` (upper triangle) | The 796-simulation joint covariance |
-| `des_y3_xi_scale_cut.mask` | `index value` (0 or 1) | The DES Y3 cosmic-shear scale cuts: 227 of 400 $`\xi`$ rows and all 80 Map3 rows kept |
+| `des_y3_xi_scale_cut.mask` | `index value` (0 or 1) | The DES Y3 cosmic-shear scale cuts: 227 of 400 $`\xi`$ rows and all 80 Map3 rows kept; read by `des_y3_joint1.dataset` |
 | `des_y3_xi_only.mask` | `index value` (0 or 1) | All 400 $`\xi`$ rows kept and every Map3 row cut, for power-only feedback |
 | `des_y3_source.nz` | `z n1 n2 n3 n4` | The processed source distributions; each line is one histogram cell of width `nz_source_bin_width = 0.01` centred on `z` |
 
@@ -108,7 +127,9 @@ the row labels the likelihood checks and the provenance. The script builds it
 from the published MOPED file
 `upstream_y3_observed/data/moped/moped-moped-compress-2pt.txt` (plain text,
 one row per kept $`\xi`$ row and one column per mode): its 16 modes replace
-the 227 cut $`\xi`$ rows, and the 80 Map3 rows pass unchanged.
+the 227 cut $`\xi`$ rows, and the 80 Map3 rows pass unchanged. The
+published matrix was trained on the analytic DES Y3 covariance, not on
+the 796 simulations.
 
 The ASCII files store no row geometry. Each `.dataset` file states it
 with lsst_y1's key names (`source_ntomo`, `n_theta`, `theta_min_arcmin`,
@@ -131,23 +152,7 @@ changes (a few seconds), run from `projects/des_3pcf`:
 python scripts/convert_desy3_fits.py
 ```
 
-## Acknowledgements <a name="acknowledgements"></a>
-
-**We thank Rafael C. H. Gomes for making the analysis inputs available
-through [3pcf_integrator](https://github.com/rchgomes/3pcf_integrator).**
-The released files retain their original names and contents.
-
-The observed vectors are the Dark Energy Survey collaboration's Y3
-measurement, built on its Y3 shape catalogue; credit the collaboration
-and cite the [third-order shear results](https://arxiv.org/abs/2508.14018)
-when using them. The simulated vectors, the 796-mock covariance, the measured
-simulation vectors and the local shear maps come from CosmoGrid-based
-DES Y3 simulations
-([Kacprzak et al.](https://arxiv.org/abs/2209.04662)). The pixel window
-is the official HEALPix table distributed with healpy
-([Górski et al. 2005](https://arxiv.org/abs/astro-ph/0409513)).
-
-## Generated calculations <a name="generated"></a>
+# Generated calculations <a name="generated"></a>
 
 No preparation command exists: the Cobaya model computes CAMB and the
 matter bispectrum at each evaluation, so there is no saved theory table
@@ -164,10 +169,10 @@ ignored `chains/` directory by the notebooks that explain them.
 The compression matrix is trained from the chosen derivatives using an
 independent teaching covariance; it is not the published compression.
 Generated calculations stay in `chains/`; stored reference values for
-numerical comparisons, including timing vectors, stay in `tests/`. Sampler chains use their
-configured chain directory.
+numerical comparisons, including timing vectors, stay in `tests/`.
+Sampler chains use their configured chain directory.
 
-## Demonstration source processing <a name="sources"></a>
+# Demonstration source processing <a name="sources"></a>
 
 The included `demonstration/y3_demo_sources.fits` is produced from the
 `NZ_SOURCE` extension of
@@ -197,3 +202,19 @@ this project's own: the model's mean at the fiducial point of
 any change to the theory, the row geometry or the likelihood defaults.
 `tests/test_synthetic_datavectors.py` fails when they are out of date
 ([the ASCII likelihood inputs](#ascii)).
+
+# Acknowledgements <a name="acknowledgements"></a>
+
+**We thank Rafael C. H. Gomes for making the analysis inputs available
+through [3pcf_integrator](https://github.com/rchgomes/3pcf_integrator).**
+The released files retain their original names and contents.
+
+The observed vectors are the Dark Energy Survey collaboration's Y3
+measurement, built on its Y3 shape catalogue; credit the collaboration
+and cite the [third-order shear results](https://arxiv.org/abs/2508.14018)
+when using them. The simulated vectors, the 796-mock covariance, the measured
+simulation vectors and the local shear maps come from CosmoGrid-based
+DES Y3 simulations
+([Kacprzak et al.](https://arxiv.org/abs/2209.04662)). The pixel window
+is the official HEALPix table distributed with healpy
+([Górski et al. 2005](https://arxiv.org/abs/astro-ph/0409513)).

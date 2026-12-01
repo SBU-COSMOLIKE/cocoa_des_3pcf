@@ -16,7 +16,8 @@ sources; it evaluates no physical model.
 
 The methods paper specifies an original 20-bin logarithmic side grid from
 0.5 to 80 arcmin, an opening-angle multipole limit of 100, conversion to
-63 SAS angular bins, and a later cut near 8 arcmin on both side
+63 side–angle–side (SAS) angular bins (a triangle sampled by two side
+lengths and their included angle), and a later cut near 8 arcmin on both side
 parameters. Its wording gives an angular interval from 0.016 to 3.126
 radians.
 [Gomes et al., 2503.03964v2, Section III](https://arxiv.org/html/2503.03964v2#S3)
@@ -155,8 +156,9 @@ The Y3 measurement used TreeCorr 5.1.1's LogMultipole method on the
 multipole values), converted the result to SAS form, and then kept the
 9 side bins whose lower edge is at least 8 arcmin; the measurement
 scripts are stored at NERSC and are not in the pinned repositories. The
-measurement's author confirmed the conventions the pinned sources leave
-open (private communication, 2026-11-23):
+following conventions are not recoverable from the pinned sources; they
+were confirmed directly with the measurement team (2026-11-23) and are
+recorded here as the project's working assumptions:
 
 - The SAS conversion used TreeCorr's `toSAS()` with
   `phi_bin_size = 0.05`, which covers $`[0, \pi]`$ with 63 opening-angle
@@ -176,22 +178,8 @@ open (private communication, 2026-11-23):
   integrates over all ordered side pairs: its triangle grid is the full
   product of the kept side bank with itself.
 - The theory kept three-point multipoles up to $`n = 100`$, and
-  $`n = 50`$ would likely give much the same. The likelihood default
-  `map_mmax: 20` is checked against 100 by
-  `tests/test_map_multipole_truncation.py`, which evaluates the
-  EXAMPLE_EVALUATE3 fiducial at both cutoffs, prints the measured
-  differences and bounds the relative Map3 change below $`10^{-8}`$ and
-  the covariance-weighted distance $`d^{\mathsf T} C^{-1} d`$ of the
-  change $`d`$ below $`10^{-12}`$. The separate Legendre cutoff of the
-  bispectrum expansion matters more: raising `map_lmax` from 20 to the
-  published 50 changes Map3 by up to 0.26 % with
-  $`d^{\mathsf T} C^{-1} d \approx 10^{-3}`$, adequate for the mean (the
-  same test bounds it). The Fisher derivatives are converged too:
-  [tests/studies/fisher_lmax_convergence.py](tests/studies/fisher_lmax_convergence.py)
-  recomputes them at `map_lmax = 50` for the NLA and TATT fiducials;
-  every derivative column changes by at most 0.08 % in measurement-error
-  units, every marginalized error by at most 0.5 %, $`\sigma(S_8)`$ by
-  0.06 % and the two figures of merit by at most 0.14 %.
+  $`n = 50`$ would likely give much the same; the likelihood's cutoff
+  tests are in [Multipole cutoffs and their tests](#cutoffs) below.
 - The NSIDE 1024 HEALPix pixel window entered only the map-based
   simulations; the theory for the catalogue measurement has none, and
   the likelihood applies none. The pixel-window comparison is in
@@ -206,6 +194,21 @@ open (private communication, 2026-11-23):
 The emulator training geometry and the original TreeCorr output and
 configuration remain the missing sources for the catalogue's within-bin
 weighting conventions.
+
+### Multipole cutoffs and their tests <a name="cutoffs"></a>
+
+Two cutoffs enter the aperture prediction: the opening-angle Fourier
+cutoff `map_mmax` and the Legendre cutoff `map_lmax` of the bispectrum
+expansion. Each default is checked against the published value:
+
+| Quantity tested | Measured bound | Where it is printed |
+|---|---|---|
+| `map_mmax: 20` against 100, Map3 mean | Relative Map3 change below $`10^{-8}`$; covariance-weighted distance $`d^{\mathsf T} C^{-1} d`$ of the change $`d`$ below $`10^{-12}`$ | `tests/test_map_multipole_truncation.py`, at the EXAMPLE_EVALUATE3 fiducial |
+| `map_lmax: 20` against the published 50, Map3 mean | Map3 changes by up to 0.26% with $`d^{\mathsf T} C^{-1} d \approx 10^{-3}`$, adequate for the mean | The same test |
+| `map_lmax: 20` against 50, Fisher derivatives | Every derivative column changes by at most 0.08% in measurement-error units, every marginalized error by at most 0.5%, $`\sigma(S_8)`$ by 0.06% and the two figures of merit by at most 0.14% | [fisher_lmax_convergence.py](fisher_lmax_convergence.py), for the NLA and TATT fiducials |
+
+The Legendre cutoff matters more than the Fourier cutoff at these
+settings.
 
 ## Checking agreement with the published estimator <a name="checks"></a>
 

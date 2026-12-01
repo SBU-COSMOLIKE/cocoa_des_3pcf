@@ -1,38 +1,125 @@
 # Table of contents <a name="table_of_contents"></a>
 
-1. [The DES Y3 joint two- and three-point data vector](#purpose)
-2. [The five examples](#examples)
-3. [Reading path through the examples](#reading_path)
-4. [Running Cosmolike projects (Basic instructions)](#running_cosmolike_projects)
-5. [Running Nautilus](#sampling)
+1. [Overview](#overview)
+2. [Running the first example](#running_cosmolike_projects)
+3. [The five cases](#examples)
+4. [Reading path through the examples](#reading_path)
+5. [Sampling: MCMC and Nautilus](#sampling)
 6. [Running on an HPC cluster](#hpc)
-7. [Baryonic feedback](#feedback)
-8. [Running Fisher](#fisher)
-9. [Unit tests](#unit_tests)
-10. [Computing covariances](#computing_covariances)
-11. [Generating and measuring the covariance maps](#covariance_maps)
-12. [Exploring notebooks](#notebooks)
-13. [Acknowledgements](#acknowledgements)
-14. [Appendix](#appendix)
+7. [Rerunning the published DES Y3 analysis](#published_rerun)
+8. [Baryonic feedback](#feedback)
+9. [Running Fisher](#fisher)
+10. [Unit tests](#unit_tests)
+11. [Computing covariances](#computing_covariances)
+12. [Generating and measuring the covariance maps](#covariance_maps)
+13. [Exploring notebooks](#notebooks)
+14. [Acknowledgements](#acknowledgements)
+15. [Appendix](#appendix)
+    1. [FAQ: Where are the input and output files?](#files)
+    2. [FAQ: What do "fixed Gaussian" and "Percival" mean?](#percival)
+    3. [FAQ: What does optional compression change?](#compression)
+    4. [FAQ: Should a Fisher forecast carry the Hartlap and Dodelson-Schneider factors?](#covariance_factors)
+    5. [FAQ: How does the theory interface supply the bispectrum?](#theory)
+    6. [FAQ: Which accuracy settings are available?](#accuracy)
+    7. [FAQ: How do the included Y3 products relate to the published analysis?](#estimator)
+    8. [FAQ: How do I compare against the original codes?](#comparison)
 
-# The DES Y3 joint two- and three-point data vector <a name="purpose"></a>
+# Overview <a name="overview"></a> <a name="purpose"></a>
 
-This project calculates a joint cosmic-shear vector: two-point correlations
-$`\xi_\pm`$ and third-order aperture moments $`\langle M_{\rm ap}^3\rangle`$.
-The aperture moments measure the skewness of shear through a compensated
-angular filter, so they respond to parameter combinations that look similar
-in two-point data alone. The joint covariance determines how much
-independent information the third-order rows add.
+This project contains the Cocoa likelihood for a joint cosmic-shear data
+vector from the Dark Energy Survey (DES) Y3 release: the two-point
+correlations $`\xi_\pm`$ (400 rows) and the third-order aperture moments
+$`\langle M_{\rm ap}^3\rangle`$ (80 rows). The aperture moments measure the
+skewness of the shear field through a compensated angular filter, so they
+respond to parameter combinations that look similar in two-point data
+alone. The joint covariance determines how much independent information the
+third-order rows add.
 
 The inputs are the released DES Y3 products bundled under `data/`
-([input guide](data/README.md)). The examples demonstrate calculations;
-matching a published posterior also requires matching its estimator,
-selection, priors and covariance treatment
-([paper comparison](#estimator)). The method follows the
+([input guide](data/README.md)). The method follows the
 [fast-modeling paper](https://arxiv.org/abs/2407.01798) and the
-[Y3 methods paper](https://arxiv.org/abs/2503.03964).
+[Y3 methods paper](https://arxiv.org/abs/2503.03964). The examples
+demonstrate calculations; matching a published posterior also requires
+matching its estimator, selection, priors and covariance treatment
+([paper comparison](#estimator)).
 
-# The five examples <a name="examples"></a>
+Each case number names one analysis configuration (data, intrinsic-alignment
+model, likelihood, row selection) and selects, through that one number, an
+evaluate YAML, an MCMC YAML and a Nautilus launcher. The
+[case table](#examples) lists all five.
+
+# Running the first example <a name="running_cosmolike_projects"></a> <a name="build"></a> <a name="evaluate"></a>
+
+`setup_cocoa.sh` and `compile_cocoa.sh` install and compile the cosmolike
+projects selected in `set_installation_options.sh`. A commented
+`IGNORE_COSMOLIKE_*_CODE` key enables a project; this project and TreeCorr
+(used by the [map campaign](#covariance_maps)) ship enabled.
+
+    [Adapted from Cocoa/set_installation_options.sh shell script]
+    #export IGNORE_TREECORR_CODE=1
+    (...)
+    #export IGNORE_COSMOLIKE_DES_3PCF_CODE=1
+    (...)
+    export DES_3PCF_URL="https://github.com/SBU-COSMOLIKE/cocoa_des_3pcf.git"
+    export DES_3PCF_NAME="des_3pcf"
+    export DES_3PCF_GIT_BRANCH="main"
+
+We assume Cocoa and this project are installed, the Cocoa Conda environment
+is active, the shell is Bash, and the current folder is `cocoa/Cocoa/`.
+
+**Step :one:**: Activate Cocoa.
+
+```bash
+source start_cocoa.sh
+```
+
+> [!NOTE]
+> To recompile only this project, there is no need to rerun the Cocoa
+> general scripts; run
+>
+>     source ./projects/des_3pcf/scripts/compile_des_3pcf.sh
+
+**Step :two:**: Select the number of OpenMP cores (the commands below set it to 8).
+
+  - Linux
+
+        export OMP_NUM_THREADS=8; export OMP_PROC_BIND=close; \
+        export OMP_PLACES=cores; export OMP_DYNAMIC=FALSE; \
+        export OPENBLAS_NUM_THREADS=1; export MKL_NUM_THREADS=1
+
+  - macOS (arm)
+
+        export OMP_NUM_THREADS=8; export OMP_PROC_BIND=disabled; \
+        export OMP_PLACES=cores; export OMP_DYNAMIC=FALSE; \
+        export OPENBLAS_NUM_THREADS=1; export MKL_NUM_THREADS=1
+
+**Step :three:**: Run one model evaluation. Case 3 computes the joint data
+vector at the same fiducial point its synthetic data were generated at, so
+one evaluation checks the installation ([case table](#examples)).
+
+> [!Warning]
+> (Linux only) In some HPC nodes, `numa` can cause you problems. If that is
+> the case, replace `numa` with `slot`.
+
+  - Linux
+
+        "${CONDA_PREFIX}"/bin/mpirun -n 1 --oversubscribe --mca pml ob1 --mca btl vader,tcp,self \
+          --bind-to core:overload-allowed --report-bindings \
+          --rank-by slot --map-by numa:pe=${OMP_NUM_THREADS} \
+          cobaya-run ./projects/des_3pcf/EXAMPLE_EVALUATE3.yaml -f
+
+  - macOS (arm)
+
+        mpirun -n 1 --oversubscribe \
+          cobaya-run ./projects/des_3pcf/EXAMPLE_EVALUATE3.yaml -f
+
+The theory blocks run CAMB and the BiHalofit matter bispectrum through
+Cobaya ([theory FAQ](#theory)); no separate theory-table preparation
+command exists. The likelihood's `omp_threads` key in
+`likelihood/joint_shear.yaml` sets the OpenMP workers of each likelihood
+evaluation (the examples ship 1).
+
+# The five cases <a name="examples"></a>
 
 Each case number selects one analysis. `EXAMPLE_EVALUATE<n>.yaml`,
 `EXAMPLE_MCMC<n>.yaml`, `EXAMPLE_NAUTILUS<n>.yaml` and
@@ -47,13 +134,24 @@ Saved predictions and emulator Fisher results made with three neutrino
 species keep those settings; a comparison with these examples needs the
 predictions and Fisher derivatives recomputed with one massive neutrino.
 
-| Case | Data | IA model | Likelihood | Rows kept | Dataset and example files |
-|---|---|---|---|---|---|
-| 1 | Observed (unblinded) Y3 measurements | NLA | [Percival](#percival), 796 simulations, `parameter_count = 15`, published 16-mode MOPED compression of the $`\xi`$ rows | 227 of 400 $`\xi`$ rows (Y3 cosmic-shear scale cuts) and all 80 Map3 rows; 96 after compression | `des_y3_joint1.dataset`; `EXAMPLE_EVALUATE1.yaml`, `EXAMPLE_MCMC1.yaml`, `EXAMPLE_NAUTILUS1.yaml`/`.py` |
-| 2 | Observed (unblinded) Y3 measurements | NLA | Fixed Gaussian | All 480 rows | `des_y3_joint2.dataset`; `EXAMPLE_EVALUATE2.yaml`, `EXAMPLE_MCMC2.yaml`, `EXAMPLE_NAUTILUS2.yaml`/`.py` |
-| 3 | Synthetic NLA fiducial mean | NLA | Fixed Gaussian | All 480 rows | `des_y3_joint3_sim.dataset`; `EXAMPLE_EVALUATE3.yaml`, `EXAMPLE_MCMC3.yaml`, `EXAMPLE_NAUTILUS3.yaml`/`.py` |
-| 4 | Synthetic TATT fiducial mean | TATT | Fixed Gaussian | All 480 rows | `des_y3_joint4_sim.dataset`; `EXAMPLE_EVALUATE4.yaml`, `EXAMPLE_MCMC4.yaml`, `EXAMPLE_NAUTILUS4.yaml`/`.py` |
-| 5 | Synthetic TATT fiducial mean | TATT | [Percival](#percival) with an independent-pilot MOPED compression | All 480 rows enter the compression | `des_y3_joint5_sim.dataset`; `EXAMPLE_EVALUATE5.yaml`, `EXAMPLE_MCMC5.yaml`, `EXAMPLE_NAUTILUS5.yaml`/`.py` |
+| Case | Data | IA model | Likelihood | Dataset and example files |
+|---|---|---|---|---|
+| 1 | Observed (unblinded) Y3 measurements | NLA | [Percival](#percival) + MOPED | `des_y3_joint1.dataset`; `EXAMPLE_EVALUATE1.yaml`, `EXAMPLE_MCMC1.yaml`, `EXAMPLE_NAUTILUS1.yaml`/`.py` |
+| 2 | Observed (unblinded) Y3 measurements | NLA | Fixed Gaussian | `des_y3_joint2.dataset`; `EXAMPLE_EVALUATE2.yaml`, `EXAMPLE_MCMC2.yaml`, `EXAMPLE_NAUTILUS2.yaml`/`.py` |
+| 3 | Synthetic NLA fiducial mean | NLA | Fixed Gaussian | `des_y3_joint3_sim.dataset`; `EXAMPLE_EVALUATE3.yaml`, `EXAMPLE_MCMC3.yaml`, `EXAMPLE_NAUTILUS3.yaml`/`.py` |
+| 4 | Synthetic TATT fiducial mean | TATT | Fixed Gaussian | `des_y3_joint4_sim.dataset`; `EXAMPLE_EVALUATE4.yaml`, `EXAMPLE_MCMC4.yaml`, `EXAMPLE_NAUTILUS4.yaml`/`.py` |
+| 5 | Synthetic TATT fiducial mean | TATT | [Percival](#percival) + MOPED (pilot) | `des_y3_joint5_sim.dataset`; `EXAMPLE_EVALUATE5.yaml`, `EXAMPLE_MCMC5.yaml`, `EXAMPLE_NAUTILUS5.yaml`/`.py` |
+
+Cases 2-4 keep all 480 rows and use a Gaussian likelihood with the
+covariance treated as exact. Cases 1 and 5 use the Percival likelihood,
+which corrects for the finite number of simulations the covariance was
+estimated from ([Percival FAQ](#percival)).
+
+Case 1 keeps 227 of the 400 $`\xi`$ rows (the Y3 cosmic-shear scale
+cuts) and all 80 Map3 rows, and the published 16-mode MOPED compression
+replaces the cut $`\xi`$ rows, so 96 rows are scored, with
+`mock_count = 796` and `parameter_count = 15`. Case 5 feeds all 480
+rows into an independently trained pilot MOPED compression.
 
 Cases 1 and 2 score the observed DES Y3 data. Case 1 reruns the
 published analysis where the project allows it
@@ -69,58 +167,10 @@ Percival likelihood under compression and first needs
 two-point rows, `des_y3_xi3_sim.dataset` keeps only the 400 $`\xi`$ rows
 ([baryonic feedback](#feedback)).
 
-## What "fixed Gaussian" and "Percival" mean <a name="percival"></a>
-
-The covariance of every case is estimated from $`N_s = 796`$ simulations,
-so it is not known exactly. A **fixed Gaussian** (cases 2-4) ignores that:
-it uses $`\ln L = -\chi^2/2`$ with the covariance treated as exact. That is
-fine for demonstrations, but its error bars come out too small, because
-the inverse of a noisy covariance is biased high (the Hartlap correction)
-and the noise also scatters the inferred parameters (the Dodelson-Schneider
-effect).
-
-**Percival** (cases 1 and 5) is the likelihood of
-[Percival et al. 2022](https://arxiv.org/abs/2108.10402), which the
-published DES Y3 analysis used. It replaces the Gaussian by a
-t-distribution that accounts for the finite number of simulations:
-
-```math
-\ln L = -\frac{m}{2}\,\ln\!\left(1+\frac{\chi^2}{N_s-1}\right),\qquad
-m = n_p + 2 + \frac{N_s - 1 + B\,(n_d - n_p)}{1 + B\,(n_d - n_p)},\qquad
-B = \frac{N_s - n_d - 2}{(N_s - n_d - 1)(N_s - n_d - 4)},
-```
-
-with $`n_d`$ the number of data points and $`n_p`$ the number of sampled
-parameters. The exponent $`m`$ is chosen so that the credible intervals
-have the right frequentist coverage; both corrections above are built in,
-so no separate Hartlap factor is applied.
-
-For case 1, $`N_s = 796`$, $`n_d = 96`$ (the 16 MOPED modes of the cut
-$`\xi`$ rows plus the 80 Map3 rows, see below) and $`n_p = 15`$ give
-$`m \approx 729`$. Near the best fit this acts like a Gaussian with the
-covariance inflated by about $`(N_s-1)/m \approx 1.09`$; far from it the
-tails are heavier. Without the compression, $`n_d = 307`$ would give
-$`m \approx 514`$ and an inflation of about 1.5. Because $`m`$ depends on $`n_p`$,
-`parameter_count` must equal the number of sampled parameters: it
-changes the shape of the likelihood, not only its normalization. After
-`ci.init_joint_data`, `ci.get_joint_exponent()` returns $`m`$.
-
-MOPED (massively optimized parameter estimation) keeps one linear
-combination of the data per parameter: 16 modes replace the 227 cut
-$`\xi`$ rows. Case 1 uses the published matrix
-(`data/upstream_y3_observed/data/moped/moped-moped-compress-2pt.txt`);
-`scripts/convert_desy3_fits.py` turns it into
-`data/des_y3_moped_compression.npz`, which leaves the Map3 rows unchanged.
-The matrix was trained on the analytic DES Y3 covariance, not on the 796
-simulations, so the Percival likelihood may treat it as fixed; the
-likelihood refuses a compression file that records training on the
-simulations. The dataset keys are `mock_count` ($`N_s`$, 0 for the fixed
-Gaussian), `parameter_count` ($`n_p`$) and `compression_file`.
-
 # Reading path through the examples <a name="reading_path"></a>
 
 Start with one evaluation of `EXAMPLE_EVALUATE3.yaml`
-([basic instructions](#running_cosmolike_projects)): it checks the
+([running the first example](#running_cosmolike_projects)): it checks the
 installation that every later example uses.
 
 ```mermaid
@@ -137,60 +187,30 @@ flowchart TB
 ```
 
 - The numbered evaluate, MCMC and Nautilus examples share the five cases
-  ([the five examples](#examples)); only the sampler changes.
+  ([the five cases](#examples)); only the sampler changes.
 - The Fisher notebooks and their teaching notes live under `notes/`
   ([exploring notebooks](#notebooks)).
 - The analytic covariance needs the optional covariance build
   ([computing covariances](#computing_covariances)); the simulation route
   is the [map campaign](#covariance_maps).
 
-# Running Cosmolike projects (Basic instructions) <a name="running_cosmolike_projects"></a> <a name="build"></a> <a name="evaluate"></a>
+# Sampling: MCMC and Nautilus <a name="sampling"></a>
 
-From `Cocoa/Readme` instructions:
+The numbered MCMC YAMLs and Nautilus launchers sample the five cases
+([the five cases](#examples)). The five launchers follow
+`lsst_y1/EXAMPLE_EMUL2_NAUTILUS1.py`: they import `run` from the core's
+`cocoa_hybrid_sampling` and pass the project and example number. This
+project sets `hybrid=False`, so every rank evaluates the physical
+theory.
 
-> [!Note]
-> `setup_cocoa.sh` and `compile_cocoa.sh` install and compile the cosmolike
-> projects selected in `set_installation_options.sh`. A commented
-> `IGNORE_COSMOLIKE_*_CODE` key enables a project; this project and TreeCorr
-> (used by the [map campaign](#covariance_maps)) ship enabled.
->
->     [Adapted from Cocoa/set_installation_options.sh shell script]
->     #export IGNORE_TREECORR_CODE=1
->     (...)
->     #export IGNORE_COSMOLIKE_DES_3PCF_CODE=1
->     (...)
->     export DES_3PCF_URL="https://github.com/SBU-COSMOLIKE/cocoa_des_3pcf.git"
->     export DES_3PCF_NAME="des_3pcf"
->     export DES_3PCF_GIT_BRANCH="main"
+We assume this project is compiled
+([running the first example](#running_cosmolike_projects)), the Cocoa
+Conda environment is active after `source start_cocoa.sh`, the shell is
+Bash, and the current folder is `cocoa/Cocoa/`. The commands below use
+case 3; replace the number 3 with 1, 2, 4 or 5 to select another case.
+Each YAML writes to its own `chains/` prefix.
 
-> [!NOTE]
-> If users want to recompile only this project, there is no need to rerun
-> the Cocoa general scripts. Instead, run the two commands:
->
->      source start_cocoa.sh
->
-> and
->
->      source ./projects/des_3pcf/scripts/compile_des_3pcf.sh
-
-The numbered examples are the five cases of
-[the five examples](#examples): the evaluate, MCMC and Nautilus files of
-the same number select the same data, covariance, theory and priors, and
-only sampler settings and output prefixes differ. The likelihood's
-`omp_threads` key in `likelihood/joint_shear.yaml` sets the OpenMP
-workers of each likelihood evaluation (the examples ship 1).
-
-To run the example
-
-**Step :one:**: activate the Cocoa Conda environment, and the private Python environment
-
-      conda activate cocoa
-
-and
-
-      source start_cocoa.sh
-
-**Step :two:**: Select the number of OpenMP cores (the commands below set it to 8).
+**Step :one:**: Select the number of OpenMP cores (the commands below set it to 8).
 
   - Linux
 
@@ -204,27 +224,14 @@ and
         export OMP_PLACES=cores; export OMP_DYNAMIC=FALSE; \
         export OPENBLAS_NUM_THREADS=1; export MKL_NUM_THREADS=1
 
-**Step :three:**: run `cobaya-run` on case 3 following the commands below.
+**Step :two:**: Choose one of the three operations below. Each labelled
+command is one alternative; copy only the chosen block.
 
-> [!Warning]
-> (Linux only) In some HPC nodes, `numa` can cause you problems. If that is
-> the case, replace `numa` with `slot`.
+- **Check the fiducial without sampling**:
 
-- **One model evaluation**:
+      python ./projects/des_3pcf/EXAMPLE_NAUTILUS3.py --check
 
-  - Linux
-
-        "${CONDA_PREFIX}"/bin/mpirun -n 1 --oversubscribe --mca pml ob1 --mca btl vader,tcp,self \
-          --bind-to core:overload-allowed --report-bindings \
-          --rank-by slot --map-by numa:pe=${OMP_NUM_THREADS} \
-          cobaya-run ./projects/des_3pcf/EXAMPLE_EVALUATE3.yaml -f
-
-  - macOS (arm)
-
-        mpirun -n 1 --oversubscribe \
-          cobaya-run ./projects/des_3pcf/EXAMPLE_EVALUATE3.yaml -f
-
-- **MCMC (Metropolis-Hastings Algorithm)**:
+- **Run MCMC (Metropolis-Hastings algorithm; one chain per MPI rank)**:
 
   - Linux
 
@@ -238,46 +245,25 @@ and
         mpirun -n 4 --oversubscribe \
           cobaya-run ./projects/des_3pcf/EXAMPLE_MCMC3.yaml -f
 
-Replace the number 3 with 1, 2, 4 or 5 to select another case
-([the five examples](#examples)). Each YAML
-writes to its own `chains/` prefix. The theory blocks run CAMB and the
-BiHalofit matter bispectrum through Cobaya ([theory FAQ](#theory)); no
-separate theory-table preparation command exists.
+- **Run Nautilus with an explicit budget (one rank coordinates the pool;
+  the remaining ranks evaluate separate models)**:
 
-# Running Nautilus <a name="sampling"></a>
+  - Linux
 
-The five launchers follow `lsst_y1/EXAMPLE_EMUL2_NAUTILUS1.py`: they import
-`run` from the core's `cocoa_hybrid_sampling` and pass the project and
-example number. This project sets `hybrid=False`, so every rank evaluates
-the physical theory. One MPI rank coordinates the Nautilus pool; the
-remaining ranks evaluate separate models.
+        "${CONDA_PREFIX}"/bin/mpirun -n 90 --oversubscribe \
+          --mca pml ob1 --mca btl vader,tcp,self \
+          -x PATH -x LD_LIBRARY_PATH -x PYTHONPATH -x CONDA_PREFIX -x ROOTDIR \
+          -x OMP_NUM_THREADS -x OMP_PROC_BIND -x OMP_PLACES -x OMP_DYNAMIC \
+          -x OPENBLAS_NUM_THREADS -x MKL_NUM_THREADS --mca mpi_yield_when_idle 1 \
+          --mca btl_tcp_if_exclude lo,docker0,virbr0,ib0,eno1,enp1s0f0np0 \
+          --bind-to core:overload-allowed --report-bindings \
+          --rank-by slot --map-by numa:pe=${OMP_NUM_THREADS} \
+          python ./projects/des_3pcf/EXAMPLE_NAUTILUS3.py --nlive 1000 --neff 15000
 
-**Step :one:**: repeat the thread setup of the
-[basic instructions](#running_cosmolike_projects) (Steps one and two), then
-check the fiducial without sampling.
+  - macOS (arm)
 
-```bash
-python ./projects/des_3pcf/EXAMPLE_NAUTILUS3.py --check
-```
-
-**Step :two:**: sample with an explicit budget.
-
-- Linux
-
-      "${CONDA_PREFIX}"/bin/mpirun -n 90 --oversubscribe \
-        --mca pml ob1 --mca btl vader,tcp,self \
-        -x PATH -x LD_LIBRARY_PATH -x PYTHONPATH -x CONDA_PREFIX -x ROOTDIR \
-        -x OMP_NUM_THREADS -x OMP_PROC_BIND -x OMP_PLACES -x OMP_DYNAMIC \
-        -x OPENBLAS_NUM_THREADS -x MKL_NUM_THREADS --mca mpi_yield_when_idle 1 \
-        --mca btl_tcp_if_exclude lo,docker0,virbr0,ib0,eno1,enp1s0f0np0 \
-        --bind-to core:overload-allowed --report-bindings \
-        --rank-by slot --map-by numa:pe=${OMP_NUM_THREADS} \
-        python ./projects/des_3pcf/EXAMPLE_NAUTILUS3.py --nlive 1000 --neff 15000
-
-- macOS (arm)
-
-      mpirun -n 12 --oversubscribe \
-        python ./projects/des_3pcf/EXAMPLE_NAUTILUS3.py --nlive 1000 --neff 15000
+        mpirun -n 12 --oversubscribe \
+          python ./projects/des_3pcf/EXAMPLE_NAUTILUS3.py --nlive 1000 --neff 15000
 
 > [!Warning]
 > A Nautilus proposal is a candidate parameter point. Nautilus can reject
@@ -302,15 +288,18 @@ python ./projects/des_3pcf/EXAMPLE_NAUTILUS3.py --check
 > likelihood and priors match the saved input on resume.
 
 The rank counts are example allocations, matching the main README's
-Nautilus examples; size them to the machine. Launcher options, one per
-flag:
+MCMC and Nautilus examples; size them to the machine. Launcher options,
+one per flag:
 
 - `--input`: select another Cobaya YAML.
 - `--outroot`: change the chain basename.
 - `--root`: select the directory containing `chains/`.
-- `--nlive` sets the number of live points.
-- `--neff` sets the target effective posterior sample count, 15,000 by default.
-- `--maxfeval` sets the likelihood-evaluation budget, 5,000,000 by default.
+- `--nlive`: set the number of live points.
+- `--neff`: set the target number of effective posterior samples, 15,000
+  by default: the number of equal-weight samples that carry as much
+  information as the weighted draws.
+- `--maxfeval`: set the likelihood-evaluation budget, 5,000,000 by
+  default.
 
 Outputs are GetDist `.1.txt` rows and `.paramnames`, an HDF5 checkpoint,
 and a YAML record with the evidence and convergence status. Use an unused
@@ -319,7 +308,7 @@ a matching unfinished checkpoint.
 
 # Running on an HPC cluster <a name="hpc"></a>
 
-Three words name the moving parts. A **node** is one physical computer of
+A **node** is one physical computer of
 the cluster. An **MPI rank** is one running copy of the program; ranks
 exchange messages and can sit on different nodes. Cobaya MCMC runs one
 chain per rank, and the Nautilus pool reserves one rank as coordinator.
@@ -355,8 +344,8 @@ likelihood evaluation.
 The submission file below holds the Slurm directives, the Cocoa
 activation and the launch in one place, following the project's
 `scripts/EXAMPLE_GPTG_*_UOFA.sbatch` files. Its `mpirun` line repeats the
-Linux flags of the [basic instructions](#running_cosmolike_projects) plus
-the multi-node forwarding options of the note above. The `--account`,
+Linux flags of the [sampling section](#sampling) plus the multi-node
+forwarding options of the note above. The `--account`,
 `--partition`, `--time` and node directives are site policy and are
 always edited.
 
@@ -419,7 +408,7 @@ and, in place of the `cobaya-run` line,
   python ./projects/des_3pcf/EXAMPLE_NAUTILUS1.py --nlive 1000 --neff 15000
 ```
 
-## Rerunning the published DES Y3 analysis <a name="published_rerun"></a>
+# Rerunning the published DES Y3 analysis <a name="published_rerun"></a>
 
 Case 1 scores the observed (unblinded) DES Y3 data with the published
 setup where the project allows it: the Y3 cosmic-shear $`\xi_\pm`$ scale
@@ -430,8 +419,8 @@ parameters case 1 samples (the published analysis used 16, as it also
 samples $`m_\nu`$)
 (`data/des_y3_joint1.dataset`).
 
-**Step :one:**: evaluate the fiducial once, with the thread setup of the
-[basic instructions](#running_cosmolike_projects):
+**Step :one:**: evaluate the fiducial once, with the thread setup of
+[running the first example](#running_cosmolike_projects):
 
     "${CONDA_PREFIX}"/bin/mpirun -n 1 --oversubscribe --mca pml ob1 --mca btl vader,tcp,self \
       --bind-to core:overload-allowed --report-bindings \
@@ -439,7 +428,7 @@ samples $`m_\nu`$)
       cobaya-run ./projects/des_3pcf/EXAMPLE_EVALUATE1.yaml -f
 
 **Step :two:**: sample on the cluster with the case-1 MCMC or Nautilus
-batch script above.
+batch script of the [HPC section](#hpc).
 
 The remaining differences from the published analysis:
 
@@ -468,7 +457,9 @@ Y6 prescription applies BACCO responses, implemented in the `tatt` branch
 of [fastnc](https://github.com/git-sunao/fastnc), which this project
 cites and never runs.
 
-**Paired BACCO responses on the joint vector.** BACCO supplies the paired
+## Paired BACCO responses on the joint vector <a name="paired_feedback"></a>
+
+BACCO supplies the paired
 ratios $`R_P=P_{\rm hydro}/P_{\rm DMO}`$ and
 $`R_B=B_{\rm hydro}/B_{\rm DMO}`$ from compatible simulations; a power
 response alone does not determine the bispectrum response.
@@ -486,14 +477,23 @@ likelihood block and the five commented `*_baccoemu` parameters.
 > `cosmolike_core/theory/bacco_bispectrum/README.md`, states the parameter
 > bounds, the neutrino conversion and the continuation settings.
 
-**Power-only suppression on the two-point rows.** The power-only feedback
-models of the `bfmt` theory block supply no bispectrum response, so they
-apply only to a xi-only selection: set `data_file: des_y3_xi3_sim.dataset` and
-`external_baryon_suppression: true` in the likelihood block, and add the
-`bfmt` theory block with its model choice and parameters
-(`external_modules/code/baryon_suppression/README.md` lists them). The
-likelihood refuses this key while Map3 rows are kept, and refuses it
-together with `external_baryon_response`.
+## Power-only suppression on the two-point rows <a name="power_only_feedback"></a>
+
+The power-only feedback models of the `bfmt` theory block supply no
+bispectrum response, so they apply only to a xi-only selection.
+
+**Step :one:**: set `data_file: des_y3_xi3_sim.dataset` in the
+likelihood block.
+
+**Step :two:**: set `external_baryon_suppression: true` in the
+likelihood block.
+
+**Step :three:**: add the `bfmt` theory block with its model choice and
+parameters (`external_modules/code/baryon_suppression/README.md` lists
+them).
+
+The likelihood refuses `external_baryon_suppression` while Map3 rows
+are kept, and refuses it together with `external_baryon_response`.
 
 [EXAMPLE_JOINT_FEEDBACK.ipynb](EXAMPLE_JOINT_FEEDBACK.ipynb) scans the
 BACCO response on the joint mean, and
@@ -512,8 +512,8 @@ notebooks ([exploring notebooks](#notebooks)) follow the same calling
 pattern on their own questions; their unmasked, uncompressed rows match
 numbered cases 3 and 4.
 
-The covariance comes from 796 simulations, and the inverse of such a matrix
-overestimates the precision. The forecasts therefore pass
+The covariance comes from 796 simulations, and the inverse of such a
+noisy matrix overestimates the precision. The forecasts therefore pass
 `simulations=796`, which multiplies each vector's Fisher matrix by its
 Hartlap factor $`(N_s-n_d-2)/(N_s-1)`$: 0.496 for the 400 xi rows and 0.395
 for all 480 rows. The [IA note](notes/intrinsic_alignments/intrinsic_alignments.pdf)
@@ -521,79 +521,7 @@ explains why. The accuracy notebook keeps the raw inverse on purpose,
 because it compares settings rather than quoting forecast widths. Whether
 the forecasts should also carry the Dodelson-Schneider widening is an open
 question for the authors of the published analysis
-([covariance factors](#covariance_factors)).
-
-## Covariance factors in a Fisher forecast: an open question <a name="covariance_factors"></a>
-
-A covariance $`\hat C`$ estimated from $`N_s`$ simulations is noisy, and that
-noise affects a forecast in two separate ways. Write $`n_d`$ for the number
-of data points and $`n_p`$ for the number of sampled parameters.
-
-- **Hartlap factor** ([Hartlap et al. 2007](https://arxiv.org/abs/astro-ph/0608064)).
-  The inverse of a noisy matrix is too large on average:
-  $`\langle \hat C^{-1}\rangle = C^{-1}/\alpha`$ with
-  $`\alpha = (N_s-n_d-2)/(N_s-1)`$. A Fisher matrix built from $`\hat C^{-1}`$
-  therefore claims too much information; multiplying it by $`\alpha`$ removes
-  that bias. This is a correction of the estimate, not a loss.
-- **Dodelson-Schneider factor** ([Dodelson & Schneider 2013](https://arxiv.org/abs/1304.2593)).
-  Even after that correction, the noise in $`\hat C`$ moves the best-fit
-  parameters from one data set to another, so the real scatter of the
-  inferred parameters is larger than the Fisher widths, by
-  $`1 + B\,(n_d-n_p)`$ in variance, with
-  $`B = (N_s-n_d-2)/[(N_s-n_d-1)(N_s-n_d-4)]`$. This is a real loss for an
-  analysis that uses this covariance.
-- **Percival likelihood** ([Percival et al. 2022](https://arxiv.org/abs/2108.10402);
-  see [Percival](#percival)). The t-distribution with exponent $`m`$ is built
-  so that its credible intervals match the intervals of the two factors
-  above. Its width depends on the fit: near the best fit the posterior
-  covariance is $`(N_s-1+\chi^2_{\mathrm{min}})/m`$ times $`\hat F^{-1}`$, the raw
-  Fisher inverse. On a noise-free vector ($`\chi^2_{\mathrm{min}}=0`$, the case a
-  Fisher forecast mimics) that is close to the Hartlap correction alone; on
-  real data ($`\chi^2_{\mathrm{min}} \approx (n_d-n_p)/\alpha`$) it adds the
-  Dodelson-Schneider widening.
-
-For $`N_s = 796`$ and $`n_p = 15`$ (the NLA case), the variance relative to a
-Fisher matrix with the exact covariance is:
-
-| data vector | $`n_d`$ | Hartlap $`\alpha`$ | Dodelson-Schneider | Percival, noise-free | Percival, noisy |
-|---|---|---|---|---|---|
-| $`\xi`$, MOPED (published) | 16 | 0.979 | 1.001 | 0.96 | 0.96 |
-| joint, MOPED (published fiducial) | 96 | 0.878 | 1.116 | 0.96 | 1.07 |
-| $`\xi`$, all rows (these forecasts) | 400 | 0.496 | 1.980 | 0.94 | 1.86 |
-| joint, all rows (these forecasts) | 480 | 0.395 | 2.486 | 0.93 | 2.31 |
-
-The noisy column assumes $`\chi^2_{\mathrm{min}} = (n_d-n_p)/\alpha`$, its expected value.
-
-The factors grow with the number of data points. In the published
-compressed vectors all of them stay within 12% of 1; in the uncompressed
-vectors of these forecasts the Hartlap and Dodelson-Schneider factors reach
-2 to 2.5 in variance, and they differ between $`\xi`$ and the joint vector,
-so they change the joint/$`\xi`$ comparison and not only the overall widths.
-
-What the published analysis does. The methods paper
-([Gomes et al. 2025a](https://arxiv.org/abs/2503.03964), Section IV.A-B) and
-the results paper ([Gomes et al. 2025b](https://arxiv.org/abs/2508.14018),
-Section V.A) quote every constraint and every FoM gain (83% on the
-simulated vector, 111% on the data) from MultiNest chains with the Percival
-likelihood, each data vector with its own $`m`$. They compress the $`\xi`$ rows
-with MOPED precisely because, at $`n_d = 307`$, "the Hartlap factor can be
-significant". Neither paper makes a Fisher forecast or says which factor a
-forecast should use. The forecasts here keep all 400 or 480 rows, where the
-two factors are large and differ between $`\xi`$ and the joint vector, and
-apply the Hartlap factor only. With the Dodelson-Schneider factor too, the
-joint/$`\xi`$ FoM gain would shrink by about $`1.98/2.49 = 0.79`$.
-
-Questions for the authors:
-1. Was the simulated data vector of the methods paper noise-free? If so, its
-   83% gain carries almost no Dodelson-Schneider widening, while the 111% on
-   the data carries it.
-2. For a forecast of uncompressed vectors with this covariance, should the
-   quoted widths and FoM gains include the Dodelson-Schneider factor (what
-   an analysis of noisy data with this covariance would find), or only the
-   Hartlap factor (the information under the true covariance)?
-3. Is MOPED compression of the $`\xi`$ rows, as in the published analysis, the
-   intended way to compare $`\xi`$ alone with the joint vector, rather than
-   all 400 or 480 rows?
+([covariance-factors FAQ](#covariance_factors)).
 
 # Unit tests <a name="unit_tests"></a> <a name="tests"></a>
 
@@ -616,7 +544,7 @@ examples read the supplied simulation-estimated covariance instead. The
 simulation route, which estimates the full joint matrix from synthetic
 maps, is the [map campaign below](#covariance_maps).
 
-# Generating and measuring the covariance maps <a name="covariance_maps"></a>
+# Generating and measuring the covariance maps <a name="covariance_maps"></a> <a name="cpu-map-generation"></a>
 
 The simulation covariance route generates an ensemble of synthetic
 DES-footprint shear maps with the point-transformed Gaussian method of
@@ -625,243 +553,18 @@ DES-footprint shear maps with the point-transformed Gaussian method of
 aperture entries) with TreeCorr. The covariance analysis consumes only
 complete vectors. The method, its calibration and its validation limits
 are derived in the [map note](notes/gptg_simulations/gptg_simulations.pdf)
-with its [companion notebook](notes/gptg_simulations/EXAMPLE_GPTG_SIMULATIONS.ipynb);
-the [map download guide](notes/covariance_from_simulations/MAPS_README.md)
-describes the downloaded CosmoGrid DES Y3 maps the calibration was
-fitted to.
+with its [companion notebook](notes/gptg_simulations/EXAMPLE_GPTG_SIMULATIONS.ipynb).
 
-This section explains the compute pattern once, then runs each job as a
-worked example on the University of Arizona cluster. The two `sbatch`
-files generalize to any Slurm machine: only their site-specific directives
-and network-interface line change. Besides TreeCorr (installed through its
-Cocoa key above), both jobs need `ducc0`, `astropy-healpix` and `mpi4py`
-built on the cluster, with `mpi4py` using the cluster's MPI installation.
-
-## The compute pattern <a name="compute_pattern"></a>
-
-Both jobs run one MPI program with the same layout: rank zero coordinates
-and is the only writer, and every other rank owns one whole map at a time.
-A finished task is checkpointed by writing a temporary file and then
-renaming it over the map's output in one atomic step (a reader sees either
-the old file or the new one, never a half-written file), so a task
-interrupted before its save reruns and saved work survives any
-interruption. Generation and measurement are
-separate submissions; neither starts the other.
-
-Each generation worker runs its spherical transforms with the few native
-threads set by the script's `--threads` option. Each TreeCorr measurement
-worker uses one CPU, even though TreeCorr is built with OpenMP. BLAS stays
-at one thread in every rank.
-
-| Slurm directive | What it controls | How to choose it |
-|---|---|---|
-| `--account` | The allocation charged | Site policy; always edited |
-| `--partition` | The queue | Site policy; always edited |
-| `--time` | The wall-time limit | Site policy; resume by resubmitting |
-| `--nodes` | Node count | With the two rows below, tasks per node times CPUs per task must fit the allocated physical cores |
-| `--ntasks-per-node` | MPI ranks per node | The total rank count includes the coordinator |
-| `--cpus-per-task` | CPUs per rank | Four for generation (`--threads`), one for measurement |
-| `--export=ALL` | The job's environment | The job inherits the activated Cocoa paths and the `GPTG_*` keys |
-
-The measurement script also accepts Slurm array indices. With its range
-size setting $`R`$, array task $`k`$ owns map IDs $`[kR,(k+1)R)`$: at the
-default size, task 0 handles IDs 0-4999, task 1 handles 5000-9999 and
-task 2 handles 10000-14999. Each task writes under its own
-`full_joint_480_shards/<start>_<stop>/` directory, so concurrent array
-tasks never share a checkpoint directory. Keep the range size fixed across
-resubmissions so a task finds its checkpoints.
-
-On resume, the script reads each map's saved 480-entry vector:
-
-- **All entries finite:** skip the entire map.
-- **Some tasks saved:** compute only tasks with missing or `NaN` entries.
-- **No saved vector:** compute all tasks for that map.
-
-> [!Warning]
-> Never run two jobs against the same checkpoint directory at the same
-> time; there is no inter-job lock. Different array indices are safe
-> exactly because their directories differ. Do not run one array index
-> twice at once.
-
-## Running map generation (worked example: University of Arizona)
-
-[EXAMPLE_GPTG_GENERATE_UOFA.sbatch](scripts/EXAMPLE_GPTG_GENERATE_UOFA.sbatch)
-holds the Slurm directives, the Cocoa activation and the `mpirun` command
-for `scripts/generate_ensemble_mpi.py` in one standalone file. Its
-site-specific lines are the account, partition, node/task/time directives
-and the TCP interface exclusion list; the `mpirun` command, the
-environment forwarding and the `GPTG_*` keys transfer unchanged to
-another cluster. The maps use total $`\Omega_{\rm m}=0.26`$ with
-$`m_\nu=0.06`$ eV; the fixed analytical two-point block of the later
-analysis uses that same total $`\Omega_{\rm m}`$ with $`m_\nu=0`$
-([covariance note](notes/covariance_from_simulations/covariance_from_simulations.pdf)).
-
-**Step :one:**: prepare the calibration package with the "Prepare the
-physical-power model" section of the
-[companion notebook](notes/gptg_simulations/EXAMPLE_GPTG_SIMULATIONS.ipynb).
-These are the only generation inputs to transfer:
-
-| File | Meaning |
-|---|---|
-| `calibration.yaml` | Cosmology, resolution, noise and model assumptions |
-| `calibration.npz` | Target convergence spectra, point parameters and pixel noise |
-| `indices_2048.npy` | RING pixel addresses of the refined footprint |
-
-**Step :two:**: copy the three files (for example with `rsync -avP`) from
-the local `chains/gptg_physical_l4096/` to an absolute calibration
-directory on the cluster's shared storage.
-
-**Step :three:**: on the cluster, activate Cocoa from its top directory
-and select the keys below; keep both paths unchanged on resubmission.
-Export `GPTG_COMPARISON_COUNT` and `GPTG_VALIDATION_COUNT` to choose the
-two group sizes (their seed ranges are separate; validation may be zero
-for a pilot), or unset them to use the script's defaults.
-
-```bash
-source start_cocoa.sh
-```
-
-```bash
-export GPTG_CALIBRATION_DIR="/absolute/path/to/gptg_calibration"
-export GPTG_OUTPUT_DIR="${ROOTDIR}/projects/des_3pcf/chains/gptg_refined"
-export GPTG_NSIDE=2048
-export GPTG_LMAX=4096
-```
-
-**Step :four:**: check one worker before filling the allocation; the
-command-line Slurm options override the file's header and write to a
-separate pilot directory. Check the completed pilot's `MaxRSS` and
-map-generation time with `sacct` before choosing how many ranks share a
-node.
-
-```bash
-sbatch --nodes=1 --ntasks=2 --ntasks-per-node=2 --ntasks-per-socket=1 --export="ALL,GPTG_OUTPUT_DIR=${GPTG_OUTPUT_DIR}_pilot,GPTG_COMPARISON_COUNT=1,GPTG_VALIDATION_COUNT=0" projects/des_3pcf/scripts/EXAMPLE_GPTG_GENERATE_UOFA.sbatch
-```
-
-**Step :five:**: submit the production allocation after the pilot
-succeeds. Resubmit the same command with the same output and calibration
-after a wall-time stop; completed map IDs are skipped.
-
-```bash
-sbatch projects/des_3pcf/scripts/EXAMPLE_GPTG_GENERATE_UOFA.sbatch
-```
-
-**Step :six:**: after completion, audit the expected IDs, seeds, map
-headers and file lengths; the audit does not run TreeCorr or scan every
-pixel.
-
-```bash
-python projects/des_3pcf/scripts/verify_ensemble.py "$GPTG_OUTPUT_DIR"
-```
-
-## Running the TreeCorr measurement (worked example: University of Arizona)
-
-[EXAMPLE_GPTG_TREECORR_UOFA.sbatch](scripts/EXAMPLE_GPTG_TREECORR_UOFA.sbatch)
-is the matching standalone submission file for
-`scripts/measure_full_joint_mpi.py`. The measurement needs the project
-checkout, with its bundled `data/upstream_y3/` inputs, on storage visible
-at the same path on every node.
-
-**Step :one:**: with the Conda environment of the
-[basic instructions](#running_cosmolike_projects) active, initialize
-Cocoa once before submission, so the batch job inherits its paths:
-
-```bash
-source start_cocoa.sh
-```
-
-**Step :two:**: point the job at the ensemble's absolute parent directory
-and check its layout.
-
-```bash
-export GPTG_MAP_DIR="/absolute/path/to/gptg"
-```
-
-| File or folder under `$GPTG_MAP_DIR` | Requirement |
-|---|---|
-| `indices_512.npy` | Required at startup; the footprint pixel indices matching these maps |
-| `comparison/` | Holds the comparison maps `GPTG_DES_*.npy`; create it before uploading |
-| `validation/` | Holds the validation maps; create it even while its upload has not started |
-| `calibration.yaml`, `calibration.npz`, `ensemble.yaml` | Generation provenance; kept beside the maps to interpret the ensemble |
-| `full_joint_480/` | Output, created automatically; preserve it and its partial vectors when resuming |
-
-> [!NOTE]
-> To start measuring while uploads continue, export
-> `GPTG_WAIT_FOR_READY=1` before `sbatch`. Each map then needs a companion
-> `.npy.ready` marker created only after its transfer succeeded, because
-> file existence alone cannot distinguish a complete map from an
-> interrupted upload. Workers measure marked maps, poll for later
-> arrivals, and consume allocated wall time while waiting.
-
-**Step :three:**: submit the allocation; add `--array=<k>` to submit one
-ID range instead.
-
-```bash
-sbatch projects/des_3pcf/scripts/EXAMPLE_GPTG_TREECORR_UOFA.sbatch
-```
-
-**Step :four:**: inspect the queue (`squeue -u "$USER"`) and the log,
-`D3PCF_TC-<jobid>.out` in the submission directory. A map prints one line
-when it finishes its $`\xi_\pm`$ block (`2pt done`) and one for its Map3
-block (`3pt done`):
-
-```text
-map 60 2pt done compute seconds this run 1040.5 completed entries 400/480
-map 60 3pt done compute seconds this run 24000.8 completed entries 480/480
-```
-
-`map` is the simulation ID, the seconds are the worker's summed task
-times for the block in this allocation only, and `completed entries`
-counts finite entries for that map, out of 480. A quiet log can mean workers are
-computing inside a block; three-point entries cost far more than
-two-point entries.
-
-**Step :five:**: after a wall-time stop, wait until the old job has left
-the queue (including `COMPLETING`), then resubmit the same script with the
-same `GPTG_MAP_DIR`. No resume flag exists; the per-map rules of the
-[compute pattern](#compute_pattern) decide what is recomputed.
-
-**Step :six:**: after all measurement jobs have ended, combine the shard
-checkpoints into `full_joint_480/`. The merge fills missing entries and
-refuses conflicting finite values; run it only when every writer has
-stopped.
-
-```bash
-python projects/des_3pcf/scripts/measure_full_joint_mpi.py --merge-shards --maps-dir "$GPTG_MAP_DIR"
-```
-
-Measurement IDs are immutable, so partial vectors stay valid when the
-ensemble target grows; they are not a contiguous comparison/validation
-split:
-
-| Measurement ID | Input group | Local map ID |
-|---|---|---|
-| 0-9999 | comparison | 0-9999 |
-| 10000-14999 | validation | 0-4999 |
-| 15000-34999 | comparison | 10000-29999 |
-| 35000-39999 | validation | 5000-9999 |
-
-The runner records its estimator revision in the saved vectors and refuses
-to resume or merge results measured with a different revision; use a fresh
-measurement directory for a changed estimator or a replacement ensemble.
-It selects NSIDE 512 geometry, so the refined NSIDE 2048 ensemble needs
-its geometry and angular settings validated before measurement. The
-analytical two-point block of the fixed-block analysis comes from the
-DES Y3 project's covariance command:
-
-```bash
-python projects/des_y3/covariance/compute_covariance.py projects/des_y3/EXAMPLE_EVALUATE_COVARIANCE.yaml --output projects/des_3pcf/chains/gptg_ensemble_15000/des_y3_full_covariance.npz
-```
-
-> [!NOTE]
-> The multi-node note of the [HPC section](#hpc) (network interface,
-> environment, Slurm geometry) applies to these jobs as well.
-
-Measured precision, timing and completeness evidence for the generator and
-the measurement lives under `tests/gptg_pilot/`; the
-[map note](notes/gptg_simulations/gptg_simulations.pdf) derives the
-estimator, the shared-pixel Map3 recovery, the optional GPU transforms and
-the fixed-block analysis.
+Both campaign jobs run one MPI program with the same layout: rank zero
+coordinates and is the only writer, every other rank owns one whole map
+at a time, and each finished task is checkpointed atomically, so a job
+stopped by the wall-time limit resumes by resubmission. The
+[map guide](notes/covariance_from_simulations/MAPS_README.md) describes
+the downloaded CosmoGrid DES Y3 maps the calibration was fitted to, and
+its [campaign section](notes/covariance_from_simulations/MAPS_README.md#campaign)
+holds the compute pattern, the Slurm geometry, the worked University of
+Arizona examples for map generation and the TreeCorr measurement, the
+shard and measurement-ID tables and the merge command.
 
 # Exploring notebooks <a name="notebooks"></a>
 
@@ -979,6 +682,195 @@ from the released FITS files. The [input guide](data/README.md)
 identifies the included files, their formats, their provenance records
 and the processed demonstration source.
 
+## FAQ: What do "fixed Gaussian" and "Percival" mean? <a name="percival"></a>
+
+Every case reads a covariance estimated from $`N_s = 796`$ simulations, so
+the covariance itself is noisy. A **fixed Gaussian** (cases 2-4) ignores
+that noise: it uses $`\ln L = -\chi^2/2`$ with the covariance treated as
+exact. That is fine for demonstrations, but its error bars come out too
+small.
+
+They come out too small for two reasons. The inverse of a noisy covariance
+is biased high (the Hartlap correction), and the noise also scatters the
+inferred parameters (the Dodelson-Schneider effect). Both are defined in
+the [covariance-factors FAQ](#covariance_factors).
+
+**Percival** (cases 1 and 5) is the likelihood of
+[Percival et al. 2022](https://arxiv.org/abs/2108.10402), which the
+published DES Y3 analysis used. It replaces the Gaussian by a
+t-distribution that accounts for the finite number of simulations:
+
+```math
+\ln L = -\frac{m}{2}\,\ln\!\left(1+\frac{\chi^2}{N_s-1}\right),\qquad
+m = n_p + 2 + \frac{N_s - 1 + B\,(n_d - n_p)}{1 + B\,(n_d - n_p)},\qquad
+B = \frac{N_s - n_d - 2}{(N_s - n_d - 1)(N_s - n_d - 4)},
+```
+
+with $`n_d`$ the number of data points and $`n_p`$ the number of sampled
+parameters. The exponent $`m`$ is chosen so that the credible intervals
+have the right frequentist coverage; both corrections above are built in,
+so no separate Hartlap factor is applied.
+
+Because $`m`$ depends on $`n_p`$, the dataset key `parameter_count` must
+equal the number of sampled parameters: it changes the shape of the
+likelihood, not only its normalization. The dataset keys that select the
+density (`mock_count`, `parameter_count`, `compression_file`) are
+documented in the [likelihood guide](likelihood/README.md#dataset).
+
+For case 1, $`N_s = 796`$, $`n_d = 96`$ (the 16 MOPED modes of the cut
+$`\xi`$ rows plus the 80 Map3 rows, see below) and $`n_p = 15`$ give
+$`m = 729.33`$. Near its peak the log-likelihood curves like a Gaussian
+with the covariance inflated by $`(N_s-1)/m = 1.090`$, and far from the
+peak the tails are heavier. The full posterior is wider than the
+curvature suggests: its variance is $`(N_s-1)/(m-n_p-2) = 1.116`$ times
+the Fisher inverse built with the noisy covariance
+([covariance-factors FAQ](#covariance_factors)). Without the
+compression, $`n_d = 307`$ would give $`m = 513.99`$, a curvature
+inflation of 1.547 and a posterior variance of 1.600. These values are
+computed and printed by
+[tests/test_covariance_factors.py](tests/test_covariance_factors.py).
+
+**MOPED** (massively optimized parameter estimation) keeps one linear
+combination of the data per parameter: 16 modes replace the 227 cut
+$`\xi`$ rows, while the Map3 rows pass through unchanged. Case 1 uses
+the published matrix, which `scripts/convert_desy3_fits.py` turns into
+`data/des_y3_moped_compression.npz`
+([input guide](data/README.md#ascii)).
+
+The published matrix was trained on the analytic DES Y3 covariance, not
+on the 796 simulations, so the Percival likelihood may treat it as
+fixed. The likelihood refuses a compression file that records training
+on the simulations; what training and holding $`T`$ fixed means is in
+the [compression FAQ](#compression).
+
+## FAQ: What does optional compression change? <a name="compression"></a>
+
+Compression replaces the data and every predicted mean by $`Td`$ and
+$`T\mu`$, and the covariance by $`TCT^{\mathsf T}`$. Train and then hold
+$`T`$ fixed; changing it during inference changes the statistic.
+[EXAMPLE_COMPRESSION.ipynb](EXAMPLE_COMPRESSION.ipynb) compares xi-only,
+conditional-xi and full-joint choices and writes the matrices to `chains/`.
+
+Case 5 reads `chains/independent_pilot_compression.npz`. Its Percival
+likelihood assumes a sample covariance from independent Gaussian mocks,
+independent data and an independently trained compression; it is not a
+Hartlap-rescaled Gaussian and must not be combined with that correction.
+The declared 796 mocks are an analysis assumption, not an established
+count of independent skies.
+
+## FAQ: Should a Fisher forecast carry the Hartlap and Dodelson-Schneider factors? <a name="covariance_factors"></a>
+
+A covariance $`\hat C`$ estimated from $`N_s`$ simulations is noisy, and that
+noise affects a forecast in two separate ways. Write $`n_d`$ for the number
+of data points and $`n_p`$ for the number of sampled parameters.
+
+- **Hartlap factor** ([Hartlap et al. 2007](https://arxiv.org/abs/astro-ph/0608064)).
+  The inverse of a noisy covariance $`S`$ is too large on average:
+  $`\langle S^{-1}\rangle = \Sigma^{-1}/\alpha`$ with
+  $`\alpha = (N_s-n_d-2)/(N_s-1)`$, so the Fisher matrix $`\hat F_S`$
+  built from $`S^{-1}`$ overstates the expected precision, and
+  multiplying it by $`\alpha`$ restores
+  $`\langle\alpha\hat F_S\rangle = F_\Sigma`$. $`\alpha`$ corrects
+  the precision matrix, not the variance read from $`\hat F_S`$: the
+  exact Wishart average of the inverse is
+  $`\langle\hat F_S^{-1}\rangle = \frac{N_s-n_d+n_p-1}{N_s-1}\,F_\Sigma^{-1}`$
+  (the mean-inverse-Fisher column below). Both are corrections of the
+  estimate, not a loss of information.
+- **Dodelson-Schneider factor** ([Dodelson & Schneider 2013](https://arxiv.org/abs/1304.2593)).
+  Even after that correction, the noise in $`\hat C`$ moves the
+  best-fit parameters from one data set to another. The real scatter of
+  the inferred parameters exceeds the exact-covariance Fisher widths by
+  $`1 + B\,(n_d-n_p)`$ in variance, with
+  $`B = (N_s-n_d-2)/[(N_s-n_d-1)(N_s-n_d-4)]`$, to second order in the
+  simulation noise
+  ([Percival et al. 2022](https://arxiv.org/abs/2108.10402)). This is a
+  real loss for an analysis that uses this covariance.
+- **Percival likelihood** ([Percival et al. 2022](https://arxiv.org/abs/2108.10402);
+  see the [Percival FAQ](#percival)). The t-distribution with exponent
+  $`m`$ is built so that its credible intervals have the right
+  frequentist coverage. For that paper's linear model, the posterior
+  covariance at given data and covariance is
+  $`(N_s-1+\chi^2_{\mathrm{min}})/(m-n_p-2)`$ times $`\hat F_S^{-1}`$,
+  the inverse of the Fisher matrix built with the noisy covariance
+  $`S`$ itself; $`(N_s-1)/m`$ is only the curvature of the
+  log-likelihood at its peak. On a noise-free vector
+  ($`\chi^2_{\mathrm{min}}=0`$, the case a Fisher forecast mimics) the
+  width comes out at about the Dodelson-Schneider factor; on real data
+  ($`\chi^2_{\mathrm{min}} \approx (n_d-n_p)/\alpha`$) it is larger.
+  Averaged over data and covariance, the Percival posterior variance
+  relative to the exact-covariance Fisher inverse equals the
+  Dodelson-Schneider factor $`1 + B\,(n_d-n_p)`$, to the same second
+  order.
+
+For $`N_s = 796`$ and $`n_p = 15`$ (the NLA case), the factors are
+below. The Hartlap column is the precision correction $`\alpha`$. The
+mean-inverse-Fisher column is the exact Wishart average
+$`\langle\hat F_S^{-1}\rangle`$ in units of $`F_\Sigma^{-1}`$: the
+variance a forecast reads, on average, from the uncorrected
+noisy-covariance Fisher matrix. The Dodelson-Schneider column is the
+parameter-scatter factor relative to the exact-covariance Fisher
+widths, and the two Percival columns are the posterior variance
+relative to $`\hat F_S^{-1}`$ (both to second order).
+
+| data vector | $`n_d`$ | Hartlap $`\alpha`$ | Mean inverse Fisher | Dodelson-Schneider | Percival, noise-free | Percival, noisy |
+|---|---|---|---|---|---|---|
+| $`\xi`$, MOPED (published) | 16 | 0.979 | 0.999 | 1.001 | 1.001 | 1.003 |
+| joint, MOPED (published fiducial) | 96 | 0.878 | 0.898 | 1.116 | 1.116 | 1.246 |
+| $`\xi`$, all rows (these forecasts) | 400 | 0.496 | 0.516 | 1.980 | 1.977 | 3.909 |
+| joint, all rows (these forecasts) | 480 | 0.395 | 0.415 | 2.486 | 2.481 | 6.155 |
+
+The noisy column assumes $`\chi^2_{\mathrm{min}} = (n_d-n_p)/\alpha`$, its expected value.
+
+For the 480-row joint vector the Percival exponent is $`m = 337.4`$,
+below $`n_d = 480`$, so no normalized Percival data density exists for
+that row and the compiled likelihood refuses it
+(`Percival requires m>Nd`). Its Percival entries, 2.481 and 6.155, are
+the same formulas evaluated outside that range and are listed for
+comparison only; the posterior over the parameters is still proper,
+since $`m > n_p + 2`$. The table and this exponent are computed and
+printed by
+[tests/test_covariance_factors.py](tests/test_covariance_factors.py),
+which checks every value at the quoted precision and checks the
+Percival factor against a direct numerical integration of the
+t-distribution posterior.
+
+The factors grow with the number of data points. In the published
+compressed vectors the largest is the noisy Percival width at
+$`n_d = 96`$, 1.246, with every other factor within 12% of 1. In the
+uncompressed vectors of these forecasts the corrections reach a factor
+of 2 to 2.5: $`\alpha`$ and the mean inverse Fisher drop to
+0.395-0.516, the Dodelson-Schneider factor reaches 1.980-2.486 in
+variance, and the noisy Percival widths reach 3.909 and 6.155. The
+factors differ between $`\xi`$ and the joint vector, so they change
+the joint/$`\xi`$ comparison and not only the overall widths.
+
+The published analysis quotes every constraint and every FoM gain (83%
+on the simulated vector, 111% on the data) from MultiNest chains with
+the Percival likelihood, each data vector with its own $`m`$
+([Gomes et al. 2025a](https://arxiv.org/abs/2503.03964), Section IV.A-B;
+[Gomes et al. 2025b](https://arxiv.org/abs/2508.14018), Section V.A).
+It compresses the $`\xi`$ rows with MOPED precisely because, at
+$`n_d = 307`$, "the Hartlap factor can be significant". Neither paper
+makes a Fisher forecast or says which factor a forecast should use.
+
+The forecasts here keep all 400 or 480 rows, where the two factors are
+large and differ between $`\xi`$ and the joint vector, and apply the
+Hartlap factor only. With the Dodelson-Schneider factor too, the
+joint/$`\xi`$ FoM gain would shrink by about $`1.98/2.49 = 0.79`$.
+
+Questions for the authors:
+1. Was the simulated data vector of the methods paper noise-free? If so,
+   its 83% gain was measured under the smaller noise-free Percival
+   widths, while the 111% on the data carries the larger noisy ones
+   (the last two table columns).
+2. For a forecast of uncompressed vectors with this covariance, should the
+   quoted widths and FoM gains include the Dodelson-Schneider factor (what
+   an analysis of noisy data with this covariance would find), or only the
+   Hartlap factor (the information under the true covariance)?
+3. Is MOPED compression of the $`\xi`$ rows, as in the published analysis, the
+   intended way to compare $`\xi`$ alone with the joint vector, rather than
+   all 400 or 480 rows?
+
 ## FAQ: How does the theory interface supply the bispectrum? <a name="theory"></a>
 
 The example YAMLs select `camb` and `bihalofit` as separate Cobaya theory
@@ -998,22 +890,7 @@ individual boosts are defined in the core accuracy reference,
 the noise estimate and step conventions are in the shared Fisher guide,
 `cosmolike_core/cosmolike_notebook_utils/README.md`. DES-specific
 measurements are in the
-[study record](tests/studies/implementation_record.md#accuracy).
-
-## FAQ: What does optional compression change? <a name="compression"></a>
-
-Compression replaces the data and every predicted mean by $`Td`$ and
-$`T\mu`$, and the covariance by $`TCT^{\mathsf T}`$. Train and then hold
-$`T`$ fixed; changing it during inference changes the statistic.
-[EXAMPLE_COMPRESSION.ipynb](EXAMPLE_COMPRESSION.ipynb) compares xi-only,
-conditional-xi and full-joint choices and writes the matrices to `chains/`.
-
-Case 5 reads `chains/independent_pilot_compression.npz`. Its Percival
-likelihood assumes a sample covariance from independent Gaussian mocks,
-independent data and an independently trained compression; it is not a
-Hartlap-rescaled Gaussian and must not be combined with that correction.
-The declared 796 mocks are an analysis assumption, not an established
-count of independent skies.
+[studies guide](tests/studies/README.md).
 
 ## FAQ: How do the included Y3 products relate to the published analysis? <a name="estimator"></a>
 
@@ -1049,21 +926,9 @@ any of them moves the predicted rows:
 - The theory kept three-point multipoles up to $`n = 100`$: the
   correlation is expanded as a Fourier series in the opening angle, and
   the cutoff $`n`$ is the largest order kept. The likelihood default
-  `map_mmax: 20` is converged against that cutoff:
-  [tests/test_map_multipole_truncation.py](tests/test_map_multipole_truncation.py)
-  evaluates the fiducial at 20
-  and at 100 and bounds the relative Map3 change below $`10^{-8}`$ and
-  the covariance-weighted distance $`d^{\mathsf T} C^{-1} d`$ of the
-  change $`d`$ below $`10^{-12}`$. The separate Legendre cutoff of the
-  bispectrum expansion matters more: raising `map_lmax` from 20 to the
-  published 50 changes Map3 by up to 0.26 % with
-  $`d^{\mathsf T} C^{-1} d \approx 10^{-3}`$, adequate for the mean (the
-  same test bounds it). The Fisher derivatives are converged too:
-  [tests/studies/fisher_lmax_convergence.py](tests/studies/fisher_lmax_convergence.py)
-  recomputes them at `map_lmax = 50` for the NLA and TATT fiducials;
-  every derivative column changes by at most 0.08 % in measurement-error
-  units, every marginalized error by at most 0.5 %, $`\sigma(S_8)`$ by
-  0.06 % and the two figures of merit by at most 0.14 %.
+  `map_mmax: 20` and the separate Legendre cutoff `map_lmax` of the
+  bispectrum expansion are converged against the published settings;
+  the measurements follow this list.
 - The HEALPix pixel window entered only the simulations; the theory for
   the DES Y3 catalogue measurement has none, and the likelihood applies
   none. The pixel-window comparison is in
@@ -1072,13 +937,26 @@ any of them moves the predicted rows:
   header values in the released files are typos
   ([data/README.md](data/README.md)).
 
-The measurement scripts are stored at NERSC.
+The truncation measurements:
+[tests/test_map_multipole_truncation.py](tests/test_map_multipole_truncation.py)
+evaluates the fiducial at `map_mmax` 20 and 100 and bounds the relative
+Map3 change below $`10^{-8}`$ and the covariance-weighted distance
+$`d^{\mathsf T} C^{-1} d`$ of the change $`d`$ below $`10^{-12}`$. The
+Legendre cutoff matters more: the same test bounds the Map3 change from
+raising `map_lmax` from 20 to the published 50 at 0.26 %, with
+$`d^{\mathsf T} C^{-1} d \approx 10^{-3}`$, adequate for the mean. The
+Fisher derivatives are converged too:
+[tests/studies/fisher_lmax_convergence.py](tests/studies/fisher_lmax_convergence.py)
+recomputes them at `map_lmax = 50` for the NLA and TATT fiducials, and
+every derivative column changes by at most 0.08 % in measurement-error
+units, every marginalized error by at most 0.5 %, $`\sigma(S_8)`$ by
+0.06 % and the two figures of merit by at most 0.14 %.
 
 The [estimator study](tests/studies/estimator_conventions.md) records the
 measurement conventions and the remaining Map3 cross-covariance sign
 question; the
-[comparison record](tests/studies/implementation_record.md#paper_targets)
-separates figure-level tests from inference claims.
+[paper-reproduction targets](tests/studies/paper_reproduction_targets.md)
+page separates figure-level tests from inference claims.
 
 ## FAQ: How do I compare against the original codes? <a name="comparison"></a>
 

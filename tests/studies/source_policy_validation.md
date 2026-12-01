@@ -2,8 +2,10 @@
 
 The six-case study and the completed combined refinements support a
 stated numerical baseline for the demonstration Fisher diagnostic:
-measured-edge PCHIP sources with 9601 source nodes, 401 kernel nodes and
-129 line-of-sight nodes, a `dz1` step of 0.001 and its 0.0005 check. This
+measured-edge PCHIP sources (PCHIP is a shape-preserving
+piecewise-cubic interpolation that cannot overshoot the input samples)
+with 9601 source nodes, 401 kernel nodes and 129 line-of-sight nodes, a
+`dz1` step of 0.001 and its 0.0005 check. This
 is a working baseline for testing the full derivative matrix, not
 evidence of global convergence or a validation of the source
 reconstruction as a physical calibration.
@@ -156,13 +158,10 @@ cancellation; the revised baseline includes both refinements, so a later
 LOS-only or kernel-only check starts from this revised baseline.
 
 The old and new 4801 baseline mean vectors and derivative arrays agree
-bit for bit in both NLA and TATT. Their manifest differences are the
-paths of the relocated output and source-table files, the resulting
-configuration hash, and the study-script hash after adding combined
-cases; the physical source-table content hashes, compiled libraries,
-project Python hashes, parent configurations, source FITS, covariance and
-row inputs agree. The changed configuration hashes therefore indicate no
-changed scientific inputs for this repeated baseline.
+bit for bit in both NLA and TATT; their manifests differ only in
+relocated file paths and the extended study script, not in any
+scientific input. The hash-by-hash accounting is in the saved
+manifests.
 
 ## The fourth-difference diagnostic <a name="fourth"></a>
 

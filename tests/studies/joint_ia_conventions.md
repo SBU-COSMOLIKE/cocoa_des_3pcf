@@ -86,10 +86,9 @@ discrepancy. Both models use one power of $`\Omega_m`$ in $`C_2`$; a
 different convention with $`\Omega_m^2/\Omega_{m,\rm fid}`$ appears in
 core comments but is not the executable formula in either route.
 
-The array test in the retired `test_pipeline.py` (kept in Git history)
-checked the coefficient conversion at several redshifts with a nondefault
-pivot and unequal redshift slopes, so it tested the algebra of the
-retired adapter. The native restoration tests in
+The retired `test_pipeline.py`, kept in Git history, checked this
+conversion algebra at several redshifts with a nondefault pivot and
+unequal redshift slopes. The native restoration tests in
 `test_core_two_point_sequences.py` check repeated ordinary-core state
 changes. Whether the two native projection routines reconstruct identical
 functions between input nodes is a separate question, treated below.
