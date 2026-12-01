@@ -22,6 +22,13 @@ the C covariance kernels on the likelihood's own rows and physics
 model. No sampler runs, and the likelihoods never read the matrix
 written here.
 
+The covariance the likelihoods read (`data/des_y3_joint.cov`) is the
+released 796-simulation matrix described in
+[the data guide](../data/README.md); it is estimated from simulations,
+not computed from a Halofit power spectrum. A matrix computed here
+follows the evaluate YAML, whose CAMB block sets
+`halofit_version: mead2020`.
+
 The compiled calculation returns the joint covariance of full-filter
 aperture moments and the configured $`\xi_\pm`$ separation bins. A
 full-filter aperture moment is the map estimator: the product of
