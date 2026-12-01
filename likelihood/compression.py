@@ -46,6 +46,7 @@ the covariance-factor table of the project README.
 """
 
 import json
+import numbers
 from pathlib import Path
 
 import numpy as np
@@ -441,15 +442,19 @@ def finite_simulation_factors(simulations, size, parameters, chi2_min):
     """Return the variance factors of a covariance estimated from simulations.
 
     A covariance estimated from N_s simulations is noisy, and a fit of
-    n_p parameters to n_d data points inherits that noise. hartlap is
-    the bias of the precision matrix itself, not a parameter variance;
-    inverse_fisher (exact) and dodelson_schneider (second order) are
-    parameter variances relative to the Fisher matrix of the exact
-    covariance; the two Percival values are relative to F_S^-1, the
-    inverse Fisher matrix built with the noisy covariance S itself.
-    tests/test_covariance_factors.py prints them for the
-    covariance-factor table of the project README and checks every
-    quoted value.
+    n_p parameters to n_d data points inherits that noise. The model is
+    linear with design matrix D, the n_d x n_p matrix of the model
+    derivatives; the data are Gaussian with covariance Sigma, and S is
+    the sample covariance of N_s independent simulations (Wishart).
+    Write q = n_d - n_p.
+
+    hartlap corrects the precision matrix; it is not a parameter
+    variance. Every other variance factor is in units of the same
+    reference, F_Sigma^-1, the inverse Fisher matrix of the exact
+    covariance, averaged over the noise in S (and in the data, where
+    they depend on it). tests/test_covariance_factors.py checks each
+    one against a Monte Carlo of this model and prints the
+    covariance-factor table of the project README.
 
     The factors are defined for every N_s > n_d + 4. The Percival
     density itself is normalized only when m > n_d: for the 480-row
@@ -463,46 +468,51 @@ def finite_simulation_factors(simulations, size, parameters, chi2_min):
       size = n_d, the number of data points (after any compression).
       parameters = n_p, the number of sampled parameters (the .dataset key
                    parameter_count).
-      chi2_min = best-fit chi2 of the data; 0 for a noise-free vector.
+      chi2_min = best-fit chi2 of the data with the raw S^-1, as in
+                 the Percival density; 0 for a noise-free vector.
     Returns:
       dict with
-        hartlap = alpha = (N_s - n_d - 2) / (N_s - 1), the bias of the
-                  precision matrix: E[S^-1] = Sigma^-1 / alpha, so the
-                  raw inverse of the noisy covariance S overestimates
-                  the exact precision matrix Sigma^-1 by 1/alpha on
-                  average, and multiplying S^-1 by alpha removes that
-                  bias (Hartlap et al. 2007). It is not a
-                  parameter-variance factor.
-        inverse_fisher = (N_s - n_d + n_p - 1) / (N_s - 1), the exact
-                  Wishart average of F_S^-1 in units of F_Sigma^-1
-                  (Percival et al. 2022, the mean inverse Fisher
-                  matrix): the bias of the variance read from the plain
-                  Fisher matrix F_S.
-        dodelson_schneider = 1 + B (n_d - n_p), the second-order
-                  (perturbative, not exact) estimate of the scatter of
-                  the best-fit parameters across data realizations,
-                  relative to the exact-covariance Fisher variance, with
-                  B = (N_s - n_d - 2) /
-                  [(N_s - n_d - 1) (N_s - n_d - 4)] (Dodelson &
+        hartlap = alpha = (N_s - n_d - 2) / (N_s - 1): E[S^-1] =
+                  Sigma^-1 / alpha, so alpha S^-1 is an unbiased
+                  precision matrix (Hartlap et al. 2007).
+        inverse_fisher = (N_s - q - 1) / (N_s - 1), the exact mean of
+                  F_S^-1, the variance read from the Fisher matrix
+                  F_S = D^T S^-1 D of the raw S^-1 (Percival et al. 2022).
+                  With alpha S^-1 it is this value divided by alpha.
+        best_fit_scatter = (N_s - 2) / (N_s - q - 2), the exact
+                  covariance of the best-fit parameters across data and
+                  simulation sets (the alpha factor cancels in the best
+                  fit).
+        dodelson_schneider = 1 + B q, with B = (N_s - n_d - 2) /
+                  [(N_s - n_d - 1) (N_s - n_d - 4)], the second-order
+                  approximation of best_fit_scatter (Dodelson &
                   Schneider 2013).
-        percival_exponent = m = n_p + 2 + (N_s - 1 + B (n_d - n_p)) /
-                  (1 + B (n_d - n_p)), the exponent of the Percival
-                  t-density, the value ci.get_joint_exponent returns
-                  (Percival et al. 2022).
-        percival_noise_free = (N_s - 1) / (m - n_p - 2), the Percival
-                  posterior variance of a noise-free vector, in units of
-                  F_S^-1 (Percival et al. 2022, the posterior variance
-                  at given data and S; the same test file checks it by
-                  numerical integration).
-        percival = (N_s - 1 + chi2_min) / (m - n_p - 2), the same at
-                  chi2_min.
+        percival_exponent = m = n_p + 2 + (N_s - 1 + B q) / (1 + B q),
+                  the exponent of the Percival t-density, the value
+                  ci.get_joint_exponent returns (Percival et al. 2022).
+        chi2_min_mean = q (N_s - 1) / (N_s - q - 2), the exact mean of
+                  the best-fit chi2 with the raw S^-1 (times alpha with
+                  alpha S^-1).
+        percival_noise_free = (N_s - 1) / (m - n_p - 2) * inverse_fisher,
+                  the Percival posterior variance at chi2_min = 0. At
+                  given data and S the posterior variance is
+                  (N_s - 1 + chi2_min) / (m - n_p - 2) F_S^-1 (Percival
+                  et al. 2022); chi2_min and F_S^-1 are independent, so
+                  the mean over S multiplies by inverse_fisher.
+        percival = (N_s - 1 + chi2_min) / (m - n_p - 2) * inverse_fisher,
+                  the same at chi2_min. At chi2_min = chi2_min_mean it
+                  is the posterior variance averaged over data and S,
+                  close to dodelson_schneider by the choice of m.
     Raises:
       ValueError for counts that are not positive integers, n_p > n_d,
       N_s <= n_d + 4, or a negative or nonfinite chi2_min.
     """
     for name, value in (("simulations", simulations), ("size", size),
                         ("parameters", parameters)):
-        if not np.isfinite(value) or int(value) != value or value < 1:
+        # A bool or non-numeric value is refused before np.isfinite,
+        # which would raise TypeError on it.
+        if (isinstance(value, bool) or not isinstance(value, numbers.Real)
+                or not np.isfinite(value) or int(value) != value or value < 1):
             raise ValueError(
                 f"{name} = {value!r}; the simulation, data and parameter "
                 "counts must be positive integers.")
@@ -518,7 +528,8 @@ def finite_simulation_factors(simulations, size, parameters, chi2_min):
             f"simulations = {mocks} for size = {rows}; the factors need "
             "N_s > n_d + 4, because B divides by N_s - n_d - 4. Compress the "
             "data vector or use more simulations.")
-    if not np.isfinite(chi2_min) or chi2_min < 0.0:
+    if (isinstance(chi2_min, bool) or not isinstance(chi2_min, numbers.Real)
+            or not np.isfinite(chi2_min) or chi2_min < 0.0):
         raise ValueError(
             f"chi2_min = {chi2_min!r}; the best-fit chi2 must be finite and "
             "nonnegative (0 for a noise-free vector).")
@@ -530,11 +541,17 @@ def finite_simulation_factors(simulations, size, parameters, chi2_min):
     correction = (difference - 2.0) / ((difference - 1.0) * (difference - 4.0))
     product = correction * (rows - sampled)
     exponent = sampled + 2.0 + (mocks - 1.0 + product) / (1.0 + product)
+
+    excess = float(rows - sampled)
+    inverse_fisher = (mocks - excess - 1.0) / (mocks - 1.0)
+    posterior = inverse_fisher / (exponent - sampled - 2.0)
     return {
         "hartlap": alpha,
+        "inverse_fisher": inverse_fisher,
+        "best_fit_scatter": (mocks - 2.0) / (mocks - excess - 2.0),
         "dodelson_schneider": 1.0 + product,
-        "inverse_fisher": (mocks - rows + sampled - 1.0) / (mocks - 1.0),
         "percival_exponent": exponent,
-        "percival_noise_free": (mocks - 1.0) / (exponent - sampled - 2.0),
-        "percival": (mocks - 1.0 + chi2_min) / (exponent - sampled - 2.0),
+        "chi2_min_mean": excess * (mocks - 1.0) / (mocks - excess - 2.0),
+        "percival_noise_free": (mocks - 1.0) * posterior,
+        "percival": (mocks - 1.0 + chi2_min) * posterior,
     }

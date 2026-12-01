@@ -94,6 +94,9 @@ from .survey import (
 # names in params_source.yaml.
 survey = "DES"
 
+# Refinement of z_interp_2D that gives the 1D grid z_interp_1D (initialize).
+Z_1D_REFINE = 8
+
 
 class _cosmolike_prototype_base(DataSetLikelihood):
     """Evaluates the joint DES shear likelihood of one probe choice.
@@ -161,6 +164,23 @@ class _cosmolike_prototype_base(DataSetLikelihood):
                          no bispectrum response R_B, so the dataset mask
                          must cut every Map3 row; the two feedback keys
                          cannot be on together
+      use_emulator     = 0: CAMB computes every theory input; 2: the EMUL2
+                         route, trained emulators in place of CAMB
+                         (emulbaosn: H(z) and the comoving distance;
+                         emulmps: the linear matter power, sigma8(z) and
+                         the nonlinear matter power from the mead2020
+                         (HMcode) emulator, matched by a mead2020 CAMB
+                         baseline in the examples); no CAMB product
+                         is requested
+      print_datavector = accepted so the shared EMUL2 sampling driver can
+                         set it on every likelihood it configures; this
+                         likelihood prints no data vector either way
+      growth_k         = wavenumber [1/Mpc] at which the growth factor
+                         D(z) = sqrt(P_lin(z, k)/P_lin(0, k)) is read;
+                         fixed at the 0.05 default (the lsst_y1 value)
+                         unless joint_shear.yaml declares the key. The
+                         bihalofit theory block reads the same growth
+                         through its own growth_k option
     """
 
     def initialize(self, probe):
@@ -286,6 +306,16 @@ class _cosmolike_prototype_base(DataSetLikelihood):
                 "both True. Choose one feedback model: the paired BACCO "
                 "response (R_P and R_B) or the power-only bfmt response (R_P)."
             )
+        # use_emulator: 0 = CAMB, 2 = emulators of P(k), H(z) and chi(z)
+        # in place of CAMB (no CAMB anywhere in the model).
+        if self.use_emulator not in (0, 2):
+            raise ValueError(
+                f"use_emulator = {self.use_emulator!r}; des_3pcf supports 0 "
+                "(CAMB) and 2 (emulators, no CAMB).")
+        if self.use_emulator == 2 and self.external_baryon_response:
+            raise ValueError(
+                "external_baryon_response needs the bacco_bispectrum block, which "
+                "reads CAMB's results; use_emulator = 2 runs without CAMB.")
         if self.external_baryon_suppression:
             kept_map3 = int(np.count_nonzero(self.rows.kind[indices] == "map3"))
             if kept_map3 > 0:
@@ -385,6 +415,16 @@ class _cosmolike_prototype_base(DataSetLikelihood):
                 endpoints=True,
             ),
         )
+        # z_interp_1D = the redshifts of the 1D tables sent to cosmolike,
+        # chi(z) and the growth G(z): each z_interp_2D interval split in
+        # Z_1D_REFINE (dz = 0.003 at the defaults, as lsst_y1's 1D grid).
+        # Node Z_1D_REFINE * i is exactly z_interp_2D[i].
+        fraction = np.arange(Z_1D_REFINE) / Z_1D_REFINE
+        self.z_interp_1D = np.append(
+            (self.z_interp_2D[:-1, None]
+             + fraction[None, :] * np.diff(self.z_interp_2D)[:, None]).ravel(),
+            self.z_interp_2D[-1],
+        )
         self.los_z = ci.accuracy_los_nodes(
             accuracy=self.accuracy,
             baseline=np.linspace(
@@ -422,10 +462,14 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # ------------------------------------------------------------------
         self.map_indices = np.flatnonzero(self.rows.kind == "map3")
         self.xi_indices = np.flatnonzero(self.rows.kind != "map3")
-        if int(self.sas_ntheta) < 1:
+        # A bool is refused first (int(True) == True); 3.0 passes and is
+        # stored as the integer np.geomspace needs.
+        if (isinstance(self.sas_ntheta, bool)
+                or int(self.sas_ntheta) != self.sas_ntheta or self.sas_ntheta < 1):
             raise ValueError(
-                f"sas_ntheta = {self.sas_ntheta} gives no side bin; set at least 1 "
-                "logarithmic side bin with the likelihood yaml key sas_ntheta.")
+                f"sas_ntheta = {self.sas_ntheta} is not a positive integer; set at "
+                "least 1 logarithmic side bin with the likelihood yaml key sas_ntheta.")
+        self.sas_ntheta = int(self.sas_ntheta)
         edges = np.geomspace(self.sas_theta_min_arcmin, self.sas_theta_max_arcmin,
                              self.sas_ntheta + 1)
         kept = edges[:-1][edges[:-1] >= self.sas_theta_lower_cut_arcmin]
@@ -500,10 +544,12 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         Cobaya reads this dictionary once and routes each entry to the
         theory block that can supply it (CAMB or a custom block). Each key
         names a product; the value fixes the redshift grid and options:
-        Hubble, comoving_radial_distance, sigma8_z and the three Omega_X(z)
-        density fractions on z_interp_2D; Pk_interpolator, the linear and
-        nonlinear P(k, z) for both the total matter and the cold
-        (baryon + CDM, "delta_nonu") fields; matter_bispectrum, the custom
+        As, H0, omegam, omegab; sigma8_z at z = 0; Hubble on z_interp_2D and
+        comoving_radial_distance on z_interp_1D; Pk_interpolator, the
+        linear and nonlinear total-matter P(k, z); with use_emulator = 0
+        also omnuh2, the three Omega_X(z) density fractions on
+        z_interp_2D and the linear cold (baryon + CDM, "delta_nonu")
+        P(k, z); with use_emulator = 2 mnu instead; matter_bispectrum, the custom
         block's bispectrum table (set_cosmo_related documents its axes);
         when external_baryon_response is on, the paired baryonic
         responses R_P and R_B; and, when external_baryon_suppression is
@@ -516,20 +562,33 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         """
         requirements = {
             "matter_bispectrum": None,
+            "As": None,
+            "H0": None,
+            "omegam": None,
+            "omegab": None,
+            "sigma8_z": {"z": np.array([0.0])},
             "Hubble": {"z": self.z_interp_2D},
-            "comoving_radial_distance": {"z": self.z_interp_2D},
-            "sigma8_z": {"z": self.z_interp_2D},
-            "Omega_b": {"z": self.z_interp_2D},
-            "Omega_cdm": {"z": self.z_interp_2D},
-            "Omega_nu_massive": {"z": self.z_interp_2D},
+            "comoving_radial_distance": {"z": self.z_interp_1D},
             "Pk_interpolator": {
                 "z": self.z_interp_2D,
                 "k_max": self.kmax_boltzmann,
                 "nonlinear": (False, True),
-                "vars_pairs": [("delta_tot", "delta_tot"),
-                               ("delta_nonu", "delta_nonu")],
+                "vars_pairs": [("delta_tot", "delta_tot")],
             },
         }
+        # The linear cold power (delta_nonu) in both routes, as lsst_y1:
+        # CAMB's own, or emulmps's with cold_power: eisenstein_hu.
+        requirements["Pk_interpolator"]["vars_pairs"].append(
+            ("delta_nonu", "delta_nonu"))
+        if self.use_emulator == 2:
+            # As in des_y6: set_cosmo_related builds Omega_m(z) and
+            # Omega_nu h^2 from H(z), omegam and mnu.
+            requirements["mnu"] = None
+        else:
+            requirements["omnuh2"] = None
+            requirements["Omega_b"] = {"z": self.z_interp_2D}
+            requirements["Omega_cdm"] = {"z": self.z_interp_2D}
+            requirements["Omega_nu_massive"] = {"z": self.z_interp_2D}
         if self.external_baryon_response:
             requirements["baryon_response"] = None
 
@@ -608,7 +667,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             z=self.z_interp_2D,
             units="km/s/Mpc",
         )
-        self.h = float(hubble[0]) / 100.0
+        self.h = float(self.provider.get_param("H0")) / 100.0
         k = self.h * 10.0**self.log10k_interp_2D
         linear = self.provider.get_Pk_interpolator(
             var_pair=("delta_tot", "delta_tot"),
@@ -622,17 +681,10 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             extrap_kmin=float(k[0]),
             extrap_kmax=max(self.kmax_boltzmann, 1.01 * float(k[-1])),
         )
-        # cold = the linear power of the cold field (baryons + CDM, no
-        # massive neutrinos); cosmolike's massive-neutrino runs need it.
-        cold = self.cold_power_interpolator(
-            extrap_kmin=float(k[0]),
-            extrap_kmax=max(self.kmax_boltzmann, 1.01 * float(k[-1])),
-        )
-
         # ------------------------------------------------------------------
-        # Power tables [z, k] in (Mpc/h)^3 (hence the h^3), distances in
-        # Mpc/h (hence the h), and the growth factor normalized to one
-        # today, from sigma8(z)/sigma8(0).
+        # Power tables [z, k] in (Mpc/h)^3 (hence the h^3) and distances in
+        # Mpc/h (hence the h). chi is read on z_interp_1D for cosmolike;
+        # the Map3 model reads it on z_interp_2D, every Z_1D_REFINE-th node.
         # ------------------------------------------------------------------
         self.p_linear = linear.P(
             z=self.z_interp_2D,
@@ -642,29 +694,69 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             z=self.z_interp_2D,
             k=k,
         ) * self.h**3
+        chi_1D = self.provider.get_comoving_radial_distance(
+            z=self.z_interp_1D,
+        ) * self.h
+        self.chi = chi_1D[::Z_1D_REFINE].copy()
+        # dz/dchi = H(z)/c in h/Mpc (chi is in Mpc/h); 299792.458 km/s is
+        # the speed of light, matching the km/s/Mpc unit of hubble above.
+        self.dz_dchi = hubble / (299792.458 * self.h)
+        # sigma8 at z = 0 (CAMB's or emulmps's sigma8_z, the value the
+        # bihalofit block reads): a retained scalar of the Map3 model,
+        # which never rescales the supplied power or bispectrum with it.
+        self.sigma8 = float(self.provider.get_sigma8_z(z=np.array([0.0]))[0])
+
+        # ------------------------------------------------------------------
+        # Growth, as in lsst_y1. z_growth = the redshifts of the growth
+        # table (z_interp_1D). growth_k = the wavenumber [1/Mpc] at which
+        # D(z) is read (default 0.05/Mpc), a sub-horizon scale. G(z) =
+        # D(z)(1+z), with D(z)/D(0) = sqrt(P(z, k)/P(0, k)) at k = growth_k,
+        # normalized to 1 at z_norm = z_interp_2D[-1]; cosmolike's growfac
+        # divides by G(0), so D(z = 0) = 1. The Map3 model and the
+        # bihalofit block read the same D(z) on z_interp_2D, D(0) = 1.
+        # ------------------------------------------------------------------
+        z_growth = self.z_interp_1D[self.z_interp_1D <= self.z_interp_2D[-1]]
+        growth_k = float(getattr(self, "growth_k", 0.05))
+        G_growth = np.sqrt(linear.P(z_growth,growth_k)/linear.P(0,growth_k))*(1+z_growth)
+        z_norm = self.z_interp_2D[-1]
+        G_growth /= np.sqrt(linear.P(z_norm,growth_k)/linear.P(0,growth_k))*(1+z_norm)
+        power = linear.P(z=self.z_interp_2D, k=np.array([growth_k]))[:, 0]
+        self.growth = np.sqrt(power / power[0])
+
+        # ------------------------------------------------------------------
+        # Densities today (omegam, omegab, omegan2 = Omega_nu h^2) for
+        # cosmolike, as in lsst_y1, and Omega_m(z) for the Map3 model.
+        # CAMB: omnuh2 and the three provider fractions.
+        # Emulators: omegan2 from mnu (the neutrino density the yaml
+        # subtracts in omegach2, N_eff = 3.046 as in the yamls);
+        # Omega_m(z) = omegam (1+z)^3 (H(0)/H(z))^2, every matter component
+        # diluting as (1+z)^3 (the 0.06 eV neutrinos change Omega_m(z) by at
+        # most 3.3e-6 against CAMB up to z = 3.1).
+        # ------------------------------------------------------------------
+        omegam = float(self.provider.get_param("omegam"))
+        omegab = float(self.provider.get_param("omegab"))
+        if self.use_emulator == 2:
+            mnu = self.provider.get_param("mnu")
+            omegan2 = mnu*(3.046/3.0)**0.75/94.0708
+            self.omega_m_z = (omegam * (1.0 + self.z_interp_2D)**3
+                              * (hubble[0] / hubble)**2)
+        else:
+            omegan2 = float(self.provider.get_param("omnuh2"))
+            omega_b = self.provider.get_Omega_b(z=self.z_interp_2D)
+            omega_c = self.provider.get_Omega_cdm(z=self.z_interp_2D)
+            omega_nu = self.provider.get_Omega_nu_massive(z=self.z_interp_2D)
+            self.omega_m_z = omega_b + omega_c + omega_nu
+        # cold = the linear power of the cold field (baryons + CDM, no
+        # massive neutrinos) from the provider in both routes, as lsst_y1
+        # get_neutrino_inputs; cosmolike's massive-neutrino runs need it.
+        cold = self.cold_power_interpolator(
+            extrap_kmin=float(k[0]),
+            extrap_kmax=max(self.kmax_boltzmann, 1.01 * float(k[-1])),
+        )
         p_linear_cb = cold.P(
             z=self.z_interp_2D,
             k=k,
         ) * self.h**3
-        self.chi = self.provider.get_comoving_radial_distance(
-            z=self.z_interp_2D,
-        ) * self.h
-        # dz/dchi = H(z)/c in h/Mpc (chi is in Mpc/h); 299792.458 km/s is
-        # the speed of light, matching the km/s/Mpc unit of hubble above.
-        self.dz_dchi = hubble / (299792.458 * self.h)
-        sigma = self.provider.get_sigma8_z(z=self.z_interp_2D)
-        self.sigma8 = float(sigma[0])
-        self.growth = sigma / self.sigma8
-
-        # ------------------------------------------------------------------
-        # Density fractions Omega_X(z) from the provider; the z-array form
-        # is what this fork's provider exposes, and the [0] entries below
-        # give today's values. omega_m_z enters the Map3 lensing kernels.
-        # ------------------------------------------------------------------
-        omega_b = self.provider.get_Omega_b(z=self.z_interp_2D)
-        omega_c = self.provider.get_Omega_cdm(z=self.z_interp_2D)
-        omega_nu = self.provider.get_Omega_nu_massive(z=self.z_interp_2D)
-        self.omega_m_z = omega_b + omega_c + omega_nu
 
         # ------------------------------------------------------------------
         # The matter bispectrum B(k1, k2, k3; z) from the custom theory
@@ -711,22 +803,22 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # ------------------------------------------------------------------
         # Native cosmology. The tables here are [z, k]; the C side stores
         # [k, z], and flatten(order="F") (Fortran order: the first index,
-        # z, runs fastest) produces exactly that memory order. G is the
-        # growth normalization cosmolike expects, growth times (1 + z).
+        # z, runs fastest) produces exactly that memory order. G_growth and
+        # chi_1D are on z_growth and z_interp_1D.
         # ------------------------------------------------------------------
         ci.set_cosmology(
-            omegam=float(self.omega_m_z[0]),
+            omegam=omegam,
             H0=100.0 * self.h,
             log10k_2D=self.log10k_interp_2D,
             z_2D=self.z_interp_2D,
             lnP_linear=np.log(self.p_linear).flatten(order="F"),
             lnP_nonlinear=np.log(p_nonlinear_xi).flatten(order="F"),
-            G=self.growth * (1.0 + self.z_interp_2D),
-            z_1D=self.z_interp_2D,
-            chi=self.chi,
-            omegab=float(omega_b[0]),
-            z_G=self.z_interp_2D,
-            omegan2=float(omega_nu[0]) * self.h**2,
+            G=G_growth,
+            z_1D=self.z_interp_1D,
+            chi=chi_1D,
+            omegab=omegab,
+            z_G=z_growth,
+            omegan2=omegan2,
             lnP_linear_cb=np.log(p_linear_cb).flatten(order="F"),
         )
 

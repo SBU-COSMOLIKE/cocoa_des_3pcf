@@ -256,7 +256,7 @@ theory:
     stop_at_error: true
     use_renames: true
     extra_args:
-      halofit_version: takahashi
+      halofit_version: mead2020
       dark_energy_model: ppf
       num_massive_neutrinos: 1
       kmax: 5.0

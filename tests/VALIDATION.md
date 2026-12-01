@@ -22,6 +22,7 @@ when each record was made.
 8. [Notebook rendering, 19 November 2026](#notebooks)
 9. [BACCO Cobaya integration, 19 November 2026](#bacco)
 10. [Covariance build modes, 21 November 2026](#covariance_modes)
+11. [Shared growth definition and the EMUL2 route, 1 December 2026](#emul2_growth)
 
 ## Executed totals <a name="totals"></a>
 
@@ -255,3 +256,35 @@ An actual `EXAMPLE_EVALUATE3.yaml` Cobaya run at production sampling
 with normalized log likelihood 7124.056851076294, and the later
 binding-visibility rebuild reproduced that vector bitwise. These are
 runtime regression checks, not accuracy or posterior validations.
+
+## Shared growth definition and the EMUL2 route, 1 December 2026 <a name="emul2_growth"></a>
+
+The joint likelihood and the BiHalofit theory block read the growth
+factor as $`D(z)=\sqrt{P_{\mathrm{L}}(z,k_D)/P_{\mathrm{L}}(0,k_D)}`$
+at $`k_D=0.05\ \mathrm{Mpc}^{-1}`$ (the lsst_y1 definition), with
+$`\chi(z)`$ and $`G(z)`$ sent to cosmolike on a dense redshift grid. A
+one-time comparison evaluated every case on the CAMB route before and
+after this definition change, scoring the prediction difference with the
+project covariance after mask and compression:
+
+| Point | $`\Delta\chi^2`$ |
+|---|---|
+| Cases 1 to 5 at the fiducial | $`9.4\times10^{-6}`$ to $`4.8\times10^{-5}`$ |
+| Case 3 at $`H_0=72`$, $`\Omega_m=0.28`$, $`10^9A_s=2.4`$ | $`7.6\times10^{-5}`$ |
+
+The spectrum-ratio and the $`\sigma_8`$-ratio growth differ by at most
+$`2.8\times10^{-4}`$ in $`D`$, at z = 3.1. The comparison needs the
+earlier code, so it cannot be rerun on the current files.
+
+All 15 EMUL2 launchers (`mcmc/`, `min/`, `prof/`) exited 0 with
+`--check`, and a one-point post-processing of an EMUL2 case-3 chain with
+`post/EXAMPLE_POST3.yaml` exited 0. Two saved synthetic-data-vector
+chi-square references (cases 3 and 4 of `test_synthetic_datavectors`)
+are out of date against the shared growth definition and fail until they
+are regenerated: the computed values moved from 0.30426 to 0.29935 and
+from 0.29395 to 0.28912. The remaining likelihood and bihalofit
+collections passed (224 tests), as did 72 further model-building tests.
+These are regression and exit-status checks, not accuracy bounds or
+posterior results. Records above this one name the root-level
+`EXAMPLE_MCMC` and `EXAMPLE_NAUTILUS` files they ran; the sampler
+examples live under `mcmc/`, `min/`, `prof/` and `post/`.

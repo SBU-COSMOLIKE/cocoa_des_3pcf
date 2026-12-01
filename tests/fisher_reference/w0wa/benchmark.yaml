@@ -523,9 +523,10 @@ theory:
     speed: 0.3
     stop_at_error: true
     extra_args:
-      halofit_version: takahashi
+      halofit_version: mead2020
       dark_energy_model: ppf
       num_massive_neutrinos: 1
+      standard_neutrino_neff: 3.046
       kmax: 5.0
       k_per_logint: 0
       WantCls: false

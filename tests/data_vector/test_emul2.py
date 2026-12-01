@@ -10,6 +10,14 @@ growth and the other background inputs, and scores each prediction
 difference with the joint data covariance:
 E = (d_emul - d_CAMB)^T C^-1 (d_emul - d_CAMB).
 
+This study is not the EMUL2 sampling route. The EMUL2 examples (under
+mcmc/, min/, prof/ and post/) set use_emulator: 2 and replace CAMB
+everywhere: emulated H(z), distances, sigma8(z) and matter power, with
+the nonlinear power from the mead2020 (HMcode) emulator, matched by
+a mead2020 CAMB baseline in the examples. Here CAMB keeps the
+background, and only the matter spectra are swapped, at saved
+cosmologies rather than sampled points.
+
 The sweep runs compare_emulator_camb.py in a separate Python process, so
 the compiled likelihood state of this pytest process is never touched. A
 saved Fisher reference can add the 68% and 95% contours to its plot.

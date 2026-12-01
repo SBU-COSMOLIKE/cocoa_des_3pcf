@@ -35,12 +35,13 @@ def main():
     records = []
     for number, mode in ((3, "NLA"), (4, "TATT")):
         info = yaml.safe_load(
-            (PROJECT / f"EXAMPLE_NAUTILUS{number}.yaml").read_text(),
+            (PROJECT / f"EXAMPLE_EVALUATE{number}.yaml").read_text(),
         )
         # The evaluate override is the fiducial at which the synthetic data
         # vector was computed; it holds exactly the sampled parameters.
         point = dict(info["sampler"]["evaluate"]["override"])
         info.pop("sampler", None)
+        info.pop("output", None)
         info["likelihood"]["des_3pcf.joint_shear"]["omp_threads"] = args.threads
         with get_model(info_or_yaml_or_file=info) as model:
             likelihood = model.likelihood["des_3pcf.joint_shear"]

@@ -1,0 +1,54 @@
+{
+ "script": "tests/studies/emul2_route_accuracy.py",
+ "camb": "EXAMPLE_EVALUATE<case>.yaml (halofit_version mead2020)",
+ "emul2": "mcmc/EXAMPLE_EMUL2_MCMC<case>.yaml",
+ "limit": 0.2,
+ "points": [
+  {
+   "case": 1,
+   "changes": {},
+   "delta_chi2": 0.006243471705219737
+  },
+  {
+   "case": 2,
+   "changes": {},
+   "delta_chi2": 0.043092124017989626
+  },
+  {
+   "case": 3,
+   "changes": {},
+   "delta_chi2": 0.043092124017989626
+  },
+  {
+   "case": 4,
+   "changes": {},
+   "delta_chi2": 0.04061766797924708
+  },
+  {
+   "case": 5,
+   "changes": {},
+   "delta_chi2": 0.013445969535464841
+  },
+  {
+   "case": 3,
+   "changes": {
+    "H0": 62.0,
+    "omegam": 0.34,
+    "As_1e9": 1.6,
+    "ns": 0.99
+   },
+   "delta_chi2": 0.020788550864019456
+  },
+  {
+   "case": 3,
+   "changes": {
+    "H0": 78.0,
+    "omegam": 0.24,
+    "As_1e9": 2.6,
+    "ns": 0.93,
+    "omegab": 0.055
+   },
+   "delta_chi2": 0.017926670452843345
+  }
+ ]
+}

@@ -1,0 +1,56 @@
+# Reweight EMUL2 case 5 to CAMB at the CAMB baseline of EXAMPLE_EVALUATE5.yaml.
+# For Nautilus, set output to ./projects/des_3pcf/chains/EXAMPLE_EMUL2_NAUTILUS5.
+output: ./projects/des_3pcf/chains/EXAMPLE_EMUL2_MCMC5
+timing: true
+stop_at_error: false
+post:
+  suffix: camb
+  remove:
+    theory:
+    - emulmps
+    - emulrdrag
+    - emulbaosn
+    - bihalofit
+    likelihood:
+    - des_3pcf.joint_shear
+    params:
+    - sigma8
+    - s8h5
+    - s8omegamp5
+    - s8omegamp25
+  add:
+    theory:
+      camb:
+        path: ./external_modules/code/CAMB
+        stop_at_error: false
+        use_renames: true
+        extra_args:
+          halofit_version: mead2020
+          dark_energy_model: ppf
+          num_massive_neutrinos: 1
+          nnu: 3.046
+          standard_neutrino_neff: 3.046
+          kmax: 5.0
+          k_per_logint: 0
+          WantCls: false
+      bihalofit:
+        use_emulator: 0
+    likelihood:
+      des_3pcf.joint_shear:
+        data_file: des_y3_joint5_sim.dataset
+        use_emulator: 0
+    params:
+      tau:
+        value: 0.0697186
+        drop: false
+      sigma8:
+        latex: \sigma_8
+      s8h5:
+        derived: 'lambda sigma8, H0: sigma8*(H0*1e-2)**(-0.5)'
+        latex: \sigma_8/h^{0.5}
+      s8omegamp5:
+        derived: 'lambda sigma8, omegam: sigma8*omegam**0.5'
+        latex: \sigma_8 \Omega_\mathrm{m}^{0.5}
+      s8omegamp25:
+        derived: 'lambda sigma8, omegam: sigma8*omegam**0.25'
+        latex: \sigma_8 \Omega_\mathrm{m}^{0.25}

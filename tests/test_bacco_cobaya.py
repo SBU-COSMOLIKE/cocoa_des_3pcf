@@ -42,9 +42,11 @@ def response_configuration():
                 "path": str(COCOA / "external_modules/code/CAMB"),
                 "extra_args": {
                     "WantCls": False,
-                    "halofit_version": "takahashi",
+                    "halofit_version": "mead2020",
                     "dark_energy_model": "ppf",
                     "num_massive_neutrinos": 1,
+                    "nnu": 3.046,
+                    "standard_neutrino_neff": 3.046,
                 },
             },
             "bacco_bispectrum": {
@@ -237,17 +239,15 @@ def test_numbered_bacco_instructions(number):
     Each numbered example teaches BACCO as commented yaml: a
     bacco_bispectrum theory block, the five BACCO parameters and the
     likelihood key external_baryon_response. The test removes the first
-    "# " of exactly those lines in EXAMPLE_EVALUATE<n>, EXAMPLE_MCMC<n> and
-    EXAMPLE_NAUTILUS<n>.yaml, parses the result, and requires the BACCO
-    setup, the case's own dataset, and identical theory, likelihood,
-    params and prior sections in the three files. A failure means the
-    commented block of one file no longer matches the others.
+    "# " of exactly those lines in EXAMPLE_EVALUATE<n>.yaml, parses the
+    result, and requires the BACCO setup and the case's own dataset. The
+    EMUL2 sampler inputs (mcmc/) carry no BACCO block: BACCO reads CAMB.
 
     Arguments:
       number = the numbered case, 1 to 5.
     """
     enabled_cases = []
-    for family in ("EVALUATE", "MCMC", "NAUTILUS"):
+    for family in ("EVALUATE",):
         path = PROJECT / f"EXAMPLE_{family}{number}.yaml"
         lines = path.read_text(encoding="utf-8").splitlines()
         enabled = []

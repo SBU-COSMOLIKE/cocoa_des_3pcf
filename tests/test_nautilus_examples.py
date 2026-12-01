@@ -57,16 +57,11 @@ PROJECT = Path(__file__).resolve().parents[1]
     "EXAMPLE_EVALUATE4.yaml",
     "EXAMPLE_EVALUATE2.yaml",
     "EXAMPLE_EVALUATE5.yaml",
-    "EXAMPLE_MCMC1.yaml",
-    "EXAMPLE_MCMC3.yaml",
-    "EXAMPLE_MCMC4.yaml",
-    "EXAMPLE_MCMC2.yaml",
-    "EXAMPLE_MCMC5.yaml",
-    "EXAMPLE_NAUTILUS1.yaml",
-    "EXAMPLE_NAUTILUS3.yaml",
-    "EXAMPLE_NAUTILUS4.yaml",
-    "EXAMPLE_NAUTILUS2.yaml",
-    "EXAMPLE_NAUTILUS5.yaml",
+    "mcmc/EXAMPLE_EMUL2_MCMC1.yaml",
+    "mcmc/EXAMPLE_EMUL2_MCMC3.yaml",
+    "mcmc/EXAMPLE_EMUL2_MCMC4.yaml",
+    "mcmc/EXAMPLE_EMUL2_MCMC2.yaml",
+    "mcmc/EXAMPLE_EMUL2_MCMC5.yaml",
 ])
 def test_cobaya_loads_project_likelihood_defaults(example):
     """Resolve the installed likelihood and its defaults without a prediction.
@@ -131,24 +126,39 @@ def test_joint_likelihood_initializes_without_generating_covariance(number):
 
 
 @pytest.mark.parametrize("number", [1, 2, 3, 4, 5])
-def test_evaluate_mcmc_and_nautilus_use_the_same_science(number):
-    """Changing samplers must preserve data, theory, parameters and priors."""
+def test_evaluate_and_emul2_mcmc_use_the_same_science(number):
+    """The EMUL2 sampler input keeps the evaluate example's data and priors.
+
+    mcmc/EXAMPLE_EMUL2_MCMC<n>.yaml must read the dataset of
+    EXAMPLE_EVALUATE<n>.yaml with use_emulator: 2, give every parameter
+    with a prior there the same prior, keep its prior block and add only
+    the emulmps ns cut, and sample with mcmc into its own output.
+
+    Arguments:
+      number = the numbered case, 1 to 5.
+    """
     reference = yaml.safe_load(
-        (PROJECT / f"EXAMPLE_NAUTILUS{number}.yaml").read_text(encoding="utf-8"),
+        (PROJECT / f"EXAMPLE_EVALUATE{number}.yaml").read_text(encoding="utf-8"),
     )
-    for sampler in ("EVALUATE", "MCMC"):
-        settings = yaml.safe_load(
-            (PROJECT / f"EXAMPLE_{sampler}{number}.yaml").read_text(encoding="utf-8"),
-        )
-        for key in ("likelihood", "theory", "params", "prior"):
-            assert settings.get(key) == reference.get(key)
-        assert settings["output"] == (
-            f"./projects/des_3pcf/chains/EXAMPLE_{sampler}{number}"
-        )
-        if sampler == "EVALUATE":
-            assert settings["sampler"] == reference["sampler"]
-        else:
-            assert set(settings["sampler"]) == {"mcmc"}
+    settings = yaml.safe_load(
+        (PROJECT / f"mcmc/EXAMPLE_EMUL2_MCMC{number}.yaml").read_text(encoding="utf-8"),
+    )
+    component = "des_3pcf.joint_shear"
+    assert settings["likelihood"][component]["data_file"] == (
+        reference["likelihood"][component]["data_file"])
+    assert settings["likelihood"][component]["use_emulator"] == 2
+    for name, specification in reference["params"].items():
+        if isinstance(specification, dict) and "prior" in specification:
+            assert settings["params"][name]["prior"] == specification["prior"], name
+    expected = dict(reference["prior"])
+    expected["emulator_ns_cap"] = "lambda ns: 0.0 if ns <= 1.0625 else -np.inf"
+    assert settings["prior"] == expected
+    assert "camb" not in settings["theory"]
+    assert settings["theory"]["bihalofit"]["use_emulator"] == 2
+    assert settings["output"] == (
+        f"./projects/des_3pcf/chains/EXAMPLE_EMUL2_MCMC{number}"
+    )
+    assert set(settings["sampler"]) == {"mcmc"}
 
 
 def gaussian_loglike(x, y):
@@ -204,7 +214,7 @@ def analytic_configuration(tmp_path):
 
 
 def run_example(number, configuration, root, options):
-    """Invoke the real project launcher, with test functions on the import path."""
+    """Invoke the shared Nautilus driver, with test functions on the import path."""
     environment = dict(os.environ)
     environment["PYTHONPATH"] = os.pathsep.join([
         str(PROJECT / "tests"),
@@ -217,10 +227,19 @@ def run_example(number, configuration, root, options):
     # requested worker.
     environment["OMP_THREAD_LIMIT"] = "6"
     u.serial_blas(environment)
+    # The project's launchers are EMUL2 ones and refuse a model without
+    # use_emulator: 2, so the shared driver runs here in its
+    # physical-theory mode (hybrid=False) on the analytic yaml.
+    core = PROJECT.parents[1] / "external_modules/code/cosmolike_core"
+    code = (f"import sys; sys.path.insert(0, {str(core)!r}); "
+            "from cocoa_hybrid_sampling import run; "
+            f"run(mode='nautilus', project={str(PROJECT)!r}, example={number}, "
+            "hybrid=False)")
     arguments = [
         sys.executable,
         "-B",
-        str(PROJECT / f"EXAMPLE_NAUTILUS{number}.py"),
+        "-c",
+        code,
         "--input",
         str(configuration),
         "--root",
@@ -244,7 +263,31 @@ def test_hybrid_default_keeps_emulator_restrictions(analytic_configuration):
 
 @pytest.mark.parametrize("number", [1, 2, 3, 4, 5])
 def test_each_launcher_uses_shared_check(number, analytic_configuration, tmp_path):
-    """All five launchers accept the LSST options and leave no chain on --check."""
+    """The EMUL2 launchers bind run() to their case; --check leaves no chain.
+
+    Each of mcmc/EXAMPLE_EMUL2_NAUTILUS<n>.py, min/EXAMPLE_EMUL2_MINIMIZE<n>.py
+    and prof/EXAMPLE_EMUL2_PROFILE<n>.py must call run() with its mode,
+    example=n and mcmc_config=True (read from the file's syntax tree, so no
+    emulator loads). The shared driver's --check then runs on the analytic
+    yaml and must write nothing.
+    """
+    import ast
+
+    for folder, mode, name in (("mcmc", "nautilus", "NAUTILUS"),
+                               ("min", "minimize", "MINIMIZE"),
+                               ("prof", "profile", "PROFILE")):
+        path = PROJECT / folder / f"EXAMPLE_EMUL2_{name}{number}.py"
+        calls = [node for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+                 if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "run"]
+        assert len(calls) == 1, path.name
+        keywords = {item.arg: item.value for item in calls[0].keywords}
+        assert ast.literal_eval(keywords["mode"]) == mode, path.name
+        assert ast.literal_eval(keywords["example"]) == number, path.name
+        assert ast.literal_eval(keywords["mcmc_config"]) is True, path.name
+        args = parser_for(mode=mode, project=PROJECT, example=number,
+                          mcmc_config=True).parse_args([])
+        assert args.input == PROJECT / f"mcmc/EXAMPLE_EMUL2_MCMC{number}.yaml"
+        assert args.input.is_file()
     result = run_example(
         number=number, configuration=analytic_configuration,
         root=tmp_path, options=["--check"],

@@ -5,6 +5,10 @@ data_file: des_y3_joint3_sim.dataset
 external_baryon_response: false
 # True: apply the power-only bfmt R_P to the xi rows; every Map3 row must be masked.
 external_baryon_suppression: false
+# 0: CAMB; 2: emulators of P(k), H(z) and chi(z) instead of CAMB (EMUL2).
+use_emulator: 0
+# Set to false by the shared EMUL2 driver (cocoa_hybrid_sampling); this likelihood prints nothing.
+print_datavector: false
 omp_threads: 1
 accuracyboost: 1.0
 integration_accuracy: 0
@@ -20,6 +24,8 @@ power_nk: 256
 log10k_min: -5.0
 log10k_max: 3.0
 kmax_boltzmann: 5.0
+# Wavenumber [1/Mpc] where D(z) = sqrt(P(z,k)/P(0,k)) is read; keep equal to bihalofit's growth_k.
+growth_k: 0.05
 source_nz: 9601
 kernel_nz: 401
 los_zmin: 0.005

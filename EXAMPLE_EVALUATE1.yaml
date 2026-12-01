@@ -1,4 +1,4 @@
-# Case 1 matches EXAMPLE_NAUTILUS1.yaml: the observed DES Y3 data with the setup of
+# Case 1 (EMUL2 sampler input: mcmc/EXAMPLE_EMUL2_MCMC1.yaml): the observed DES Y3 data with the setup of
 # the published analysis where the project allows it (des_y3_joint1.dataset): the
 # Y3 xi scale cuts and the Percival likelihood with 796 simulations.
 timing: true
@@ -285,9 +285,10 @@ theory:
     stop_at_error: true
     use_renames: true
     extra_args:
-      halofit_version: takahashi
+      halofit_version: mead2020
       dark_energy_model: ppf
       num_massive_neutrinos: 1
+      standard_neutrino_neff: 3.046
       kmax: 5.0
       k_per_logint: 0
       WantCls: false

@@ -1,4 +1,4 @@
-# Case 3 matches EXAMPLE_NAUTILUS3.yaml: same data, priors and simulation covariance.
+# Case 3; its EMUL2 sampler input mcmc/EXAMPLE_EMUL2_MCMC3.yaml has the same data and sampled priors.
 # Case 5 requires chains/independent_pilot_compression.npz.
 timing: true
 debug: false
@@ -284,9 +284,10 @@ theory:
     stop_at_error: true
     use_renames: true
     extra_args:
-      halofit_version: takahashi
+      halofit_version: mead2020
       dark_energy_model: ppf
       num_massive_neutrinos: 1
+      standard_neutrino_neff: 3.046
       kmax: 5.0
       k_per_logint: 0
       WantCls: false

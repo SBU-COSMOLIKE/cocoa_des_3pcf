@@ -167,7 +167,7 @@ def fields(mapping, allowed, required, name):
     if unknown or missing:
         raise ValueError(
             f"{name}: unknown fields {sorted(unknown)}, missing {sorted(missing)}; "
-            "use the fields in EXAMPLE_NAUTILUS3.yaml."
+            f"use only the fields {sorted(allowed)}."
         )
 
 

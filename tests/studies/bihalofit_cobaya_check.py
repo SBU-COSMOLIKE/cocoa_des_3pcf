@@ -83,6 +83,7 @@ def run(output, threads):
                 "extra_args": {
                     "num_massive_neutrinos": 1,
                     "nnu": 3.046,
+                    "standard_neutrino_neff": 3.046,
                     "dark_energy_model": "ppf",
                     "k_per_logint": 5,
                 },

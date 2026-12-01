@@ -4,7 +4,7 @@
 2. [Running the first example](#running_cosmolike_projects)
 3. [The five cases](#examples)
 4. [Reading path through the examples](#reading_path)
-5. [Sampling: MCMC and Nautilus](#sampling)
+5. [Sampling: the EMUL2 examples](#sampling)
 6. [Running on an HPC cluster](#hpc)
 7. [Rerunning the published DES Y3 analysis](#published_rerun)
 8. [Baryonic feedback](#feedback)
@@ -113,18 +113,21 @@ one evaluation checks the installation ([case table](#examples)).
         mpirun -n 1 --oversubscribe \
           cobaya-run ./projects/des_3pcf/EXAMPLE_EVALUATE3.yaml -f
 
-The theory blocks run CAMB and the BiHalofit matter bispectrum through
-Cobaya ([theory FAQ](#theory)); no separate theory-table preparation
-command exists. The likelihood's `omp_threads` key in
+The theory blocks run CAMB (the evaluate examples) or the trained
+emulators (the EMUL2 sampler examples, [sampling](#sampling)) and the
+BiHalofit matter bispectrum through Cobaya ([theory FAQ](#theory)); no
+separate theory-table preparation command exists. The likelihood's `omp_threads` key in
 `likelihood/joint_shear.yaml` sets the OpenMP workers of each likelihood
 evaluation (the examples ship 1).
 
 # The five cases <a name="examples"></a>
 
-Each case number selects one analysis. `EXAMPLE_EVALUATE<n>.yaml`,
-`EXAMPLE_MCMC<n>.yaml`, `EXAMPLE_NAUTILUS<n>.yaml` and
-`EXAMPLE_NAUTILUS<n>.py` share the data, covariance, theory and priors of
-case `n`; only the sampler changes. A `_sim` suffix on a dataset name
+Each case number selects one analysis. `EXAMPLE_EVALUATE<n>.yaml`
+(CAMB) and the EMUL2 sampler set of case `n` --
+`mcmc/EXAMPLE_EMUL2_MCMC<n>.yaml`, `mcmc/EXAMPLE_EMUL2_NAUTILUS<n>.py`,
+`min/EXAMPLE_EMUL2_MINIMIZE<n>.py`, `prof/EXAMPLE_EMUL2_PROFILE<n>.py`
+and `post/EXAMPLE_POST<n>.yaml` -- share the data, covariance and priors
+of that case; only the sampler and the theory route change. A `_sim` suffix on a dataset name
 marks inputs built on simulated or synthetic vectors. All five cases read
 the supplied simulation-estimated joint covariance, including its
 two-/three-point cross terms.
@@ -136,11 +139,11 @@ predictions and Fisher derivatives recomputed with one massive neutrino.
 
 | Case | Data | IA model | Likelihood | Dataset and example files |
 |---|---|---|---|---|
-| 1 | Observed (unblinded) Y3 measurements | NLA | [Percival](#percival) + MOPED | `des_y3_joint1.dataset`; `EXAMPLE_EVALUATE1.yaml`, `EXAMPLE_MCMC1.yaml`, `EXAMPLE_NAUTILUS1.yaml`/`.py` |
-| 2 | Observed (unblinded) Y3 measurements | NLA | Fixed Gaussian | `des_y3_joint2.dataset`; `EXAMPLE_EVALUATE2.yaml`, `EXAMPLE_MCMC2.yaml`, `EXAMPLE_NAUTILUS2.yaml`/`.py` |
-| 3 | Synthetic NLA fiducial mean | NLA | Fixed Gaussian | `des_y3_joint3_sim.dataset`; `EXAMPLE_EVALUATE3.yaml`, `EXAMPLE_MCMC3.yaml`, `EXAMPLE_NAUTILUS3.yaml`/`.py` |
-| 4 | Synthetic TATT fiducial mean | TATT | Fixed Gaussian | `des_y3_joint4_sim.dataset`; `EXAMPLE_EVALUATE4.yaml`, `EXAMPLE_MCMC4.yaml`, `EXAMPLE_NAUTILUS4.yaml`/`.py` |
-| 5 | Synthetic TATT fiducial mean | TATT | [Percival](#percival) + MOPED (pilot) | `des_y3_joint5_sim.dataset`; `EXAMPLE_EVALUATE5.yaml`, `EXAMPLE_MCMC5.yaml`, `EXAMPLE_NAUTILUS5.yaml`/`.py` |
+| 1 | Observed (unblinded) Y3 measurements | NLA | [Percival](#percival) + MOPED | `des_y3_joint1.dataset`; `EXAMPLE_EVALUATE1.yaml`, `mcmc/EXAMPLE_EMUL2_MCMC1.yaml`, `mcmc/EXAMPLE_EMUL2_NAUTILUS1.py` |
+| 2 | Observed (unblinded) Y3 measurements | NLA | Fixed Gaussian | `des_y3_joint2.dataset`; `EXAMPLE_EVALUATE2.yaml`, `mcmc/EXAMPLE_EMUL2_MCMC2.yaml`, `mcmc/EXAMPLE_EMUL2_NAUTILUS2.py` |
+| 3 | Synthetic NLA fiducial mean | NLA | Fixed Gaussian | `des_y3_joint3_sim.dataset`; `EXAMPLE_EVALUATE3.yaml`, `mcmc/EXAMPLE_EMUL2_MCMC3.yaml`, `mcmc/EXAMPLE_EMUL2_NAUTILUS3.py` |
+| 4 | Synthetic TATT fiducial mean | TATT | Fixed Gaussian | `des_y3_joint4_sim.dataset`; `EXAMPLE_EVALUATE4.yaml`, `mcmc/EXAMPLE_EMUL2_MCMC4.yaml`, `mcmc/EXAMPLE_EMUL2_NAUTILUS4.py` |
+| 5 | Synthetic TATT fiducial mean | TATT | [Percival](#percival) + MOPED (pilot) | `des_y3_joint5_sim.dataset`; `EXAMPLE_EVALUATE5.yaml`, `mcmc/EXAMPLE_EMUL2_MCMC5.yaml`, `mcmc/EXAMPLE_EMUL2_NAUTILUS5.py` |
 
 Cases 2-4 keep all 480 rows and use a Gaussian likelihood with the
 covariance treated as exact. Cases 1 and 5 use the Percival likelihood,
@@ -178,8 +181,8 @@ flowchart TB
   A["EXAMPLE_EVALUATE3.yaml: first evaluation"] --> B["EXAMPLE_EVALUATE3.ipynb: joint vector and Fisher"]
   B --> C["EXAMPLE_FISHER_IA / _ACCURACY / _BACCO notebooks: Fisher studies"]
   C --> D["notes/: the teaching notes behind each study"]
-  A --> E["EXAMPLE_MCMC1-5.yaml: chains"]
-  E --> F["EXAMPLE_NAUTILUS1-5.py: nested sampling"]
+  A --> E["mcmc/EXAMPLE_EMUL2_MCMC1-5.yaml: EMUL2 chains"]
+  E --> F["mcmc/EXAMPLE_EMUL2_NAUTILUS1-5.py: nested sampling"]
   A --> G["EXAMPLE_EVALUATE_COVARIANCE.yaml: analytic covariance"]
   G --> H["covariance/compute_covariance.py: production covariance"]
   A --> I["EXAMPLE_COVARIANCE_PME / _MAPS notebooks: simulation covariance"]
@@ -194,14 +197,25 @@ flowchart TB
   ([computing covariances](#computing_covariances)); the simulation route
   is the [map campaign](#covariance_maps).
 
-# Sampling: MCMC and Nautilus <a name="sampling"></a>
+# Sampling: the EMUL2 examples <a name="sampling"></a>
 
-The numbered MCMC YAMLs and Nautilus launchers sample the five cases
-([the five cases](#examples)). The five launchers follow
-`lsst_y1/EXAMPLE_EMUL2_NAUTILUS1.py`: they import `run` from the core's
-`cocoa_hybrid_sampling` and pass the project and example number. This
-project sets `hybrid=False`, so every rank evaluates the physical
-theory.
+The EMUL2 examples sample the five cases ([the five cases](#examples))
+with trained emulators in place of CAMB (`use_emulator: 2`): emulbaosn
+supplies H(z) and the distances, emulmps the linear and nonlinear
+matter power and sigma8(z). The emulated nonlinear model is the
+mead2020 (HMcode) emulator, matched by a mead2020 CAMB baseline in
+the evaluate examples. Every rank evaluates the full
+BiHalofit + CosmoLike theory on the emulated inputs.
+
+Each case has one Cobaya configuration, `mcmc/EXAMPLE_EMUL2_MCMC<n>.yaml`,
+read by every launcher of that case. The launchers follow `lsst_y1`:
+they import `run` from the core's `cocoa_hybrid_sampling` and pass the
+project, the case number and the mode (`--help` lists the options).
+`mcmc/EXAMPLE_EMUL2_NAUTILUS<n>.py` runs nested sampling,
+`min/EXAMPLE_EMUL2_MINIMIZE<n>.py` annealed minimization and
+`prof/EXAMPLE_EMUL2_PROFILE<n>.py` a profile likelihood;
+`post/EXAMPLE_POST<n>.yaml` reweights a finished EMUL2 chain to the
+CAMB baseline of `EXAMPLE_EVALUATE<n>.yaml`.
 
 We assume this project is compiled
 ([running the first example](#running_cosmolike_projects)), the Cocoa
@@ -224,12 +238,12 @@ Each YAML writes to its own `chains/` prefix.
         export OMP_PLACES=cores; export OMP_DYNAMIC=FALSE; \
         export OPENBLAS_NUM_THREADS=1; export MKL_NUM_THREADS=1
 
-**Step :two:**: Choose one of the three operations below. Each labelled
+**Step :two:**: Choose one of the four operations below. Each labelled
 command is one alternative; copy only the chosen block.
 
 - **Check the fiducial without sampling**:
 
-      python ./projects/des_3pcf/EXAMPLE_NAUTILUS3.py --check
+      python ./projects/des_3pcf/mcmc/EXAMPLE_EMUL2_NAUTILUS3.py --check
 
 - **Run MCMC (Metropolis-Hastings algorithm; one chain per MPI rank)**:
 
@@ -238,12 +252,12 @@ command is one alternative; copy only the chosen block.
         "${CONDA_PREFIX}"/bin/mpirun -n 4 --oversubscribe --mca pml ob1 --mca btl vader,tcp,self \
           --bind-to core:overload-allowed --report-bindings \
           --rank-by slot --map-by numa:pe=${OMP_NUM_THREADS} \
-          cobaya-run ./projects/des_3pcf/EXAMPLE_MCMC3.yaml -f
+          cobaya-run ./projects/des_3pcf/mcmc/EXAMPLE_EMUL2_MCMC3.yaml -f
 
   - macOS (arm)
 
         mpirun -n 4 --oversubscribe \
-          cobaya-run ./projects/des_3pcf/EXAMPLE_MCMC3.yaml -f
+          cobaya-run ./projects/des_3pcf/mcmc/EXAMPLE_EMUL2_MCMC3.yaml -f
 
 - **Run Nautilus with an explicit budget (one rank coordinates the pool;
   the remaining ranks evaluate separate models)**:
@@ -258,12 +272,21 @@ command is one alternative; copy only the chosen block.
           --mca btl_tcp_if_exclude lo,docker0,virbr0,ib0,eno1,enp1s0f0np0 \
           --bind-to core:overload-allowed --report-bindings \
           --rank-by slot --map-by numa:pe=${OMP_NUM_THREADS} \
-          python ./projects/des_3pcf/EXAMPLE_NAUTILUS3.py --nlive 1000 --neff 15000
+          python ./projects/des_3pcf/mcmc/EXAMPLE_EMUL2_NAUTILUS3.py --nlive 1000 --neff 15000
 
   - macOS (arm)
 
         mpirun -n 12 --oversubscribe \
-          python ./projects/des_3pcf/EXAMPLE_NAUTILUS3.py --nlive 1000 --neff 15000
+          python ./projects/des_3pcf/mcmc/EXAMPLE_EMUL2_NAUTILUS3.py --nlive 1000 --neff 15000
+
+- **Minimize, profile or reweight to CAMB** (the profile needs a
+  minimization record; the post-processing needs a finished chain):
+
+      python ./projects/des_3pcf/min/EXAMPLE_EMUL2_MINIMIZE3.py --check
+      python ./projects/des_3pcf/prof/EXAMPLE_EMUL2_PROFILE3.py --check
+      cobaya-run ./projects/des_3pcf/post/EXAMPLE_POST3.yaml
+
+  Replace `--check` with the production options each `--help` lists.
 
 > [!Warning]
 > A Nautilus proposal is a candidate parameter point. Nautilus can reject
@@ -386,7 +409,7 @@ export OPENBLAS_NUM_THREADS=1; export MKL_NUM_THREADS=1
   --mca btl_tcp_if_exclude lo,docker0,virbr0,ib0,eno1,enp1s0f0np0 \
   --bind-to core:overload-allowed --report-bindings \
   --rank-by slot --map-by numa:pe=${OMP_NUM_THREADS} \
-  cobaya-run ./projects/des_3pcf/EXAMPLE_MCMC1.yaml -f
+  cobaya-run ./projects/des_3pcf/mcmc/EXAMPLE_EMUL2_MCMC1.yaml -f
 ```
 
 **Step :two:**: for the case-1 Nautilus run, keep the same file and
@@ -405,7 +428,7 @@ the run; size the geometry to the machine.
 and, in place of the `cobaya-run` line,
 
 ```bash
-  python ./projects/des_3pcf/EXAMPLE_NAUTILUS1.py --nlive 1000 --neff 15000
+  python ./projects/des_3pcf/mcmc/EXAMPLE_EMUL2_NAUTILUS1.py --nlive 1000 --neff 15000
 ```
 
 # Rerunning the published DES Y3 analysis <a name="published_rerun"></a>
@@ -726,8 +749,12 @@ curvature suggests: its variance is $`(N_s-1)/(m-n_p-2) = 1.116`$ times
 the Fisher inverse built with the noisy covariance
 ([covariance-factors FAQ](#covariance_factors)). Without the
 compression, $`n_d = 307`$ would give $`m = 513.99`$, a curvature
-inflation of 1.547 and a posterior variance of 1.600. These values are
-computed and printed by
+inflation of 1.547 and a posterior variance of 1.600. Both posterior
+variances are multiples of $`\hat F_S^{-1}`$, the Fisher inverse built
+with the noisy covariance at the given simulation set; averaged over
+simulation sets and expressed relative to the exact-covariance Fisher
+inverse, as in that FAQ's table, the noise-free Percival width is close
+to 1 (1.002 at $`n_d = 96`$). These values are computed and printed by
 [tests/test_covariance_factors.py](tests/test_covariance_factors.py).
 
 **MOPED** (massively optimized parameter estimation) keeps one linear
@@ -760,89 +787,109 @@ count of independent skies.
 
 ## FAQ: Should a Fisher forecast carry the Hartlap and Dodelson-Schneider factors? <a name="covariance_factors"></a>
 
-A covariance $`\hat C`$ estimated from $`N_s`$ simulations is noisy, and that
-noise affects a forecast in two separate ways. Write $`n_d`$ for the number
-of data points and $`n_p`$ for the number of sampled parameters.
+A covariance $`S`$ estimated from $`N_s`$ simulations is noisy, and a fit
+of $`n_p`$ parameters to $`n_d`$ data points inherits that noise. Write
+$`q = n_d - n_p`$ and $`\Sigma`$ for the exact covariance. Two parameter
+covariances serve as references:
+
+- $`F_\Sigma^{-1}`$, the inverse of the Fisher matrix built with the
+  exact covariance $`\Sigma`$: the parameter covariance a forecast would
+  read if $`\Sigma`$ were known.
+- $`\hat F_S^{-1}`$, the same built with the raw inverse of the noisy
+  $`S`$, with no Hartlap correction. It changes from one simulation set
+  to the next.
+
+Every variance factor below is a multiple of $`F_\Sigma^{-1}`$, averaged
+over the simulation noise (and over the data, where it enters), so the
+factors can be compared directly.
+[tests/test_covariance_factors.py](tests/test_covariance_factors.py)
+checks each formula against a seeded Monte Carlo of a linear model with
+Gaussian data and a Wishart sample covariance, and prints the table below.
 
 - **Hartlap factor** ([Hartlap et al. 2007](https://arxiv.org/abs/astro-ph/0608064)).
-  The inverse of a noisy covariance $`S`$ is too large on average:
+  The raw inverse of a noisy covariance is too large on average:
   $`\langle S^{-1}\rangle = \Sigma^{-1}/\alpha`$ with
-  $`\alpha = (N_s-n_d-2)/(N_s-1)`$, so the Fisher matrix $`\hat F_S`$
-  built from $`S^{-1}`$ overstates the expected precision, and
-  multiplying it by $`\alpha`$ restores
-  $`\langle\alpha\hat F_S\rangle = F_\Sigma`$. $`\alpha`$ corrects
-  the precision matrix, not the variance read from $`\hat F_S`$: the
-  exact Wishart average of the inverse is
-  $`\langle\hat F_S^{-1}\rangle = \frac{N_s-n_d+n_p-1}{N_s-1}\,F_\Sigma^{-1}`$
-  (the mean-inverse-Fisher column below). Both are corrections of the
-  estimate, not a loss of information.
-- **Dodelson-Schneider factor** ([Dodelson & Schneider 2013](https://arxiv.org/abs/1304.2593)).
-  Even after that correction, the noise in $`\hat C`$ moves the
-  best-fit parameters from one data set to another. The real scatter of
-  the inferred parameters exceeds the exact-covariance Fisher widths by
-  $`1 + B\,(n_d-n_p)`$ in variance, with
-  $`B = (N_s-n_d-2)/[(N_s-n_d-1)(N_s-n_d-4)]`$, to second order in the
-  simulation noise
-  ([Percival et al. 2022](https://arxiv.org/abs/2108.10402)). This is a
-  real loss for an analysis that uses this covariance.
+  $`\alpha = (N_s-n_d-2)/(N_s-1)`$, so $`\alpha S^{-1}`$ is an unbiased
+  precision matrix. $`\alpha`$ corrects the precision matrix; it is not
+  a parameter-variance factor.
+- **Mean inverse Fisher** ([Percival et al. 2022](https://arxiv.org/abs/2108.10402)).
+  The variance read from the uncorrected noisy-covariance Fisher matrix
+  averages to
+  $`\langle\hat F_S^{-1}\rangle = \frac{N_s-q-1}{N_s-1}\,F_\Sigma^{-1}`$,
+  exactly. With the Hartlap correction it is this value divided by
+  $`\alpha`$, slightly above $`F_\Sigma^{-1}`$ (the ratio of the two
+  columns below). Both are properties of the estimate, not a loss of
+  information.
+- **Best-fit scatter** (exact;
+  [Taylor, Joachimi & Kitching 2013](https://arxiv.org/abs/1212.4359)).
+  The noise in $`S`$ also moves the best fit from one data set to the
+  next. Across data sets and simulation sets, the covariance of the
+  best-fit parameters is $`\frac{N_s-2}{N_s-q-2}\,F_\Sigma^{-1}`$,
+  exactly. The Hartlap factor cancels in the best fit, so this loss
+  cannot be removed by correcting the precision matrix: it is a real
+  loss for an analysis that uses this covariance.
+- **Dodelson-Schneider factor** ([Dodelson & Schneider 2013](https://arxiv.org/abs/1304.2593)):
+  $`1 + B\,q`$ with $`B = (N_s-n_d-2)/[(N_s-n_d-1)(N_s-n_d-4)]`$, the
+  second-order approximation of the best-fit scatter
+  ([Percival et al. 2022](https://arxiv.org/abs/2108.10402)). At 480
+  rows it gives 2.486 where the exact scatter is 2.413, about 3% high.
 - **Percival likelihood** ([Percival et al. 2022](https://arxiv.org/abs/2108.10402);
-  see the [Percival FAQ](#percival)). The t-distribution with exponent
-  $`m`$ is built so that its credible intervals have the right
-  frequentist coverage. For that paper's linear model, the posterior
-  covariance at given data and covariance is
+  see the [Percival FAQ](#percival)). For that paper's linear model, the
+  posterior covariance at given data and given $`S`$ is
   $`(N_s-1+\chi^2_{\mathrm{min}})/(m-n_p-2)`$ times $`\hat F_S^{-1}`$,
-  the inverse of the Fisher matrix built with the noisy covariance
-  $`S`$ itself; $`(N_s-1)/m`$ is only the curvature of the
-  log-likelihood at its peak. On a noise-free vector
-  ($`\chi^2_{\mathrm{min}}=0`$, the case a Fisher forecast mimics) the
-  width comes out at about the Dodelson-Schneider factor; on real data
-  ($`\chi^2_{\mathrm{min}} \approx (n_d-n_p)/\alpha`$) it is larger.
-  Averaged over data and covariance, the Percival posterior variance
-  relative to the exact-covariance Fisher inverse equals the
-  Dodelson-Schneider factor $`1 + B\,(n_d-n_p)`$, to the same second
-  order.
+  where $`\chi^2_{\mathrm{min}}`$ is the best-fit chi-squared computed
+  with the raw $`S^{-1}`$, as in the Percival density; $`(N_s-1)/m`$ is
+  only the curvature of the log-likelihood at its peak. Because
+  $`\chi^2_{\mathrm{min}}`$ and $`\hat F_S^{-1}`$ are independent,
+  averaging over the simulation noise multiplies by the
+  mean-inverse-Fisher factor, which puts the two Percival columns below
+  in units of $`F_\Sigma^{-1}`$ like every other factor.
+  - On a noise-free vector ($`\chi^2_{\mathrm{min}} = 0`$, the case a
+    Fisher forecast mimics) the width is 1.00 to 1.03 times
+    $`F_\Sigma^{-1}`$: about the Hartlap-corrected Fisher width, and far
+    below the real best-fit scatter.
+  - The mean best-fit chi-squared is $`q\,(N_s-1)/(N_s-q-2)`$, exactly.
+    At that value, the Percival posterior variance averaged over data
+    and simulations matches the Dodelson-Schneider factor: the exponent
+    $`m`$ is chosen to make that so.
 
 For $`N_s = 796`$ and $`n_p = 15`$ (the NLA case), the factors are
-below. The Hartlap column is the precision correction $`\alpha`$. The
-mean-inverse-Fisher column is the exact Wishart average
-$`\langle\hat F_S^{-1}\rangle`$ in units of $`F_\Sigma^{-1}`$: the
-variance a forecast reads, on average, from the uncorrected
-noisy-covariance Fisher matrix. The Dodelson-Schneider column is the
-parameter-scatter factor relative to the exact-covariance Fisher
-widths, and the two Percival columns are the posterior variance
-relative to $`\hat F_S^{-1}`$ (both to second order).
+below. Every column except Hartlap $`\alpha`$ and the mean
+$`\chi^2_{\mathrm{min}}`$ is a multiple of $`F_\Sigma^{-1}`$. The noisy
+Percival column evaluates the Percival factor at the mean
+$`\chi^2_{\mathrm{min}}`$ of the last column (raw $`S^{-1}`$, as above).
 
-| data vector | $`n_d`$ | Hartlap $`\alpha`$ | Mean inverse Fisher | Dodelson-Schneider | Percival, noise-free | Percival, noisy |
-|---|---|---|---|---|---|---|
-| $`\xi`$, MOPED (published) | 16 | 0.979 | 0.999 | 1.001 | 1.001 | 1.003 |
-| joint, MOPED (published fiducial) | 96 | 0.878 | 0.898 | 1.116 | 1.116 | 1.246 |
-| $`\xi`$, all rows (these forecasts) | 400 | 0.496 | 0.516 | 1.980 | 1.977 | 3.909 |
-| joint, all rows (these forecasts) | 480 | 0.395 | 0.415 | 2.486 | 2.481 | 6.155 |
-
-The noisy column assumes $`\chi^2_{\mathrm{min}} = (n_d-n_p)/\alpha`$, its expected value.
+| data vector | $`n_d`$ | Hartlap $`\alpha`$ | Mean inverse Fisher | Best-fit scatter (exact) | Dodelson-Schneider (2nd order) | Percival, noise-free | Percival, noisy | Mean $`\chi^2_{\mathrm{min}}`$ |
+|---|---|---|---|---|---|---|---|---|
+| $`\xi`$, MOPED (published) | 16 | 0.979 | 0.999 | 1.001 | 1.001 | 1.000 | 1.001 | 1.0 |
+| joint, MOPED (published fiducial) | 96 | 0.878 | 0.898 | 1.114 | 1.116 | 1.002 | 1.116 | 90.3 |
+| $`\xi`$, all rows (these forecasts) | 400 | 0.496 | 0.516 | 1.941 | 1.980 | 1.020 | 1.980 | 748.3 |
+| joint, all rows (these forecasts) | 480 | 0.395 | 0.415 | 2.413 | 2.486 | 1.030 | 2.485 | 1123.6 |
 
 For the 480-row joint vector the Percival exponent is $`m = 337.4`$,
 below $`n_d = 480`$, so no normalized Percival data density exists for
 that row and the compiled likelihood refuses it
-(`Percival requires m>Nd`). Its Percival entries, 2.481 and 6.155, are
+(`Percival requires m>Nd`). Its Percival entries, 1.030 and 2.485, are
 the same formulas evaluated outside that range and are listed for
 comparison only; the posterior over the parameters is still proper,
-since $`m > n_p + 2`$. The table and this exponent are computed and
-printed by
+since $`m > n_p + 2`$. The table is printed by
 [tests/test_covariance_factors.py](tests/test_covariance_factors.py),
-which checks every value at the quoted precision and checks the
-Percival factor against a direct numerical integration of the
-t-distribution posterior.
+which checks every value at the quoted precision, checks each formula
+against the Monte Carlo, and checks the Percival factor against a direct
+numerical integration of the t-distribution posterior; the exponent
+$`m`$ comes from the same helper, `finite_simulation_factors` in
+[likelihood/compression.py](likelihood/compression.py).
 
 The factors grow with the number of data points. In the published
-compressed vectors the largest is the noisy Percival width at
-$`n_d = 96`$, 1.246, with every other factor within 12% of 1. In the
-uncompressed vectors of these forecasts the corrections reach a factor
-of 2 to 2.5: $`\alpha`$ and the mean inverse Fisher drop to
-0.395-0.516, the Dodelson-Schneider factor reaches 1.980-2.486 in
-variance, and the noisy Percival widths reach 3.909 and 6.155. The
-factors differ between $`\xi`$ and the joint vector, so they change
-the joint/$`\xi`$ comparison and not only the overall widths.
+compressed vectors the largest is 1.116 (the Dodelson-Schneider and
+noisy Percival values at $`n_d = 96`$), with every other factor within
+12% of 1. In the uncompressed vectors of these forecasts, the real
+best-fit scatter is 1.941 ($`\xi`$) and 2.413 (joint) times
+$`F_\Sigma^{-1}`$ — about 1.86 and 2.30 times the Hartlap-corrected
+Fisher variance (the mean-inverse-Fisher column divided by
+$`\alpha`$) — and the noisy Percival widths reach 1.980 and 2.485. The
+factors differ between $`\xi`$ and the joint vector, so they change the
+joint/$`\xi`$ comparison and not only the overall widths.
 
 The published analysis quotes every constraint and every FoM gain (83%
 on the simulated vector, 111% on the data) from MultiNest chains with
@@ -853,19 +900,21 @@ It compresses the $`\xi`$ rows with MOPED precisely because, at
 $`n_d = 307`$, "the Hartlap factor can be significant". Neither paper
 makes a Fisher forecast or says which factor a forecast should use.
 
-The forecasts here keep all 400 or 480 rows, where the two factors are
+The forecasts here keep all 400 or 480 rows, where the factors are
 large and differ between $`\xi`$ and the joint vector, and apply the
-Hartlap factor only. With the Dodelson-Schneider factor too, the
-joint/$`\xi`$ FoM gain would shrink by about $`1.98/2.49 = 0.79`$.
+Hartlap factor only. With the best-fit scatter included, the
+joint/$`\xi`$ FoM gain would shrink by about $`1.941/2.413 = 0.80`$
+(the second-order Dodelson-Schneider values give
+$`1.980/2.486 = 0.80`$ as well).
 
 Questions for the authors:
 1. Was the simulated data vector of the methods paper noise-free? If so,
    its 83% gain was measured under the smaller noise-free Percival
    widths, while the 111% on the data carries the larger noisy ones
-   (the last two table columns).
+   (the two Percival columns of the table).
 2. For a forecast of uncompressed vectors with this covariance, should the
-   quoted widths and FoM gains include the Dodelson-Schneider factor (what
-   an analysis of noisy data with this covariance would find), or only the
+   quoted widths and FoM gains include the best-fit scatter (what an
+   analysis of noisy data with this covariance would find), or only the
    Hartlap factor (the information under the true covariance)?
 3. Is MOPED compression of the $`\xi`$ rows, as in the published analysis, the
    intended way to compare $`\xi`$ alone with the joint vector, rather than

@@ -1003,7 +1003,17 @@ command resumes completed records instead of regenerating them:
 \begin{lstlisting}
 mpirun -n 1 python projects/des_3pcf/scripts/generate_ensemble_mpi.py --threads 4
 \end{lstlisting}
-The serial command above is available for small runs. The current large
+The command above, with no further options, targets the full
+15\,000-map ensemble and writes into the production folder. A small
+serial run must say so explicitly: \texttt{--limit} stops after that
+many maps (comparison group first), and \texttt{--output} keeps the
+test maps in a separate folder instead of mixing them into the
+production ensemble:
+\begin{lstlisting}
+mpirun -n 1 python projects/des_3pcf/scripts/generate_ensemble_mpi.py --threads 4 \
+    --limit 32 --output projects/des_3pcf/chains/gptg_ensemble_small
+\end{lstlisting}
+The current large
 run instead uses MPI with three CPU workers and one GPU scalar-transform
 worker, each with three CPU transform threads, plus a coordinator. BLAS
 remains one. Local generation is now paused at the user's request. Previously

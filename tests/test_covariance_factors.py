@@ -2,12 +2,14 @@
 
 The covariance-factor table of the project README (README.md) gives, for
 N_s = 796 simulations and n_p = 15 sampled parameters, the variance
-factors of four data vectors.
-finite_simulation_factors (likelihood/compression.py) computes them; this
-test prints the table and checks every value at three decimals. It also
-checks that the function's Percival exponent equals the one the compiled
-likelihood builds, and that its Percival factor is the variance of the
-Percival posterior, by direct numerical integration on a small linear toy.
+factors of four data vectors, all in units of F_Sigma^-1, the inverse
+Fisher matrix of the exact covariance. finite_simulation_factors
+(likelihood/compression.py) computes them; this test prints the table and
+checks every value at three decimals. It checks each formula against a
+seeded Monte Carlo of the linear Gaussian model with a Wishart sample
+covariance, the Percival exponent against the compiled likelihood, and
+the Percival posterior variance at given data and S by direct numerical
+integration on a small linear toy.
 """
 
 import numpy as np
@@ -21,48 +23,45 @@ SIMULATIONS = 796
 PARAMETERS = 15
 
 # The covariance-factor table, row by row, at three decimals: data
-# vector, n_d, Hartlap alpha, Dodelson-Schneider, then the Percival
-# posterior variance (in units of F_S^-1) noise-free and noisy. The noisy
-# column takes chi2_min = (n_d - n_p) / alpha.
+# vector, n_d, Hartlap alpha, mean inverse Fisher, best-fit scatter,
+# Dodelson-Schneider, then the Percival posterior variance noise-free and
+# noisy. The noisy column takes chi2_min = chi2_min_mean.
 README_TABLE = (
-    ("xi, MOPED (published)", 16, 0.979, 1.001, 1.001, 1.003),
-    ("joint, MOPED (published fiducial)", 96, 0.878, 1.116, 1.116, 1.246),
-    ("xi, all rows (these forecasts)", 400, 0.496, 1.980, 1.977, 3.909),
-    ("joint, all rows (these forecasts)", 480, 0.395, 2.486, 2.481, 6.155),
+    ("xi, MOPED (published)", 16, 0.979, 0.999, 1.001, 1.001, 1.000, 1.001),
+    ("joint, MOPED (published fiducial)", 96, 0.878, 0.898, 1.114, 1.116, 1.002, 1.116),
+    ("xi, all rows (these forecasts)", 400, 0.496, 0.516, 1.941, 1.980, 1.020, 1.980),
+    ("joint, all rows (these forecasts)", 480, 0.395, 0.415, 2.413, 2.486, 1.030, 2.485),
 )
 
 # The README's Percival section for case 1 (n_d = 96) and without the
 # MOPED compression (n_d = 307): the exponent m, the curvature scaling
 # (N_s - 1) / m of the log-likelihood at a noise-free best fit, and the
-# noise-free posterior variance (N_s - 1) / (m - n_p - 2), the last two
-# at three decimals.
+# noise-free posterior variance (N_s - 1) / (m - n_p - 2) in units of
+# F_S^-1 at given S, the last two at three decimals.
 README_EXPONENTS = ((96, 729, 1.090, 1.116), (307, 514, 1.547, 1.600))
-
-
-def noisy_chi2(size):
-    """Return the expected best-fit chi2 (n_d - n_p) / alpha of the README."""
-    noise_free = finite_simulation_factors(
-        simulations=SIMULATIONS, size=size, parameters=PARAMETERS, chi2_min=0.0)
-    return (size - PARAMETERS) / noise_free["hartlap"]
 
 
 def test_readme_covariance_factor_table():
     """Every value of the README table equals the formula at its precision."""
     print()
-    print(f"N_s = {SIMULATIONS}, n_p = {PARAMETERS}")
-    print(f"{'data vector':36s} {'n_d':>4s} {'Hartlap':>8s} {'D-S':>6s} "
-          f"{'P free':>7s} {'P noisy':>8s}")
-    for name, size, hartlap, dodelson, free, noisy in README_TABLE:
+    print(f"N_s = {SIMULATIONS}, n_p = {PARAMETERS}, units of F_Sigma^-1")
+    print(f"{'data vector':36s} {'n_d':>4s} {'alpha':>6s} {'<F_S^-1>':>8s} "
+          f"{'scatter':>7s} {'D-S':>6s} {'P free':>7s} {'P noisy':>8s} "
+          f"{'<chi2>':>8s}")
+    for name, size, *expected in README_TABLE:
+        mean = finite_simulation_factors(
+            simulations=SIMULATIONS, size=size, parameters=PARAMETERS,
+            chi2_min=0.0)["chi2_min_mean"]
         factors = finite_simulation_factors(
             simulations=SIMULATIONS, size=size, parameters=PARAMETERS,
-            chi2_min=noisy_chi2(size))
-        print(f"{name:36s} {size:4d} {factors['hartlap']:8.3f} "
-              f"{factors['dodelson_schneider']:6.3f} "
-              f"{factors['percival_noise_free']:7.3f} {factors['percival']:8.3f}")
-        assert round(factors["hartlap"], 3) == hartlap
-        assert round(factors["dodelson_schneider"], 3) == dodelson
-        assert round(factors["percival_noise_free"], 3) == free
-        assert round(factors["percival"], 3) == noisy
+            chi2_min=mean)
+        values = [factors[key] for key in (
+            "hartlap", "inverse_fisher", "best_fit_scatter",
+            "dodelson_schneider", "percival_noise_free", "percival")]
+        print(f"{name:36s} {size:4d} {values[0]:6.3f} {values[1]:8.3f} "
+              f"{values[2]:7.3f} {values[3]:6.3f} {values[4]:7.3f} "
+              f"{values[5]:8.3f} {mean:8.1f}")
+        assert [round(value, 3) for value in values] == list(expected)
 
 
 def test_readme_percival_exponents():
@@ -72,11 +71,14 @@ def test_readme_percival_exponents():
             simulations=SIMULATIONS, size=size, parameters=PARAMETERS, chi2_min=0.0)
         m = factors["percival_exponent"]
         scaling = (SIMULATIONS - 1) / m
+        given_s = factors["percival_noise_free"] / factors["inverse_fisher"]
         print(f"n_d = {size}: m = {m:.2f}, (N_s - 1)/m = {scaling:.3f}, "
-              f"(N_s - 1)/(m - n_p - 2) = {factors['percival_noise_free']:.3f}")
+              f"(N_s - 1)/(m - n_p - 2) = {given_s:.3f}")
         assert round(m) == exponent
         assert round(scaling, 3) == curvature
-        assert round(factors["percival_noise_free"], 3) == variance
+        assert round(given_s, 3) == variance
+        assert given_s == pytest.approx((SIMULATIONS - 1) / (m - PARAMETERS - 2),
+                                        rel=1e-14)
 
 
 def toy_posterior_covariance(parameters):
@@ -147,17 +149,22 @@ def toy_posterior_covariance(parameters):
 
 @pytest.mark.parametrize("parameters", [1, 2])
 def test_percival_factor_is_the_posterior_variance(parameters):
-    """The numerically integrated posterior covariance is percival * F_S^-1."""
+    """The integrated posterior covariance at given S is the Percival F_S^-1 multiple.
+
+    percival is averaged over S in units of F_Sigma^-1; dividing it by
+    inverse_fisher gives the multiple of F_S^-1 at given data and S.
+    """
     integrated, inverse_fisher, chi2_min, simulations, size = (
         toy_posterior_covariance(parameters=parameters))
     factors = finite_simulation_factors(
         simulations=simulations, size=size, parameters=parameters,
         chi2_min=chi2_min)
-    predicted = factors["percival"] * inverse_fisher
+    given_s = factors["percival"] / factors["inverse_fisher"]
+    predicted = given_s * inverse_fisher
     print(f"n_p = {parameters}: m = {factors['percival_exponent']:.4f}, "
           f"chi2_min = {chi2_min:.4f}, integrated / F_S^-1 = "
           f"{integrated[0, 0] / inverse_fisher[0, 0]:.6f}, "
-          f"percival = {factors['percival']:.6f}")
+          f"formula = {given_s:.6f}")
     np.testing.assert_allclose(integrated, predicted, rtol=1.0e-6, atol=0.0)
 
 
@@ -204,48 +211,67 @@ def test_invalid_counts_are_refused(arguments, message):
         finite_simulation_factors(**arguments)
 
 
-@pytest.mark.parametrize("size", (16, 96, 400, 480))
-def test_print_mean_inverse_fisher_factor(size):
-    """Print the Wishart mean of F_S^-1 next to Hartlap's alpha.
+def test_factors_match_a_wishart_monte_carlo():
+    """Each variance factor equals its Monte Carlo average within 1%.
 
-    Hartlap's alpha removes the bias of the precision matrix; the
-    variance read from the inverse of the plain Fisher matrix F_S is
-    biased by (N_s - n_d + n_p - 1) / (N_s - 1) instead.
-    """
-    factors = finite_simulation_factors(
-        simulations=SIMULATIONS, size=size, parameters=PARAMETERS, chi2_min=0.0)
-    expected = (SIMULATIONS - size + PARAMETERS - 1.0) / (SIMULATIONS - 1.0)
-    print(f"n_d = {size}: alpha = {factors['hartlap']:.3f}, "
-          f"<F_S^-1> / F_Sigma^-1 = {factors['inverse_fisher']:.3f}")
-    assert factors["inverse_fisher"] == pytest.approx(expected, rel=1e-15), (
-        f"inverse_fisher = {factors['inverse_fisher']}, formula gives {expected}")
-
-
-def test_mean_inverse_fisher_factor_matches_wishart_draws():
-    """Average F_S^-1 over Wishart draws of S for a small linear model.
-
-    S is the sample covariance of N_s Gaussian vectors with covariance
-    Sigma; F_S = D^T S^-1 D for a fixed design matrix D. The mean of F_S^-1
-    over many draws must equal inverse_fisher times F_Sigma^-1, and must
-    differ from alpha times it.
+    Gaussian data with covariance Sigma, S the sample covariance of N_s
+    Gaussian simulations, a fixed design matrix D and the best fit
+    theta_hat = F_S^-1 D^T S^-1 x. For each draw of S the average over the
+    data is exact algebra: Cov(theta_hat) = G Sigma G^T with
+    G = F_S^-1 D^T S^-1, and E[chi2_min] = tr(P Sigma) with P the
+    residual projector S^-1 - S^-1 D F_S^-1 D^T S^-1. A matrix M is
+    compared with F_Sigma^-1 through tr(F_Sigma M) / n_p. The Monte Carlo
+    error is about 0.2%, and each formula's nearest alternative (the
+    Dodelson-Schneider approximation, alpha, (n_d - n_p) / alpha, and the
+    Percival factor in units of F_S^-1) lies more than 3% away.
     """
     rng = np.random.default_rng(seed=5)
-    simulations, size, parameters, draws = 40, 12, 2, 20000
+    simulations, size, parameters, draws = 30, 12, 2, 20000
     design = rng.normal(size=(size, parameters))
     root = rng.normal(size=(size, size))
     sigma = root @ root.T + size * np.eye(size)
-    chol = np.linalg.cholesky(sigma)
-    fisher_true_inverse = np.linalg.inv(design.T @ np.linalg.solve(sigma, design))
-    total = np.zeros((parameters, parameters))
-    for _ in range(draws):
-        samples = rng.normal(size=(simulations, size)) @ chol.T
-        estimate = np.cov(samples, rowvar=False)
-        total += np.linalg.inv(design.T @ np.linalg.solve(estimate, design))
-    ratio = np.trace(total / draws) / np.trace(fisher_true_inverse)
+    fisher = design.T @ np.linalg.solve(sigma, design)
+
+    # One sample covariance per draw, from N_s simulations each.
+    sims = rng.normal(size=(draws, simulations, size)) @ np.linalg.cholesky(sigma).T
+    deviation = sims - sims.mean(axis=1, keepdims=True)
+    sample = np.einsum("kia,kib->kab", deviation, deviation) / (simulations - 1)
+    precision = np.linalg.inv(sample)
+    weighted = precision @ design
+    inverse_fisher = np.linalg.inv(np.einsum("ap,kaq->kpq", design, weighted))
+    gain = inverse_fisher @ np.swapaxes(weighted, 1, 2)
+    projector = precision - weighted @ gain
+
+    scatter = np.einsum("pq,kqa,ab,kpb->k", fisher, gain, sigma, gain) / parameters
+    mean_inverse = np.einsum("pq,kqp->k", fisher, inverse_fisher) / parameters
+    chi2 = np.einsum("kab,ba->k", projector, sigma)
+
     factors = finite_simulation_factors(
         simulations=simulations, size=size, parameters=parameters, chi2_min=0.0)
-    assert ratio == pytest.approx(factors["inverse_fisher"], rel=0.01), (
-        f"Wishart mean ratio {ratio:.4f}, formula {factors['inverse_fisher']:.4f}")
-    assert abs(ratio - factors["hartlap"]) > 0.03, (
-        f"Wishart mean ratio {ratio:.4f} is close to alpha "
-        f"{factors['hartlap']:.4f}; the test cannot tell the two apart")
+    m = factors["percival_exponent"]
+    noise_free = (simulations - 1.0) / (m - parameters - 2.0) * mean_inverse
+    noisy = (simulations - 1.0 + chi2) / (m - parameters - 2.0) * mean_inverse
+    noisy_factor = finite_simulation_factors(
+        simulations=simulations, size=size, parameters=parameters,
+        chi2_min=factors["chi2_min_mean"])["percival"]
+    excess = size - parameters
+    checks = (
+        ("best_fit_scatter", scatter.mean(), factors["best_fit_scatter"],
+         factors["dodelson_schneider"]),
+        ("inverse_fisher", mean_inverse.mean(), factors["inverse_fisher"],
+         factors["hartlap"]),
+        ("chi2_min_mean", chi2.mean(), factors["chi2_min_mean"],
+         excess / factors["hartlap"]),
+        ("percival_noise_free", noise_free.mean(), factors["percival_noise_free"],
+         factors["percival_noise_free"] / factors["inverse_fisher"]),
+        ("percival at chi2_min_mean", noisy.mean(), noisy_factor,
+         finite_simulation_factors(
+             simulations=simulations, size=size, parameters=parameters,
+             chi2_min=excess / factors["hartlap"])["percival"]),
+    )
+    for name, measured, formula, alternative in checks:
+        print(f"{name:26s} Monte Carlo {measured:8.4f}  formula {formula:8.4f}  "
+              f"alternative {alternative:8.4f}")
+        assert measured == pytest.approx(formula, rel=0.01), name
+        assert abs(measured / alternative - 1.0) > 0.03, (
+            f"{name}: the Monte Carlo cannot tell the formula from {alternative}")
