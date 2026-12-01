@@ -480,9 +480,13 @@ TreeCorr scheduling uses a shared queue of whole ready maps. Each MPI worker
 owns its map through all unfinished tomographic jobs; intermediate results
 are checkpointed by rank zero without releasing the worker. Existing finite
 rows and map IDs are retained. Arrival-aware mode requires successful-rsync
-.npy.ready markers. tests/gptg_pilot/test_map_dispatch.py executes the actual
-coordinator AST with fake MPI messages, never TreeCorr, covering late arrivals
-and partial resume. Do not revert to static strides or task-level dispatch.
+.npy.ready markers. tests/gptg_pilot/test_map_dispatch.py imports
+scripts/measure_full_joint_mpi.py and calls its run_coordinator and
+merge_shards with a fake communicator, clock and printer passed as
+arguments, never TreeCorr, covering late arrivals and partial resume;
+test_generation_dispatch.py does the same for generate_ensemble_mpi.py's
+run_coordinator and run_worker. Do not revert to static strides or
+task-level dispatch.
 
 
 HPC measurement submission follows LSST Y1: use one standalone
