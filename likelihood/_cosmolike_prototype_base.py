@@ -75,9 +75,10 @@ sys.path.insert(0, str(CORE))
 # state. ci.production is its Python production layer (the Map3 transform
 # plan and physics model built on the same compiled kernels).
 import cosmolike_des_3pcf_interface as ci
-# survey = likelihood/survey.py: the row geometry and the readers of the
-# ASCII data vector, covariance and source n(z), imported relative to this
-# package.
+# The row geometry and the readers of the ASCII data vector, covariance
+# and source n(z) come from likelihood/survey.py, imported relative to
+# this package. (The name survey below is unrelated: it holds the
+# nuisance-parameter prefix.)
 from .survey import (
     ARCMIN_TO_RADIAN,
     read_covariance,
@@ -421,16 +422,18 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # ------------------------------------------------------------------
         self.map_indices = np.flatnonzero(self.rows.kind == "map3")
         self.xi_indices = np.flatnonzero(self.rows.kind != "map3")
-        edges = np.exp(np.linspace(
-            start=np.log(self.sas_theta_min_arcmin),
-            stop=np.log(self.sas_theta_max_arcmin),
-            num=self.sas_ntheta + 1,
-        ))
+        if int(self.sas_ntheta) < 1:
+            raise ValueError(
+                f"sas_ntheta = {self.sas_ntheta} gives no side bin; set at least 1 "
+                "logarithmic side bin with the likelihood yaml key sas_ntheta.")
+        edges = np.geomspace(self.sas_theta_min_arcmin, self.sas_theta_max_arcmin,
+                             self.sas_ntheta + 1)
         kept = edges[:-1][edges[:-1] >= self.sas_theta_lower_cut_arcmin]
-        if 0 == kept.size:
+        if kept.size == 0:
             raise ValueError(
                 f"No side bin has a lower edge >= sas_theta_lower_cut_arcmin = "
-                f"{self.sas_theta_lower_cut_arcmin}; the bins end at {edges[-1]}.")
+                f"{self.sas_theta_lower_cut_arcmin}; the largest lower edge is "
+                f"{edges[-2]:.4g} arcmin. Lower the cut or raise sas_theta_max_arcmin.")
         self.theta_lower = kept * np.pi / (180.0 * 60.0)
         self.dlnt = float(np.log(edges[1] / edges[0]))
         dphi = np.pi / self.phi_bins
@@ -542,6 +545,35 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             }
         return requirements
 
+    def cold_power_interpolator(self, extrap_kmin, extrap_kmax):
+        """Return the provider's linear power interpolator of the cold field.
+
+        The cold field is Cobaya's delta_nonu: baryons plus cold dark
+        matter, without massive neutrinos. cosmolike's massive-neutrino
+        runs need its linear power beside the total-matter one, and
+        set_cosmo_related reads it through this method at every sampled
+        point.
+
+        It is a separate method so a test can replace this one provider
+        read by subclassing (tests/compare_cold_total_power.py measures
+        the cold/total substitution this way) instead of monkey-patching
+        the provider.
+
+        Arguments:
+          extrap_kmin, extrap_kmax = how far below and above CAMB's
+            computed range the interpolator may extrapolate, in 1/Mpc
+            (passed through to get_Pk_interpolator).
+        Returns:
+          Cobaya's P(k, z) interpolator; its P(z, k) method evaluates
+          the linear cold power in Mpc^3 at k in 1/Mpc.
+        """
+        return self.provider.get_Pk_interpolator(
+            var_pair=("delta_nonu", "delta_nonu"),
+            nonlinear=False,
+            extrap_kmin=extrap_kmin,
+            extrap_kmax=extrap_kmax,
+        )
+
     def set_cosmo_related(self):
         """Pass the current provider arrays to the native cosmology setters.
 
@@ -592,9 +624,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         )
         # cold = the linear power of the cold field (baryons + CDM, no
         # massive neutrinos); cosmolike's massive-neutrino runs need it.
-        cold = self.provider.get_Pk_interpolator(
-            var_pair=("delta_nonu", "delta_nonu"),
-            nonlinear=False,
+        cold = self.cold_power_interpolator(
             extrap_kmin=float(k[0]),
             extrap_kmax=max(self.kmax_boltzmann, 1.01 * float(k[-1])),
         )
@@ -884,8 +914,11 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # The IA record of the Map3 model: the same amplitudes plus the
         # fixed CosmoLike normalization c1rho = 0.01389 and pivot
         # zpivot = 0.62, the IA power prescription (power_mode), a zero
-        # velocity-shear amplitude (ct), and the feedback switch. fb = 0
-        # leaves the alignment power unsuppressed by feedback.
+        # velocity-shear amplitude (ct), and the feedback switches.
+        # fb = 0 leaves the alignment power unsuppressed by feedback.
+        # feedback_amplitude = 1.0 switches the model's bispectrum
+        # response R_B on (0.0 = gravity-only); the float cast turns the
+        # yaml's True/False into that switch.
         # ------------------------------------------------------------------
         self.ia = {
             "a1": a1[0],

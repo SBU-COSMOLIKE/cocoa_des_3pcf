@@ -175,6 +175,17 @@ def _point(omegam, omegab, H0, ns, As_1e9, A1, A2, BTA, shear_photoz_bias,
     A parameter the yaml fixes must be requested at its fixed value: a
     different value raises, because the model could not honour it. An
     argument left as None takes the configured yaml's fiducial value.
+
+    Arguments:
+      the shared parameters of every observable function (the module
+      docstring defines them), each a value or None, plus extra = the
+      {name: value} keyword parameters of added theory blocks.
+    Returns:
+      dict {sampled parameter name: float}, ready for logposterior.
+    Raises:
+      ValueError before any evaluation: no configured model, an unknown
+      extra name, a fixed parameter requested at another value, or a
+      sampled parameter with neither a value nor a fiducial.
     """
     model = _STATE["model"]
     if model is None:

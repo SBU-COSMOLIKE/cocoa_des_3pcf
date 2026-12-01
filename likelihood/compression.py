@@ -36,6 +36,13 @@ for case 5). The published DES Y3 MOPED matrix of case 1 is not trained
 here: scripts/convert_desy3_fits.py wraps it in a LinearCompression and
 saves it as data/des_y3_moped_compression.npz. The likelihood reads either
 file directly with numpy and checks its input labels.
+
+finite_simulation_factors computes the variance factors of a parameter
+fit whose covariance was estimated from a finite number of simulations
+(Hartlap, Dodelson-Schneider and Percival; its docstring defines each).
+The factors grow with the number of data points, the growth that
+motivates compressing; tests/test_covariance_factors.py prints them for
+the covariance-factor table of the project README.
 """
 
 import json
@@ -44,15 +51,17 @@ from pathlib import Path
 import numpy as np
 from scipy.linalg import solve_triangular
 
-from cosmolike_notebook_utils.fisher import symmetric_matrix
+from cosmolike_notebook_utils.fisher import hartlap_factor, symmetric_matrix
 
 
 class CompressedRows:
     """Labels the compressed modes of a data vector.
 
-    A compressed row is an abstract linear mode, not a measurement at an
-    angle in a bin pair: the SurveyRows fields (angle, bin indices, row
-    kind) have no meaning for it, so only a label and a value exist.
+    tests/likelihood_example.py uses it to label the active data of a
+    compressed run, where SurveyRows does not apply: a compressed row is
+    an abstract linear mode, not a measurement at an angle in a bin
+    pair, so the SurveyRows fields (angle, bin indices, row kind) have
+    no meaning for it and only a label and a value exist.
     """
 
     def __init__(self, labels, values):
@@ -288,7 +297,11 @@ def fit_compression(covariance, derivatives, labels, kind, mode, metadata, rtol=
       mode = 'joint', 'xi_moped', or 'conditional_xi'. The latter two
         retain each Map3 row and compress only xi. No implicit default.
       metadata = source and training point, supplied by the caller.
-      rtol = relative singular-value cutoff after unit-norm column scaling.
+      rtol = relative singular-value cutoff after unit-norm column
+        scaling. The default 1e-10 sits far below any physically
+        distinct response direction yet far above the float64 round-off
+        of the scaled SVD (about 1e-15), so it drops only numerically
+        duplicate modes.
     Returns:
       LinearCompression holding its own copies of the matrix and labels;
       its metadata records the rank and singular values.
@@ -342,6 +355,8 @@ def fit_compression(covariance, derivatives, labels, kind, mode, metadata, rtol=
     # and derivatives the part explained by the retained Map3 rows (the
     # Schur complement S and conditioned derivatives J of the docstring).
     # The triangular solves apply Lz^-1 without forming Czz^-1.
+    # np.ix_ builds the index mesh so covariance[np.ix_(rows, cols)] is
+    # the [len(rows), len(cols)] submatrix with those rows and columns.
     # ----------------------------------------------------------------------
     conditional = covariance[np.ix_(compressed, compressed)].copy()
     response = derivatives[compressed].copy()
@@ -420,3 +435,106 @@ def fit_compression(covariance, derivatives, labels, kind, mode, metadata, rtol=
         output_labels=output,
         metadata=record,
     )
+
+
+def finite_simulation_factors(simulations, size, parameters, chi2_min):
+    """Return the variance factors of a covariance estimated from simulations.
+
+    A covariance estimated from N_s simulations is noisy, and a fit of
+    n_p parameters to n_d data points inherits that noise. hartlap is
+    the bias of the precision matrix itself, not a parameter variance;
+    inverse_fisher (exact) and dodelson_schneider (second order) are
+    parameter variances relative to the Fisher matrix of the exact
+    covariance; the two Percival values are relative to F_S^-1, the
+    inverse Fisher matrix built with the noisy covariance S itself.
+    tests/test_covariance_factors.py prints them for the
+    covariance-factor table of the project README and checks every
+    quoted value.
+
+    The factors are defined for every N_s > n_d + 4. The Percival
+    density itself is normalized only when m > n_d: for the 480-row
+    joint vector with the 796 footprint simulations, m = 337.4 < 480,
+    so the two Percival factors there evaluate the formula where no
+    normalized density exists, and the compiled likelihood refuses that
+    configuration (shown in the same test file).
+
+    Arguments:
+      simulations = N_s, the number of simulations behind the covariance.
+      size = n_d, the number of data points (after any compression).
+      parameters = n_p, the number of sampled parameters (the .dataset key
+                   parameter_count).
+      chi2_min = best-fit chi2 of the data; 0 for a noise-free vector.
+    Returns:
+      dict with
+        hartlap = alpha = (N_s - n_d - 2) / (N_s - 1), the bias of the
+                  precision matrix: E[S^-1] = Sigma^-1 / alpha, so the
+                  raw inverse of the noisy covariance S overestimates
+                  the exact precision matrix Sigma^-1 by 1/alpha on
+                  average, and multiplying S^-1 by alpha removes that
+                  bias (Hartlap et al. 2007). It is not a
+                  parameter-variance factor.
+        inverse_fisher = (N_s - n_d + n_p - 1) / (N_s - 1), the exact
+                  Wishart average of F_S^-1 in units of F_Sigma^-1
+                  (Percival et al. 2022, the mean inverse Fisher
+                  matrix): the bias of the variance read from the plain
+                  Fisher matrix F_S.
+        dodelson_schneider = 1 + B (n_d - n_p), the second-order
+                  (perturbative, not exact) estimate of the scatter of
+                  the best-fit parameters across data realizations,
+                  relative to the exact-covariance Fisher variance, with
+                  B = (N_s - n_d - 2) /
+                  [(N_s - n_d - 1) (N_s - n_d - 4)] (Dodelson &
+                  Schneider 2013).
+        percival_exponent = m = n_p + 2 + (N_s - 1 + B (n_d - n_p)) /
+                  (1 + B (n_d - n_p)), the exponent of the Percival
+                  t-density, the value ci.get_joint_exponent returns
+                  (Percival et al. 2022).
+        percival_noise_free = (N_s - 1) / (m - n_p - 2), the Percival
+                  posterior variance of a noise-free vector, in units of
+                  F_S^-1 (Percival et al. 2022, the posterior variance
+                  at given data and S; the same test file checks it by
+                  numerical integration).
+        percival = (N_s - 1 + chi2_min) / (m - n_p - 2), the same at
+                  chi2_min.
+    Raises:
+      ValueError for counts that are not positive integers, n_p > n_d,
+      N_s <= n_d + 4, or a negative or nonfinite chi2_min.
+    """
+    for name, value in (("simulations", simulations), ("size", size),
+                        ("parameters", parameters)):
+        if not np.isfinite(value) or int(value) != value or value < 1:
+            raise ValueError(
+                f"{name} = {value!r}; the simulation, data and parameter "
+                "counts must be positive integers.")
+    mocks = int(simulations)
+    rows = int(size)
+    sampled = int(parameters)
+    if sampled > rows:
+        raise ValueError(
+            f"parameters = {sampled} exceeds size = {rows}; the Percival "
+            "likelihood needs 1 <= n_p <= n_d. Check parameter_count.")
+    if mocks <= rows + 4:
+        raise ValueError(
+            f"simulations = {mocks} for size = {rows}; the factors need "
+            "N_s > n_d + 4, because B divides by N_s - n_d - 4. Compress the "
+            "data vector or use more simulations.")
+    if not np.isfinite(chi2_min) or chi2_min < 0.0:
+        raise ValueError(
+            f"chi2_min = {chi2_min!r}; the best-fit chi2 must be finite and "
+            "nonnegative (0 for a noise-free vector).")
+
+    # The same arithmetic, in the same order, as the compiled likelihood's
+    # Percival exponent (cosmolike/3pcf/threepcf_interface.cpp).
+    alpha = hartlap_factor(simulations=mocks, size=rows)
+    difference = float(mocks - rows)
+    correction = (difference - 2.0) / ((difference - 1.0) * (difference - 4.0))
+    product = correction * (rows - sampled)
+    exponent = sampled + 2.0 + (mocks - 1.0 + product) / (1.0 + product)
+    return {
+        "hartlap": alpha,
+        "dodelson_schneider": 1.0 + product,
+        "inverse_fisher": (mocks - rows + sampled - 1.0) / (mocks - 1.0),
+        "percival_exponent": exponent,
+        "percival_noise_free": (mocks - 1.0) / (exponent - sampled - 2.0),
+        "percival": (mocks - 1.0 + chi2_min) / (exponent - sampled - 2.0),
+    }

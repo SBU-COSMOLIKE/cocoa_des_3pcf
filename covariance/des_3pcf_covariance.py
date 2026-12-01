@@ -397,7 +397,7 @@ def compute(interface, likelihood, settings, indices=None):
     # available (compute_covariance.py --xi-only).
     # ------------------------------------------------------------------
     map3_count = int(np.count_nonzero(rows.kind == "map3"))
-    if 0 != map3_count:
+    if map3_count != 0:
         raise ValueError(
             f"{map3_count} Map3 rows requested; the likelihood's Map3 mean "
             f"uses the finite-SAS estimator, but the C covariance codes only "

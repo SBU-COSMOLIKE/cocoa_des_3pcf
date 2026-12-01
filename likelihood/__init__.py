@@ -6,4 +6,5 @@
 # _cosmolike_prototype_base.py, survey.py, which reads the ASCII data
 # vector, covariance, mask and source n(z) files named by a .dataset, and
 # compression.py, which trains and stores the optional fixed linear
-# compression of the data vector.
+# compression of the data vector and computes the finite-simulation
+# covariance factors (Hartlap, Dodelson-Schneider and Percival).
