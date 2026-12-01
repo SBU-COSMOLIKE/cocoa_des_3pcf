@@ -5,12 +5,44 @@ reference uses NumPy FFTs and SciPy complex gamma functions, whereas C uses
 FFTW and GSL. Angular coupling is also checked against direct integration
 of its defining trigonometric integral. Agreement does not establish DES
 grid convergence or a particular matter/IA bispectrum model.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s ./projects/des_3pcf/tests/data_vector/test_transform.py
 """
+
+import importlib.util
+import os
+import sys
 
 import numpy as np
 import pytest
 from scipy.integrate import quad
 from scipy.special import eval_legendre, loggamma
+
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 def numpy_two_bessel(
@@ -28,7 +60,7 @@ def numpy_two_bessel(
 ):
     """Evaluate the documented finite FFTLog operator with NumPy/SciPy.
 
-    Args:
+    Arguments:
         ell = positive logarithmic Fourier grid, [n].
         integrand = real dln(ell1)dln(ell2) integrand, [n,n].
         order1, order2 = nonnegative cylindrical Bessel orders.
@@ -232,6 +264,13 @@ def finite_natural_reference(production, ell, phi, indices, multipoles, mmax):
             axis=0,
         )
         integrand = harmonic * ell[:, None] ** 2 * ell[None, :] ** 2
+        # Each natural component pairs one Bessel order per radial leg;
+        # a negative order J_{-n} = (-1)^n J_n becomes a sign applied
+        # after the transform. Negative M is not transformed again:
+        # exchanging ell1 and ell2 transposes the output, and the
+        # assignments below record which component receives that
+        # transpose. Components 0 and 1 map to themselves under
+        # M -> -M; components 2 and 3 exchange.
         orders = (
             (mode - 3, -mode - 3),
             (-mode - 1, mode - 1),
@@ -266,22 +305,9 @@ def finite_natural_reference(production, ell, phi, indices, multipoles, mmax):
     return np.einsum("cijm,mf->cijf", modes, phase) / (2 * np.pi)
 
 
-def small_transform_inputs():
-    """Return a finite asymmetric multipole table and small output grid."""
-    ell = np.geomspace(start=0.03, stop=30.0, num=24)
-    phi = np.array([0.4, 1.1, 2.5])
-    indices = np.array([7, 11, 15], dtype=np.int32)
-    multipoles = np.zeros((4, ell.size, ell.size))
-    for degree in range(4):
-        multipoles[degree] = (-0.2) ** degree * np.exp(
-            -0.4 * ell[:, None] - 0.2 * ell[None, :]
-        )
-    return ell, phi, indices, multipoles
-
-
 def test_all_natural_components_and_reuse(compiled):
     """Test signs, M=0 overwrites, negative M and unequal-side transposes."""
-    ell, phi, indices, multipoles = small_transform_inputs()
+    ell, phi, indices, multipoles = u.small_transform_inputs()
     reference = finite_natural_reference(
         production=compiled.production,
         ell=ell,
@@ -312,7 +338,7 @@ def test_all_natural_components_and_reuse(compiled):
 
 def test_projection_conversion_and_aperture(compiled):
     """Test both explicit centroid phases and the complete aperture route."""
-    ell, phi, indices, multipoles = small_transform_inputs()
+    ell, phi, indices, multipoles = u.small_transform_inputs()
     results = {}
     for projection in ("X", "centroid_tatt", "centroid_main"):
         plan = compiled.production.TransformPlan(
@@ -358,7 +384,7 @@ def test_projection_conversion_and_aperture(compiled):
 
 def test_parallel_plan_matches_serial(compiled):
     """Independent M blocks retain each summation order across workers."""
-    ell, phi, indices, multipoles = small_transform_inputs()
+    ell, phi, indices, multipoles = u.small_transform_inputs()
     results = []
     for workers in (1, 2):
         compiled.set_omp_threads(nthreads=workers)
@@ -374,7 +400,7 @@ def test_parallel_plan_matches_serial(compiled):
 
 def test_opening_angle_average_is_sinc(compiled):
     """Average the finite X-mode series by independent angular quadrature."""
-    ell, phi, indices, multipoles = small_transform_inputs()
+    ell, phi, indices, multipoles = u.small_transform_inputs()
     width = 0.24
     nodes, weights = np.polynomial.legendre.leggauss(deg=16)
     angles = (phi[:, None] + width * nodes[None, :] / 2).ravel()
@@ -402,7 +428,7 @@ def test_geometry_is_owned_and_symmetric_shortcut_agrees(compiled):
     its two axes; its finite operator is not exactly transpose invariant.
     Do not mistake that discretization difference for a physics identity.
     """
-    ell, phi, indices, multipoles = small_transform_inputs()
+    ell, phi, indices, multipoles = u.small_transform_inputs()
     symmetric = np.ascontiguousarray(
         0.5 * (multipoles + multipoles.transpose(0, 2, 1))
     )
@@ -462,7 +488,7 @@ def test_smooth_lengths_and_explicit_coupling_interpolation(compiled):
 
 def test_production_rejects_hidden_conversion(compiled):
     """Borrowing inputs must not hide dtype or memory-order copies."""
-    ell, phi, indices, multipoles = small_transform_inputs()
+    ell, phi, indices, multipoles = u.small_transform_inputs()
     with pytest.raises(TypeError):
         compiled.production.TransformPlan(
             ell=ell.astype(np.float32), phi=phi, indices=indices,

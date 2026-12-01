@@ -1,5 +1,9 @@
 """Check signed NLA tables against direct radial projections.
 
+NLA (nonlinear linear alignment) is the a_1-only part of the
+intrinsic-alignment model; GGG below is the pure lensing bispectrum
+with no intrinsic-shape field.
+
 The controlled source model keeps only a short, high-redshift part of the
 line-of-sight integral. Positive A1 can then make the local effective shape
 kernel negative, so its cubic product gives a negative projected baseline.
@@ -10,21 +14,45 @@ No expected physical value comes from a prepared interpolation table. Direct
 projection supplies the reference, and positive GGG supplies the error scale
 at a baseline zero. The separate TATT residual is checked without claiming
 that its coarse interpolation is scientifically accurate.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s ./projects/des_3pcf/tests/data_vector/test_signed_baseline.py
 """
 
-from theory.bihalofit.variance import reference_physics_model
+import importlib.util
+import os
+import sys
 
 import numpy as np
 import pytest
 from scipy.optimize import brentq
 
-from test_grid_transform_reuse import (
-    assert_bits,
-    old_route,
-    plan_and_weights,
-    retained_route,
-)
-from test_physics_model import compact_grid_settings, physical_inputs
+from theory.bihalofit.variance import reference_physics_model
+
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 BINS = np.asarray([0, 0, 0], dtype=np.int32)
@@ -32,7 +60,7 @@ BINS = np.asarray([0, 0, 0], dtype=np.int32)
 
 def signed_inputs():
     """Restrict the radial test integral where a strong NLA kernel is negative."""
-    inputs = physical_inputs()
+    inputs = u.physical_inputs()
     inputs["los_z"] = np.asarray([1.0, 1.2, 1.4, 1.6])
     inputs["source_readers"] = False
     return inputs
@@ -53,7 +81,7 @@ def parameters(amplitude, residual=False):
 
 def grid_settings(reference_mode, signed=1, multipoles=False):
     """Use small tables; select the representation independently of its axes."""
-    settings = compact_grid_settings(reference_mode=reference_mode)
+    settings = u.compact_grid_settings(reference_mode=reference_mode)
     settings["signed_baseline"] = signed
     settings["prepare_multipoles"] = int(multipoles)
     settings["lmax"] = 3
@@ -120,7 +148,8 @@ def test_signed_baseline_negative_and_zero_crossing(compiled, adapter, reference
     reached by the independently evaluated model before the test continues.
     """
     compiled.set_omp_threads(nthreads=1)
-    model = reference_physics_model(factory=compiled.production.PhysicsModel, **signed_inputs())
+    factory = compiled.production.PhysicsModel
+    model = reference_physics_model(factory=factory, **signed_inputs())
     settings = grid_settings(reference_mode=reference_mode)
     negative = prepare_grid(
         model=model,
@@ -163,7 +192,7 @@ def test_signed_baseline_negative_and_zero_crossing(compiled, adapter, reference
             atol=5.0e-11,
         )
         residual = projected(grid=table, adapter=adapter, sides=sides, component=2)
-        assert_bits(
+        u.assert_bits(
             actual=residual,
             expected=np.zeros_like(residual),
             context="Pure NLA must retain exactly zero prepared TATT residual",
@@ -180,7 +209,8 @@ def test_signed_baseline_refinement_away_from_knots(compiled, adapter):
     passing this small test is not a survey-accuracy determination.
     """
     compiled.set_omp_threads(nthreads=1)
-    model = reference_physics_model(factory=compiled.production.PhysicsModel, **signed_inputs())
+    factory = compiled.production.PhysicsModel
+    model = reference_physics_model(factory=factory, **signed_inputs())
     sides = np.asarray(
         [
             [100.0, 130.0, 170.0],
@@ -211,7 +241,8 @@ def test_signed_baseline_refinement_away_from_knots(compiled, adapter):
 def test_signed_baseline_preserves_default_and_tatt_residual(compiled, adapter):
     """Omitting the new setting keeps old bits; signed mode does not alter IA2."""
     compiled.set_omp_threads(nthreads=1)
-    model = reference_physics_model(factory=compiled.production.PhysicsModel, **physical_inputs())
+    factory = compiled.production.PhysicsModel
+    model = reference_physics_model(factory=factory, **u.physical_inputs())
     settings = grid_settings(reference_mode=0, signed=0)
     ia = parameters(amplitude=0.0, residual=True)
     ordinary = prepare_grid(model=model, adapter=adapter, ia=ia, settings=settings)
@@ -223,14 +254,14 @@ def test_signed_baseline_preserves_default_and_tatt_residual(compiled, adapter):
     alternative = prepare_grid(model=model, adapter=adapter, ia=ia, settings=signed)
     sides = np.asarray([[190.0, 280.0, 360.0], [430.0, 170.0, 310.0]])
     for component in (0, 1, 2):
-        assert_bits(
+        u.assert_bits(
             actual=projected(grid=ordinary, adapter=adapter, sides=sides,
                              component=component),
             expected=projected(grid=implicit, adapter=adapter, sides=sides,
                                component=component),
             context=f"Omitted signed_baseline changed component {component}",
         )
-    assert_bits(
+    u.assert_bits(
         actual=projected(grid=alternative, adapter=adapter, sides=sides, component=2),
         expected=projected(grid=ordinary, adapter=adapter, sides=sides, component=2),
         context="Signed baseline changed the independently prepared TATT residual",
@@ -240,7 +271,8 @@ def test_signed_baseline_preserves_default_and_tatt_residual(compiled, adapter):
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
 def test_signed_baseline_workers_and_retained_query(compiled, adapter):
     """Reused geometric maps read fresh signed physics and restore old outputs."""
-    model = reference_physics_model(factory=compiled.production.PhysicsModel, **signed_inputs())
+    factory = compiled.production.PhysicsModel
+    model = reference_physics_model(factory=factory, **signed_inputs())
     ordinary = grid_settings(reference_mode=0, signed=0, multipoles=True)
     signed = grid_settings(reference_mode=0, signed=1, multipoles=True)
     grids = []
@@ -254,7 +286,7 @@ def test_signed_baseline_workers_and_retained_query(compiled, adapter):
             settings=settings,
         )
         grids.append(table)
-        references.append(old_route(compiled=compiled, grid=table))
+        references.append(u.old_route(compiled=compiled, grid=table))
     assert not np.array_equal(references[0], references[1])
     try:
         for workers in (1, 2, 4):
@@ -265,18 +297,18 @@ def test_signed_baseline_workers_and_retained_query(compiled, adapter):
                 ia=parameters(amplitude=5.0),
                 settings=signed,
             )
-            plan, _, weights = plan_and_weights(compiled=compiled, workers=workers)
+            plan, _, weights = u.plan_and_weights(compiled=compiled, workers=workers)
             sequence = (grids[0], threaded, grids[2], grids[0], grids[1], grids[0])
             expected_indices = (0, 1, 2, 0, 1, 0)
             for table, expected_index in zip(sequence, expected_indices):
-                actual = retained_route(
+                actual = u.retained_route(
                     compiled=compiled,
                     adapter=adapter,
                     plan=plan,
                     grid=table,
                     weights=weights,
                 )
-                assert_bits(
+                u.assert_bits(
                     actual=actual,
                     expected=references[expected_index],
                     context=f"Signed table/query restoration with {workers} workers",

@@ -1,15 +1,62 @@
-"""Refuse unsupported geometry and labels before lossy conversions."""
+"""Invalid physical-model inputs must stop with the C contract's message.
 
-from theory.bihalofit.variance import reference_physics_model
+Two cases ("missing_baseline", "curved") are refused with a catchable
+ValueError and therefore run inside this pytest process. The remaining
+cases end in the C core's fatal diagnostic and exit(1), which would
+terminate pytest itself, so each one runs in a child Python process:
+the parent re-runs this very file (python <this file> --case <name>),
+and invalid_physics_input below performs exactly one bad construction
+per case.
+
+The child cases: "underflow" makes a triangle side ratio too small for
+double precision; "fractional" and "fractional_matrix" send source-bin
+labels with a non-integer dtype to the notebook adapter; "wide_signed"
+and "wide_unsigned" send labels outside the int32 range. The parent
+requires the intended diagnostic, exit status 1, and no Python
+traceback or sanitizer message, so the stop is the contract check and
+not an accident.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s ./projects/des_3pcf/tests/data_vector/test_physics_refusal.py
+"""
 
 import argparse
-import re
+import importlib.util
+import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
 import numpy as np
 import pytest
+
+from theory.bihalofit.variance import reference_physics_model
+
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 def invalid_physics_input(case):
@@ -17,10 +64,9 @@ def invalid_physics_input(case):
     project = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(project / "interface"))
     import cosmolike_des_3pcf_interface as compiled
-    from test_physics_model import physical_inputs
 
     compiled.set_omp_threads(nthreads=1)
-    inputs = physical_inputs()
+    inputs = u.physical_inputs()
     if case == "missing_baseline":
         compiled.PhysicsModel(**inputs)
     if case == "curved":
@@ -78,7 +124,7 @@ def test_invalid_physics_is_refused(case, expected):
         timeout=20,
     )
     message = result.stdout + result.stderr
-    assert result.returncode == 1
+    assert result.returncode == 1, message
     assert expected in message
     assert "Traceback" not in message
     assert "runtime error:" not in message
@@ -87,9 +133,7 @@ def test_invalid_physics_is_refused(case, expected):
 
 def test_notebook_keeps_strided_int64_labels(compiled):
     """Integer dtype conversion preserves labels and negative strides."""
-    from test_physics_model import physical_inputs
-
-    model = reference_physics_model(factory=compiled.PhysicsModel, **physical_inputs())
+    model = reference_physics_model(factory=compiled.PhysicsModel, **u.physical_inputs())
     sides = np.asarray([[10.0, 15.0, 20.0]], dtype=np.float64)
     original = np.asarray([0, 1, 1], dtype=np.int64)
     bins = original[::-1]

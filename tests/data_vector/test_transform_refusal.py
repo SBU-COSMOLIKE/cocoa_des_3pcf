@@ -1,4 +1,26 @@
-"""Invalid transform inputs terminate before unaligned reads or FFT calls."""
+"""Invalid transform inputs must stop with the C contract's own message.
+
+The compiled TransformPlan validates its inputs in C and, on a violation,
+prints one diagnostic and calls exit(1). exit(1) would terminate pytest
+itself, so every invalid call runs in a child Python process: the parent
+re-runs this very file (python <this file> <case>), and invalid_call below
+performs exactly one bad construction per case. The parent then requires
+the intended diagnostic, exit status 1, and no Python traceback or
+sanitizer message, so the stop is the contract check and not an accident.
+
+The cases: "unaligned" builds a float64 array one byte off its natural
+alignment (a bytearray one byte longer than needed, read from offset 1);
+"nonuniform" bends one node of the logarithmic ell grid; "negative_phi"
+moves an opening angle outside (0, pi); "bad_index" requests a radial
+index outside the Fourier grid; "nonfinite" plants a NaN (not-a-number)
+in ell; "wrong_multipoles" sends a b_L array whose shape does not match
+the plan.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s ./projects/des_3pcf/tests/data_vector/test_transform_refusal.py
+"""
 
 from pathlib import Path
 import subprocess
@@ -55,7 +77,7 @@ def test_invalid_transform_stops(case, diagnostic):
         capture_output=True, text=True, check=False, timeout=20,
     )
     message = result.stdout + result.stderr
-    assert result.returncode == 1
+    assert result.returncode == 1, message
     assert diagnostic in message
     assert "runtime error:" not in message
     assert "Traceback" not in message

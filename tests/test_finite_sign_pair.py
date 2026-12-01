@@ -13,13 +13,43 @@ part. Here the observations are linear mixtures of independent unit
 Gaussian variables (the "innovations" u), so the distance of a latent
 displacement is its plain squared length and every expected value is
 known without the notebook's algebra.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_finite_sign_pair.py
 """
+
+import importlib.util
+import os
+import sys
 
 import numpy as np
 import pytest
 
 from cosmolike_notebook_utils import fisher as cnu
-from test_fisher_cobaya_notebooks import notebook_cells
+
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 def finite_sign_pair_separation(first, second, covariance):
@@ -28,8 +58,7 @@ def finite_sign_pair_separation(first, second, covariance):
     Row identity is supplied once by the same notebook model. These tests
     vary row ordering and units coherently across means and covariance.
     """
-    source = next(cell for cell in notebook_cells("notes/intrinsic_alignments/EXAMPLE_FISHER_IA.ipynb")
-                  if 'names=["sign_contrast"]' in cell)
+    source = u.notebook_cell(filename=u.IA_NOTEBOOK, identifier="example-fisher-ia-9")
     means = {}
     for model in ("nla", "tatt"):
         means[model + "_positive"] = first["mean"]
@@ -47,7 +76,7 @@ def finite_sign_pair_separation(first, second, covariance):
     return {"chi2_joint": joint, "chi2_two_point": two,
             "chi2_conditional_three_point": third,
             "conditional_residual": result["conditional_derivatives"][:, 0],
-            "identity_relative_error": abs(joint-two-third)/max(abs(joint), 1.)}
+            "identity_relative_error": abs(joint-two-third)/max(abs(joint), 1.0)}
 
 
 def gaussian_sign_cases(latent_change, aperture_unit=1.0, interleaved=False):

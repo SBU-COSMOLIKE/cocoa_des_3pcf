@@ -5,13 +5,10 @@ The equation tests separately compare BiHalofit with frozen native and
 upstream results. This helper never replaces a compiled function.
 """
 
+import numpy as np
 
 from theory.bihalofit.model import bispectrum_axes, prepare_reference_bispectrum
 from theory.bihalofit.variance import reference_matter_fraction
-
-import numpy as np
-
-import cosmolike_des_3pcf_interface as ci
 
 
 def owned_tables(tables):
@@ -57,8 +54,9 @@ def prepared_physics_model(compiled, tables, **settings):
     Returns:
       the constructed physics model, as physics_model returns it.
     """
-    controls = ci.init_3pcf_accuracy(value=settings.get("accuracy"))
-    resolved = ci.accuracy_model_settings(accuracy=controls,
+    controls = compiled.init_3pcf_accuracy(value=settings.get("accuracy"))
+    resolved = compiled.accuracy_model_settings(
+        accuracy=controls,
         kernel_nz=settings.get("kernel_nz", 101),
         table_boost=settings.get("table_boost", 8),
         fit_nz=settings.get("fit_nz", 33),
@@ -79,9 +77,18 @@ def prepared_physics_model(compiled, tables, **settings):
 
 
 def physics_model(
-    compiled, tables, kernel_nz=101, source_readers=False, table_boost=8, fit_nz=33,
-    accuracy=None, adapter="production", feedback=None, pixel_window=None,
-    baseline=None, variance=None,
+    compiled,
+    tables,
+    kernel_nz=101,
+    source_readers=False,
+    table_boost=8,
+    fit_nz=33,
+    accuracy=None,
+    adapter="production",
+    feedback=None,
+    pixel_window=None,
+    baseline=None,
+    variance=None,
 ):
     """Construct the owned C model after validating its physical input arrays.
 

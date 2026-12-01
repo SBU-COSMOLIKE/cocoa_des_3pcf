@@ -13,18 +13,45 @@ test_physical_covariance.py. All grids here are small fixed rules used
 to test reuse and ownership, not survey accuracy or execution time.
 """
 
-from theory.bihalofit.variance import reference_physics_model
+import importlib.util
+import os
+import sys
 
 import numpy as np
 import pytest
 
-from test_setting_sequences import base_inputs, model_inputs
+from theory.bihalofit.variance import reference_physics_model
+
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 @pytest.fixture(scope="module")
 def model(compiled):
     """Construct the two-source physical model used by the state checks."""
-    return reference_physics_model(factory=compiled.PhysicsModel, **model_inputs(version="a"))
+    return reference_physics_model(
+        factory=compiled.PhysicsModel, **u.model_inputs(version="a")
+    )
 
 
 def mixed_inputs(large_area):
@@ -42,87 +69,26 @@ def mixed_inputs(large_area):
     row 1. Rows 5 and 7 introduce other complementary radius pairs and a
     repeated field, so one single-field label cannot identify a P*T term.
     """
-    inputs = base_inputs(size="base")
+    inputs = u.base_inputs(size="base")
     xi_theta = inputs["theta"][1].copy()
     xi_weights = inputs["theta_weight"][1].copy()
     xi_edges = inputs["theta_edges"][1].copy()
     inputs["large_area"] = large_area
-    inputs["field_source"] = np.asarray(
-        [
-            0,
-            1,
-            0,
-            1,
-            0,
-            1,
-        ],
-        dtype=np.int32,
-    )
-    inputs["field_radius"] = np.asarray(
-        [
-            0.002,
-            0.003,
-            0.0,
-            0.0,
-            0.003,
-            0.002,
-        ]
-    )
-    inputs["row_kind"] = np.asarray(
-        [
-            2,
-            1,
-            0,
-            1,
-            3,
-            1,
-            1,
-            1,
-        ],
-        dtype=np.int32,
-    )
+    inputs["field_source"] = np.asarray([0, 1, 0, 1, 0, 1], dtype=np.int32)
+    inputs["field_radius"] = np.asarray([0.002, 0.003, 0.0, 0.0, 0.003, 0.002])
+    # Row kinds: 0 = Map2, 1 = Map3, 2 = xi+, 3 = xi-. Fields 2 and 3
+    # (radius zero) are unfiltered shear; the other fields are apertures.
+    inputs["row_kind"] = np.asarray([2, 1, 0, 1, 3, 1, 1, 1], dtype=np.int32)
     inputs["row_fields"] = np.asarray(
         [
-            [
-                2,
-                3,
-                0,
-            ],
-            [
-                0,
-                1,
-                4,
-            ],
-            [
-                0,
-                5,
-                0,
-            ],
-            [
-                1,
-                0,
-                4,
-            ],
-            [
-                3,
-                2,
-                0,
-            ],
-            [
-                5,
-                4,
-                1,
-            ],
-            [
-                0,
-                1,
-                4,
-            ],
-            [
-                0,
-                0,
-                1,
-            ],
+            [2, 3, 0],  # row 0: xi+ of the shear fields (third entry unused)
+            [0, 1, 4],  # row 1: Map3 of apertures 0, 1, 4
+            [0, 5, 0],  # row 2: Map2 of apertures 0 and 5
+            [1, 0, 4],  # row 3: row 1 with its first two fields exchanged
+            [3, 2, 0],  # row 4: xi- of the shear fields, exchanged order
+            [5, 4, 1],  # row 5: Map3 with row 1's radii via other fields
+            [0, 1, 4],  # row 6: exact copy of row 1
+            [0, 0, 1],  # row 7: Map3 with aperture 0 repeated
         ],
         dtype=np.int32,
     )
@@ -146,19 +112,19 @@ def select_rows(inputs, selected):
     chosen = np.asarray(selected, dtype=np.intp)
     assert np.all(chosen[1:] > chosen[:-1])
     subset = dict(inputs)
-    for key in (
-        "row_kind",
-        "row_fields",
-        "theta",
-        "theta_weight",
-        "theta_edges",
-    ):
+    for key in ("row_kind", "row_fields", "theta", "theta_weight", "theta_edges"):
         subset[key] = np.ascontiguousarray(inputs[key][chosen])
     return subset
 
 
 def require_bits(actual, expected):
-    """Compare float64 arrays including signed zero, after checking finiteness."""
+    """Compare float64 arrays including signed zero, after checking finiteness.
+
+    view(np.uint64) reinterprets the eight bytes of each float64 as an
+    unsigned integer without copying, so the equality below means
+    bit-for-bit identity. The usual float comparison would not do that:
+    == treats -0.0 and 0.0 as equal, and they differ in the sign bit.
+    """
     assert np.all(np.isfinite(actual))
     np.testing.assert_array_equal(actual.view(np.uint64), expected.view(np.uint64))
 
@@ -177,22 +143,9 @@ def test_selected_rows_keep_their_covariance(compiled, model, adapter_name, larg
     inputs = mixed_inputs(large_area=large_area)
     mean, terms = adapter.physical_covariance(model=model, inputs=inputs)
     selections = (
-        [
-            1,
-            5,
-            7,
-        ],
-        [
-            0,
-            2,
-            4,
-        ],
-        [
-            0,
-            1,
-            4,
-            7,
-        ],
+        [1, 5, 7],
+        [0, 2, 4],
+        [0, 1, 4, 7],
     )
     assert terms[2, 1, 1] != 0.0
     assert terms[2, 5, 5] != terms[2, 1, 1]
@@ -228,11 +181,7 @@ def test_contractions_keep_bits_across_worker_counts(
     compiled.set_omp_threads(nthreads=1)
     expected = adapter.physical_covariance(model=model, inputs=inputs)
     try:
-        for workers in (
-            2,
-            4,
-            1,
-        ):
+        for workers in (2, 4, 1):
             compiled.set_omp_threads(nthreads=workers)
             actual = adapter.physical_covariance(model=model, inputs=inputs)
             for value, reference in zip(actual, expected):

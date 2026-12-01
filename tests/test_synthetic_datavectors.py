@@ -11,6 +11,11 @@ without rerunning that script, the vectors are out of date and the
 fiducial chi2 is no longer zero. A failure therefore means: find the
 change that moved the mean and, when it is deliberate, rerun
 scripts/make_synthetic_datavectors.py.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_synthetic_datavectors.py
 """
 
 from pathlib import Path

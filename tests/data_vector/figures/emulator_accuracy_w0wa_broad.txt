@@ -1,0 +1,9 @@
+42/50 pass delta_chi2 < 1.0; 0 nonfinite
+median=0.0149974097; maximum=27417.0086
+delta_chi2 < 0.2: 39/50
+delta_chi2 < 0.5: 40/50
+delta_chi2 < 1.0: 42/50
+delta_chi2 < 4.0: 43/50
+delta_chi2 >= 4: 7/50
+Focused comparison: 25 points; see local/summary.txt.
+Saved approximate Joint 2PCF + Map³ Fisher reference at ordinary comparison accuracy.

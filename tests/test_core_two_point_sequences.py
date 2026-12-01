@@ -12,8 +12,14 @@ checks establish restoration, not a converged survey prediction. A tiny
 constant baryon suppression file is generated only to verify that a
 contamination loaded earlier in the same process is removed; it is not a
 feedback model.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_core_two_point_sequences.py
 """
 
+import importlib.util
 import os
 from pathlib import Path
 import subprocess
@@ -21,6 +27,34 @@ import sys
 
 import numpy as np
 import pytest
+
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -146,7 +180,8 @@ def child_calculation(case, destination):
         record(result=result, prefix="reference",
                spectra=two_point_spectra(**second, **physical_inputs(nbin=3)))
     elif case == "fresh2":
-        record(result=result, prefix="reference", spectra=two_point_spectra(**first, **arguments))
+        record(result=result, prefix="reference",
+               spectra=two_point_spectra(**first, **arguments))
     else:
         original = two_point_spectra(**first, **arguments)
         record(result=result, prefix="before", spectra=original)
@@ -159,7 +194,8 @@ def child_calculation(case, destination):
                         context="old E output")
             assert_bits(actual=original[1], expected=result["before_b"],
                         context="old B output")
-            record(result=result, prefix="after", spectra=two_point_spectra(**first, **arguments))
+            record(result=result, prefix="after",
+                   spectra=two_point_spectra(**first, **arguments))
             record(result=result, prefix="other_again",
                    spectra=two_point_spectra(**second, **physical_inputs(nbin=3)))
         elif case == "selectors":
@@ -184,13 +220,15 @@ def child_calculation(case, destination):
             core.set_nuisance_shear_photoz(bias=np.array([0.04, -0.03]))
             core.set_nuisance_shear_calib(M=np.array([0.2, -0.1]))
             core.set_omp_threads(n=2)
-            record(result=result, prefix="after", spectra=two_point_spectra(**first, **arguments))
+            record(result=result, prefix="after",
+                   spectra=two_point_spectra(**first, **arguments))
         elif case == "half_state":
             # Even a count change without a corresponding n(z) install must
             # not make a subsequent adapter read old arrays with new sizes.
             core.init_source_sample_size(Ntomo=4)
             core.init_lens_sample_size(Ntomo=2)
-            record(result=result, prefix="after", spectra=two_point_spectra(**first, **arguments))
+            record(result=result, prefix="after",
+                   spectra=two_point_spectra(**first, **arguments))
             # A hidden accuracy baseline can also be captured from a raw
             # partial setup. Resetting before the adapter's own boost avoids
             # silently inheriting this unrelated coarse-node count.
@@ -210,7 +248,8 @@ def child_calculation(case, destination):
                 bins=arguments["bins"],
             )
             record(result=result, prefix="changed", spectra=raw)
-            record(result=result, prefix="after", spectra=two_point_spectra(**first, **arguments))
+            record(result=result, prefix="after",
+                   spectra=two_point_spectra(**first, **arguments))
         else:
             raise ValueError("Unknown core sequence: " + case)
     np.savez(file=destination, **result)
@@ -222,9 +261,8 @@ def run_child(case, directory):
         pytest.skip("Existing DES Y3 extension is required for this integration test.")
     destination = directory / (case + ".npz")
     environment = dict(os.environ)
-    for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS",
-                 "VECLIB_MAXIMUM_THREADS"):
-        environment[name] = "1"
+    u.serial_blas(environment)
+    environment["OMP_NUM_THREADS"] = "1"
     process = subprocess.run(
         args=[sys.executable, "-B", str(Path(__file__)), case, str(destination)],
         env=environment,

@@ -5,6 +5,11 @@ instead integrates the defining angular function with a fixed Gauss rule.
 It tests geometry only: no cosmology, bispectrum or aperture mean is built.
 The tolerance uses the natural 4*pi**2 scale, including coefficients that
 are exactly zero; it is not a fractional error bound for tiny coefficients.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_coupling_high_orders.py
 """
 
 import numpy as np

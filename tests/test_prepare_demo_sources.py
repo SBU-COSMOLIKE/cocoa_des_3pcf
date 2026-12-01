@@ -6,14 +6,43 @@ samples are clipped to zero, and each curve is divided by its remaining
 the notebook marks with persistent cell IDs, compare hand-integrated areas
 and reproduce the bundled source samples. They do not run its Cobaya
 model, Fisher derivatives or any maps.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_prepare_demo_sources.py
 """
 
-import json
+import importlib.util
+import os
 from pathlib import Path
+import sys
 
 import numpy as np
 import pytest
 from astropy.io import fits
+
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -29,13 +58,8 @@ def run_cell(identity, namespace):
     Returns:
       nothing; results remain in namespace as in a notebook kernel.
     """
-    notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
-    for cell in notebook["cells"]:
-        if cell.get("id") == identity:
-            source = "".join(cell["source"])
-            exec(compile(source, str(NOTEBOOK) + ":" + identity, "exec"), namespace)
-            return
-    raise AssertionError("Missing source-processing cell: " + identity)
+    source = u.notebook_cell(filename=NOTEBOOK.name, identifier=identity)
+    exec(compile(source, str(NOTEBOOK) + ":" + identity, "exec"), namespace)
 
 
 def toy_inputs():

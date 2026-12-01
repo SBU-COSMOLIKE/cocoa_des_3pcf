@@ -6,24 +6,49 @@ powers are amplified. A universal relative tolerance near machine epsilon
 therefore does not describe this test. Instead, reconstruct F2 independently
 with 80 decimal digits from each route's actual power values and propagate
 the measured power difference through that same physical equation.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s ./projects/des_3pcf/tests/data_vector/test_bihalofit_squeezed.py
 """
-
-from test_bihalofit_python import retired_matter
-
-
-from theory.bihalofit.variance import reference_physics_model
 
 from decimal import Decimal, localcontext
 import hashlib
+import importlib.util
 import json
+import os
 from pathlib import Path
+import sys
 
 import numpy as np
 import pytest
 
 from theory.bihalofit.model import BiHalofit
-from studies.bihalofit_refinement import pin_inputs
-from test_bihalofit_python import comparison_inputs
+from theory.bihalofit.variance import reference_physics_model
+
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 def squeezed_queries():
@@ -97,7 +122,7 @@ def propagated_power_error(kernels, actual, reference):
 @pytest.mark.parametrize("source_readers", [False, True])
 def test_nonzero_gap_squeezed_conditioning(compiled, tmp_path, source_readers):
     """Keep the tight ordinary gate; explain this conditioned stress case."""
-    native, supplied = comparison_inputs(source_readers=source_readers)
+    native, supplied = u.comparison_inputs(source_readers=source_readers)
     sides, coordinates = squeezed_queries()
     redshift = np.full(shape=sides.shape[0], fill_value=0.7)
     dictionaries = {
@@ -106,13 +131,16 @@ def test_nonzero_gap_squeezed_conditioning(compiled, tmp_path, source_readers):
         "query": {"sides": sides, "z": redshift, "coordinates": coordinates},
     }
     path = tmp_path / "frozen_inputs.npz"
-    loaded = pin_inputs(path=path, dictionaries=dictionaries, numpy=np)
+    loaded = u.pin_inputs(path=path, dictionaries=dictionaries, numpy=np)
     native = loaded["native"]
     supplied = loaded["supplied"]
     sides = loaded["query"]["sides"]
     redshift = loaded["query"]["z"]
     python = BiHalofit(**supplied, source_readers=source_readers)
     reference = reference_physics_model(factory=compiled.PhysicsModel, **native)
+    # python._linear and python._growth are the model's private readers.
+    # Reading them pins the exact interpolated powers this route
+    # consumed, which the error propagation below needs.
     actual_power = np.exp(python._linear.read(
         coordinates=np.log(sides), endpoint_power=True))
     growth = python._growth.read(coordinates=redshift)
@@ -134,7 +162,7 @@ def test_nonzero_gap_squeezed_conditioning(compiled, tmp_path, source_readers):
         actual = python.evaluate(k1=sides[:, 0], k2=sides[:, 1],
                                  k3=sides[:, 2], z=redshift,
                                  component=component)
-        expected = retired_matter(case=f"squeezed_{int(source_readers)}",
+        expected = u.retired_matter(case=f"squeezed_{int(source_readers)}",
                                    component=component)
         assert np.all(np.isfinite(actual))
         assert np.all(np.isfinite(expected))

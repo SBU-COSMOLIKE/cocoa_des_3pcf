@@ -1,8 +1,28 @@
-"""Check the known-component PME without requiring a cosmological simulation.
+"""Check the known-component precision expansion on small explicit matrices.
 
-Noncommuting covariances separate the two ordered cross products in Eq12.
-The stochastic check compares an ensemble mean with the analytic truncated
-series; it never mistakes a finite Taylor polynomial for the exact inverse.
+PME (precision matrix expansion) approximates the inverse of a covariance
+C = A + B, with A known analytically and B estimated from simulations, by
+a truncated series in the small residual instead of inverting the noisy
+sum. The known-component form expands around the analytic A plus a model
+of B, and subtracts the Wishart sampling bias of the estimated part (the
+estimated B of independent Gaussian simulations follows a Wishart
+distribution, whose mean inverse is biased).
+
+The test matrices are 3x3 with hand-chosen entries whose products do not
+commute, so the two ordered cross products of the second-order correction
+are distinguished; a symmetric mistake could not pass. The stochastic
+check compares an ensemble mean with the analytic truncated series; it
+never mistakes a finite Taylor polynomial for the exact inverse.
+
+Passing means the component expansion reduces to the whole-covariance
+estimator when the model carries everything, reproduces the hand-expanded
+second order, matches the Gaussian ensemble in expectation, and refuses
+an indefinite component.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_precision_components.py
 """
 
 import numpy as np
@@ -30,7 +50,12 @@ def component_example():
 
 
 def test_component_pme_reduces_to_whole_covariance_estimator():
-    """A=0 and Bm=M must give the existing full-Wishart polynomial."""
+    """Reduce to the whole-covariance estimator when the model carries all of C.
+
+    With no known part (the component model equals the full model), the
+    known-component expansion must give exactly the existing
+    whole-covariance polynomial of precision_expansion.
+    """
     known, baseline, component = component_example()
     model = known + baseline
     for order in (1, 2):
@@ -41,11 +66,18 @@ def test_component_pme_reduces_to_whole_covariance_estimator():
         expected, _ = precision_expansion(
             analytic=model, sample=component, independent_count=7, order=order,
         )
-        np.testing.assert_allclose(actual, expected, rtol=2e-14, atol=1e-15)
+        np.testing.assert_allclose(actual, expected, rtol=2.0e-14, atol=1.0e-15)
 
 
-def test_component_pme_noncommuting_eq12_and_infinite_sample_limit():
-    """Compute Eq12 in original units, without reusing the whitened formula."""
+def test_component_pme_noncommuting_cross_products_and_infinite_sample_limit():
+    """Hand-expand the second-order correction in original units.
+
+    The expected value writes out the ordered cross products of the
+    second-order known-component correction directly, without reusing the
+    library's whitened formula, so an order swap in the implementation
+    would be caught. The huge-count case must approach the
+    infinite-sample limit, where the Wishart bias term vanishes.
+    """
     known, baseline, component = component_example()
     model = known + baseline
     inverse = np.linalg.inv(model)
@@ -65,11 +97,11 @@ def test_component_pme_noncommuting_eq12_and_infinite_sample_limit():
             analytic=model, component_model=baseline,
             component_sample=component, independent_count=count,
         )
-        np.testing.assert_allclose(actual, expected, rtol=2e-14, atol=1e-15)
+        np.testing.assert_allclose(actual, expected, rtol=2.0e-14, atol=1.0e-15)
     residual = component - baseline
     limit = inverse - inverse @ residual @ inverse
     limit += inverse @ residual @ inverse @ residual @ inverse
-    np.testing.assert_allclose(actual, limit, rtol=2e-12, atol=1e-13)
+    np.testing.assert_allclose(actual, limit, rtol=2.0e-12, atol=1.0e-13)
     assert not np.allclose(limit, np.linalg.inv(known + component))
 
 

@@ -1,41 +1,75 @@
 """Test the quarter-step cells of the ordinary Fisher accuracy notebook.
 
-Polynomial means supply exact derivatives without a physical solver. The tests
-execute the notebook's actual array operations, including retention of already
-computed stencil nodes and the two new predictions per parameter. No study
-launcher, configuration adapter, native calculation or notebook run is needed.
+EXAMPLE_FISHER_ACCURACY.ipynb refines Fisher derivatives by shrinking the
+five-point stencil step. A stencil is the set of five model evaluations
+at center - 2h, center - h, center, center + h and center + 2h along one
+parameter, combined into one derivative. The notebook retains the nodes
+it has already computed ("retention"), so its quarter-step pass needs
+exactly two new predictions per parameter, the inner pair at
+center -+ h/4.
+
+The tests execute the notebook's actual cells, selected by their
+persistent cell IDs (the "id" field saved in the .ipynb JSON, stable
+across edits to the cell's code), so no kernel, Cobaya model or native
+calculation starts. Polynomial means supply exact derivatives, so every
+expected value is known and the only tolerance is rounding.
+
+Passing means the retention cell reuses cached nodes without evaluating
+the mean, the quarter-step cell adds exactly two predictions per
+parameter and reproduces the exact polynomial derivatives, inconsistent
+retained values are refused, and the projection and block cells agree
+with independent matrix contractions.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_full_smaller_step_study.py
 """
 
 import ast
-import json
-from pathlib import Path
+import importlib.util
+import os
+import sys
 
 import numpy as np
 import pytest
 
 from cosmolike_notebook_utils import fisher as cnu
 
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
+
 
 # The teaching notebook owns these calculations; tests read its code directly.
-NOTEBOOK = Path(__file__).resolve().parents[1] / "EXAMPLE_FISHER_ACCURACY.ipynb"
+NOTEBOOK = "EXAMPLE_FISHER_ACCURACY.ipynb"
 
 
 def notebook_cell(identifier):
-    """Return the named code cell without executing other notebook sections.
+    """Return the source of one identified code cell of the accuracy notebook.
 
     Arguments:
       identifier = stable notebook cell ID identifying the operation under test.
-    Returns:
-      Python source of that cell.
-    Raises:
-      AssertionError if the cell is absent or is not Python code.
     """
-    notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
-    for cell in notebook["cells"]:
-        if cell["id"] == identifier:
-            assert cell["cell_type"] == "code"
-            return "".join(cell["source"])
-    raise AssertionError("The accuracy notebook lacks cell " + identifier)
+    return u.notebook_cell(filename=NOTEBOOK, identifier=identifier)
 
 
 def polynomial_mean(parameters):
@@ -84,34 +118,17 @@ def retained_inputs():
         "refined_h": first,
         "refined_h2": second,
     }
-    # Execute only the retention assignments and loop from the full-refinement
-    # cell. The surrounding Cobaya model creation and physical derivatives
-    # are not executed.
-    notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
-    retention = []
-    for cell in notebook["cells"]:
-        source = "".join(cell["source"])
-        if cell["cell_type"] != "code" or "refined_stencils_h2 =" not in source:
-            continue
-        tree = ast.parse(source=source)
-        for node in tree.body:
-            if not isinstance(node, ast.Try):
-                continue
-            recording = False
-            for statement in node.body:
-                if isinstance(statement, ast.Assign):
-                    name = ast.unparse(statement.targets[0])
-                    if name == "refined_stencils_h2":
-                        recording = True
-                    if name == "projection_settings":
-                        recording = False
-                if recording:
-                    retention.append(statement)
-    assert retention  # Both original and half-step nodes are retained.
+    # Execute the notebook's retention cell. The Cobaya model creation and
+    # physical derivatives of the full-refinement cell are not executed.
+    # exec runs the cell with namespace as its globals, as a notebook
+    # kernel would, so every name the cell assigns lands in namespace.
     before = len(predict.values)
-    module = ast.Module(body=retention, type_ignores=[])
-    exec(compile(module, filename=str(NOTEBOOK), mode="exec"), namespace)
-    assert len(predict.values) == before
+    source = notebook_cell(identifier="fisher-retain-stencils")
+    exec(compile(source, filename=NOTEBOOK, mode="exec"), namespace)
+    assert len(predict.values) == before, (
+        "The retention cell evaluated new means; it must reuse cached nodes.")
+    for name in ("refined_stencils_h2", "refined_stencils_h"):
+        assert name in namespace, f"The retention cell no longer assigns {name}."
     return namespace
 
 
@@ -156,7 +173,9 @@ def test_quarter_step_uses_only_two_new_means_per_parameter():
     assert namespace["new_predictions"] == 2 * len(namespace["names"])
     assert len(calls) == namespace["new_predictions"]
     np.testing.assert_array_equal(x=namespace["refined_stencils_h2"], y=old_stencils)
-    np.testing.assert_array_equal(x=namespace["refined_coordinates_h2"], y=old_coordinates)
+    np.testing.assert_array_equal(
+        x=namespace["refined_coordinates_h2"], y=old_coordinates,
+    )
     np.testing.assert_array_equal(
         x=namespace["quarter_stencils"][:, 0],
         y=old_stencils[:, 1],
@@ -332,7 +351,7 @@ def test_projection_and_block_cells_keep_the_full_covariance():
         expected = np.linalg.inv(full_inverse[:2, :2])
         np.testing.assert_allclose(
             namespace["effective_information"][label], expected,
-            rtol=1e-12, atol=1e-12,
+            rtol=1.0e-12, atol=1.0e-12,
         )
         metrics = namespace["projection_metrics"][label]
         np.testing.assert_allclose(metrics["fom_qr"], metrics["fom_inverse"])
@@ -347,7 +366,7 @@ def test_projection_and_block_cells_keep_the_full_covariance():
     # The fitted nuisance shifts must leave a response orthogonal to their span.
     np.testing.assert_allclose(
         namespace["current"][:, 2:].T @ namespace["response"],
-        np.zeros(2), atol=1e-14,
+        np.zeros(2), atol=1.0e-14,
     )
     exec(notebook_cell(identifier="fisher-block-substitutions"), namespace)
     fine = namespace["refined_h2"]
@@ -374,14 +393,8 @@ def test_study_cells_bind_to_shared_public_apis():
     import inspect
     from cobaya.model import get_model
 
-    notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
-    for cell in notebook["cells"]:
-        if cell["cell_type"] != "code":
-            continue
-        source = "\n".join(
-            line for line in "".join(cell["source"]).splitlines()
-            if not line.startswith("%")
-        )
+    checked_calls = 0
+    for source in u.notebook_code_cells(filename=NOTEBOOK):
         for node in ast.walk(ast.parse(source)):
             if not isinstance(node, ast.Call):
                 continue
@@ -392,9 +405,15 @@ def test_study_cells_bind_to_shared_public_apis():
                     and isinstance(node.func.value, ast.Name)
                     and node.func.value.id == "cnu"):
                 function = getattr(cnu, node.func.attr)
-            if function is not None:
-                assert all(keyword.arg is not None for keyword in node.keywords)
-                inspect.signature(function).bind(
-                    *[None for _ in node.args],
-                    **{keyword.arg: None for keyword in node.keywords},
-                )
+            if function is None:
+                continue
+            positional = [None] * len(node.args)
+            keywords = {}
+            for keyword in node.keywords:
+                assert keyword.arg is not None, (
+                    f"A **mapping argument at line {node.lineno} hides its keywords.")
+                keywords[keyword.arg] = None
+            inspect.signature(function).bind(*positional, **keywords)
+            checked_calls += 1
+    assert checked_calls > 0, (
+        f"No cnu.* or get_model call found in {NOTEBOOK}; nothing was checked.")

@@ -37,6 +37,7 @@ def init_two_point(
     core.init_IA(ia_model=1, ia_redshift_evolution=3, ia_code=0)
     core.reset_bary_struct()
 
+
 def two_point_spectra(
     parameters, tables, metadata, ia, ell, bins,
     core, nbin, threads=1, interpolation_type=0, accuracy_boost=1.0,
@@ -48,6 +49,29 @@ def two_point_spectra(
     include photo-z shifts, so the core's shift is zero here. The existing
     CFASTPT calculation supplies the TATT E/B spectra; no duplicate loops
     are calculated in Python.
+
+    Arguments:
+      parameters = scalar cosmology values; h and omega_b are read here,
+          and mnu > 0 requires metadata to record omega_nu_h2.
+      tables = theory tables (k, z, p_linear[z,k], p_nonlinear, growth,
+          chi, sources, and p_linear_cb for massive neutrinos); copied
+          by owned_tables before C sees them.
+      metadata = recorded table facts: omega_nu_h2 and the
+          paired_feedback_amplitude the nonlinear table was built with.
+      ia = intrinsic-alignment amplitudes (a1, eta1, a2, eta2, bta) and
+          feedback_amplitude; missing names default to zero.
+      ell = multipoles at which the spectra are read.
+      bins = (i, j) source-bin pairs, one row per requested spectrum.
+      core, nbin = the ordinary-core binding and its source-bin count.
+      threads = OpenMP workers for the core calculation.
+      interpolation_type, accuracy_boost, integration_accuracy,
+      fpt_internal_boost, ell_internal = the numerical controls of
+          init_two_point, passed through unchanged.
+    Returns:
+      the (E, B) spectrum rows of core_power_rows, one row per bin pair.
+    Raises:
+      ValueError before any core install when the tables, the feedback
+      amplitudes or the source grid are inconsistent.
     """
 
     # owned_tables returns C-contiguous float64 copies, so later edits of
@@ -128,6 +152,7 @@ def two_point_spectra(
     core.set_omp_threads(n=threads)
     return core_power_rows(core=core, ell=ell, bins=bins)
 
+
 def check_bispectrum(baseline, tables=None):
     """Check the theory arrays before sending them to the C projection.
 
@@ -146,29 +171,40 @@ def check_bispectrum(baseline, tables=None):
         if (not isinstance(values, np.ndarray) or values.dtype != np.float64
                 or values.ndim != 1 or not values.flags.c_contiguous
                 or not np.all(np.isfinite(values))):
-            raise ValueError(f"Bispectrum {name} must be a finite float64 vector.")
+            raise ValueError(
+                f"Bispectrum {name} must be a finite C-contiguous float64 vector; "
+                f"received {type(values).__name__} "
+                f"dtype={getattr(values, 'dtype', None)} "
+                f"ndim={getattr(values, 'ndim', None)}.")
         if name != "log_bispectrum":
             if values.size < 4 or np.any(np.diff(values) <= 0.0):
-                raise ValueError(f"Bispectrum {name} needs four increasing nodes.")
+                raise ValueError(
+                    f"Bispectrum {name} needs four increasing nodes; it has "
+                    f"{values.size}.")
             regular = np.linspace(start=values[0], stop=values[-1], num=values.size)
             tolerance = 64.0 * np.finfo(float).eps * max(1.0, np.max(np.abs(values)))
             if not np.allclose(values, regular, rtol=0.0, atol=tolerance):
                 raise ValueError(f"Bispectrum {name} must be uniformly sampled.")
             size *= values.size
     if native["log_bispectrum"].size != size:
-        raise ValueError("Bispectrum values disagree with the four axis sizes.")
+        raise ValueError(
+            f"Bispectrum has {native['log_bispectrum'].size} values; "
+            f"the four axes need {size}.")
     if (native["z"][0] < 0.0 or native["logu"][-1] > 0.0
             or native["v"][0] < 0.0 or native["v"][-1] > 1.0):
         raise ValueError("Bispectrum requires z>=0, logu<=0 and v in [0,1].")
     boost = native["boost"]
     if (not np.isfinite(boost) or boost < 1 or boost != int(boost)
             or native["clamp"] not in (0, 1)):
-        raise ValueError("Bispectrum boost must be a positive integer; clamp is 0 or 1.")
+        raise ValueError(
+            "Bispectrum boost must be a positive integer; clamp is 0 or 1. "
+            f"Received boost={boost}, clamp={native['clamp']}.")
     if tables is not None and baseline.get("background_z") is not None:
         if (not np.array_equal(baseline["background_z"], tables["z"])
                 or not np.array_equal(baseline["background_omega_m_z"],
                                       tables["omega_m_z"])):
-            raise ValueError("Bispectrum and projection have different background arrays.")
+            raise ValueError(
+                "Bispectrum and projection have different background arrays.")
 
 
 def core_power_rows(core, ell, bins):

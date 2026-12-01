@@ -37,6 +37,7 @@ summary.json (settings, medians and checks).
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -47,12 +48,28 @@ import time
 
 import numpy as np
 
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
-# Thread-count variables of every linear-algebra (BLAS) library NumPy may
-# load. Each child sets all of them to 1, so only OpenMP threads vary and
-# the timing does not depend on which BLAS is installed.
-BLAS = ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS",
-        "BLIS_NUM_THREADS", "NUMEXPR_NUM_THREADS")
 
 # The Cobaya name of the project likelihood in every numbered example.
 LIKELIHOOD = "des_3pcf.joint_shear"
@@ -201,8 +218,10 @@ def summary(arguments):
                 or vectors.shape[0] != arguments.npoints or not vectors.shape[1]
                 or not np.all(np.isfinite(vectors))):
             raise ValueError(f"{threads} threads: invalid or nonfinite data vectors.")
-        if (not np.all(np.isfinite(record["spent"])) or np.any(record["spent"] < 0)
-                or not np.all(np.isfinite(record["full"])) or np.any(record["full"] <= 0)):
+        spent = record["spent"]
+        full = record["full"]
+        if (not np.all(np.isfinite(spent)) or np.any(spent < 0)
+                or not np.all(np.isfinite(full)) or np.any(full <= 0)):
             raise ValueError(f"{threads} threads: invalid component or elapsed times.")
         for index in range(1, vectors.shape[0]):
             if np.array_equal(vectors[index], vectors[index - 1]):
@@ -213,7 +232,8 @@ def summary(arguments):
         scale = np.max(np.abs(reference), axis=1)
         difference = np.max(np.abs(vectors - reference), axis=1)
         if np.any((scale == 0) & (difference != 0)):
-            raise ValueError(f"{threads} threads: nonzero prediction for a zero reference.")
+            raise ValueError(
+                f"{threads} threads: nonzero prediction for a zero reference.")
         change = np.divide(difference, scale, out=np.zeros_like(scale), where=scale > 0)
         agreement[threads] = float(np.max(change))
         if agreement[threads] > arguments.tolerance:
@@ -253,7 +273,8 @@ def summary(arguments):
                     "processor": platform.processor(),
                     "cpu_count": os.cpu_count()},
     }
-    (arguments.output / "summary.json").write_text(json.dumps(result, indent=2, allow_nan=False))
+    text = json.dumps(result, indent=2, allow_nan=False)
+    (arguments.output / "summary.json").write_text(text)
     return result
 
 
@@ -275,9 +296,10 @@ def main(argv=None):
     # One fresh process per thread count; BLAS stays at one thread.
     # ----------------------------------------------------------------------
     for threads in arguments.threads:
+        # Each child sets every BLAS library to one thread, so only OpenMP
+        # threads vary and the timing does not depend on the BLAS installed.
         environment = dict(os.environ, OMP_NUM_THREADS=str(threads))
-        for name in BLAS:
-            environment[name] = "1"
+        u.serial_blas(environment)
         command = [sys.executable, "-B", str(Path(__file__).resolve()),
                    "--yaml", str(arguments.yaml),
                    "--output", str(arguments.output),

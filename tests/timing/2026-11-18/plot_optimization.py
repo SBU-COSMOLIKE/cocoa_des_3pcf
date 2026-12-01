@@ -37,8 +37,8 @@ matplotlib.use('Agg')
 from matplotlib import pyplot as plt
 
 
-# Figure style of the whole notebook: the shared plotting functions never change
-# rcParams, so these lines set every font, tick and grid default.
+# House figure style. This script is self-contained and calls no shared
+# plotting function, so these lines set every font, tick and grid default.
 matplotlib.rcParams['mathtext.fontset'] = 'stix'
 matplotlib.rcParams['font.family'] = 'STIXGeneral'
 matplotlib.rcParams['mathtext.rm'] = 'Bitstream Vera Sans'
@@ -79,22 +79,14 @@ def read_series(records, kind):
     for record in records:
         if not isinstance(record, dict):
             raise ValueError("Every timing series must be a JSON object.")
-        for name in (
-            "label",
-            "case",
-            "variant",
-        ):
+        for name in ("label", "case", "variant"):
             value = record.get(name)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"Series {name} must be a nonempty string.")
         if record["variant"] not in ("original", "optimized"):
             raise ValueError("variant must be original or optimized.")
         thread_values = record.get("threads")
-        expected_threads = [
-            1,
-            4,
-            8,
-        ]
+        expected_threads = [1, 4, 8]
         if thread_values != expected_threads:
             raise ValueError(
                 "Each series needs threads=[1,4,8], in that order."
@@ -281,11 +273,7 @@ def draw_figure(series, kind):
     """
     figure, axes = plt.subplots(nrows=1, ncols=2, figsize=(14.5, 5.7))
     figure.subplots_adjust(left=0.09, right=0.99, bottom=0.19, wspace=0.34)
-    threads = np.asarray([
-        1.0,
-        4.0,
-        8.0,
-    ])
+    threads = np.asarray([1.0, 4.0, 8.0])
     offsets = np.linspace(start=-0.24, stop=0.24, num=len(series))
     jitter = np.linspace(start=-0.045, stop=0.045, num=10)
     maxima = np.zeros(2)
@@ -356,11 +344,7 @@ def draw_figure(series, kind):
             raise ValueError("Plotting range overflows; check the time units.")
         axis.set_xlim(left=0.55, right=8.45)
         axis.set_ylim(bottom=0.0, top=upper)
-        axis.set_xticks(ticks=threads, labels=[
-            "1",
-            "4",
-            "8",
-        ])
+        axis.set_xticks(ticks=threads, labels=["1", "4", "8"])
         axis.set_ylabel(ylabel=axis_labels[index], fontsize=24, labelpad=8)
         axis.tick_params(axis="x", labelsize=22)
         axis.tick_params(axis="y", labelsize=19)
@@ -452,16 +436,8 @@ def plot_optimization(input_path, mean_output, covariance_output):
     )
     result = {}
     requests = (
-        (
-            "mean",
-            means,
-            mean_paths,
-        ),
-        (
-            "covariance",
-            covariance,
-            covariance_paths,
-        ),
+        ("mean", means, mean_paths),
+        ("covariance", covariance, covariance_paths),
     )
     for kind, series, paths in requests:
         figure = draw_figure(series=series, kind=kind)

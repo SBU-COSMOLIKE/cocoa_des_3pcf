@@ -4,6 +4,10 @@ This checks component requirements, units, provider background arrays and
 cosmology-cache replacement. Its tiny bispectrum table is not an accuracy
 choice for a likelihood. The likelihood is a validating consumer that
 returns zero. No data vector, covariance, mask or timing study is involved.
+Run from activated Cocoa:
+
+    python projects/des_3pcf/tests/studies/bihalofit_cobaya_check.py \
+        --output <new folder> --threads 4
 """
 
 import argparse
@@ -15,7 +19,14 @@ import sys
 
 
 def consume_baseline(_self):
-    """Request products through the real provider, using no patched methods."""
+    """Request products through the real provider, using no patched methods.
+
+    The parameter name _self is Cobaya's mechanism for external
+    likelihood functions: Cobaya inspects the signature and, on finding
+    a parameter with exactly this name, passes the likelihood instance,
+    whose provider attribute reaches the theory products. The name is
+    the mechanism; renaming the parameter would break the call.
+    """
     baseline = _self.provider.get_matter_bispectrum()
     background = _self.provider.get_matter_bispectrum_background()
     if baseline["background_z"].shape != background["z"].shape:
@@ -32,7 +43,9 @@ def run(output, threads):
                  "NUMEXPR_NUM_THREADS"):
         os.environ[name] = "1"
     os.environ["OMP_NUM_THREADS"] = str(threads)
-    os.environ["OMP_THREAD_LIMIT"] = "6"
+    # The test environment allows at most four OpenMP workers
+    # (tests/README.md); OMP_THREAD_LIMIT caps every team in this process.
+    os.environ["OMP_THREAD_LIMIT"] = "4"
     os.environ["OMP_DYNAMIC"] = "FALSE"
     os.environ["COBAYA_NOMPI"] = "1"
     project = Path(__file__).resolve().parents[2]
@@ -94,23 +107,25 @@ def run(output, threads):
     arrays = {}
     with get_model(info_or_yaml_or_file=info) as model:
         requirements = model.theory[component].get_requirements()
-        assert requirements["Pk_interpolator"]["k_max"] == 5.0
+        kmax = requirements["Pk_interpolator"]["k_max"]
+        assert kmax == 5.0, f"BiHalofit requested P(k) to k_max = {kmax}, not 5.0"
         old = None
         first = None
         for label, amplitude in (("A", 2.1e-9), ("A_cached", 2.1e-9),
                                   ("B", 2.15e-9), ("A_restored", 2.1e-9)):
             loglike = model.loglike(params_values={"As": amplitude},
                                     return_derived=False)
-            assert loglike == 0.0
+            assert loglike == 0.0, f"{label}: the consumer returned {loglike}"
             baseline = model.provider.get_matter_bispectrum()
             if label == "A":
                 first = baseline
             elif label == "A_cached":
-                assert baseline is old
+                assert baseline is old, "the cached A evaluation rebuilt the table"
             elif label == "B":
-                assert baseline is not old
+                assert baseline is not old, "a new A_s reused the cached table"
                 assert not np.array_equal(baseline["native"]["log_bispectrum"],
-                                          old["native"]["log_bispectrum"])
+                                          old["native"]["log_bispectrum"]), (
+                    "a new A_s left the bispectrum table unchanged")
             else:
                 np.testing.assert_array_equal(
                     baseline["native"]["log_bispectrum"],
@@ -128,7 +143,7 @@ def run(output, threads):
             old = baseline
         wave, redshift, power = model.theory["camb"].get_Pk_grid(
             var_pair=("delta_tot", "delta_tot"), nonlinear=False)
-        assert wave[-1] < 10.0
+        assert wave[-1] < 10.0, f"CAMB returned P(k) up to k = {wave[-1]} 1/Mpc"
         arrays["physical_power_k"] = wave
         arrays["physical_power_z"] = redshift
         arrays["physical_power"] = power
@@ -160,6 +175,6 @@ def run(output, threads):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--threads", type=int, choices=range(1, 7), default=1)
+    parser.add_argument("--threads", type=int, choices=range(1, 5), default=1)
     options = parser.parse_args()
     run(output=options.output, threads=options.threads)

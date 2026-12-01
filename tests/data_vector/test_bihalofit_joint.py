@@ -1,13 +1,18 @@
 """Gate supplied B in a small fixed joint two/three-point covariance metric.
 
-The saved refinement study gives Delta chi2=0.0797234, 0.00622678 and
-1.62025e-5 for its coarse, medium and fine tables. The permanent fine-grid
-limit 5e-5 allows about three times that measured error; it is also much
-stricter than the group's 0.2 route-comparison ceiling. This is a controlled
-four-row integration regression, not a DES convergence declaration.
-"""
+The refinement study saved in tests/studies/results/
+bihalofit_refinement.json (its delta_chi2_internal entries) gives
+Delta chi2 = 0.0797234, 0.00622678 and 1.62025e-5 for its coarse,
+medium and fine tables. The permanent fine-grid limit 5e-5 allows about
+three times that measured error; it is also much stricter than the
+group's 0.2 route-comparison ceiling. This is a controlled four-row
+integration regression, not a DES convergence declaration.
 
-from theory.bihalofit.variance import reference_physics_model
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s ./projects/des_3pcf/tests/data_vector/test_bihalofit_joint.py
+"""
 
 import hashlib
 import json
@@ -16,6 +21,7 @@ from pathlib import Path
 import numpy as np
 
 from theory.bihalofit.model import BiHalofitProducer, input_hashes
+from theory.bihalofit.variance import reference_physics_model
 
 
 REFERENCE_DIRECTORY = Path(__file__).with_name("reference_bihalofit")
@@ -25,11 +31,13 @@ def test_supplied_full_mean_in_fixed_joint_covariance(compiled, tmp_path):
     """Refinement reduces the full joint error and leaves two-point rows fixed.
 
     Input arrays, synthetic data, summed covariance and the all-one mask
-    are committed binary fixtures. Their archive hashes are checked before
-    they are read. Thus changing a helper fixture cannot silently change
-    the scientific comparison or its metric. The full covariance includes
-    its two/three-point cross block; no diagonal approximation, ridge,
-    pseudoinverse or excluded row is permitted.
+    are committed binary archives (frozen_inputs.npz and
+    frozen_measurement.npz under reference_bihalofit/). Their hashes
+    are checked before they are read, so changing a helper input file
+    cannot silently change the scientific comparison or its metric.
+    The full covariance includes its two/three-point cross block; no
+    diagonal approximation, ridge, pseudoinverse or excluded row is
+    permitted.
     """
     manifest_path = REFERENCE_DIRECTORY / "manifest.json"
     manifest = json.loads(manifest_path.read_text())
@@ -66,7 +74,7 @@ def test_supplied_full_mean_in_fixed_joint_covariance(compiled, tmp_path):
     two_point_reference = None
     report = {
         "row_order": ["Map3", "xi+", "xi-", "Map2"],
-        "scope": "controlled integration fixture, not survey data",
+        "scope": "controlled integration input set, not survey data",
         "inputs_npz_sha256": hashlib.sha256(
             input_path.read_bytes()).hexdigest(),
         "measurement_npz_sha256": hashlib.sha256(
@@ -92,7 +100,8 @@ def test_supplied_full_mean_in_fixed_joint_covariance(compiled, tmp_path):
             del inputs[unused]
         inputs["omega_m_z"] = baseline["background_omega_m_z"]
         inputs["baseline"] = dict(baseline["native"])
-        model = reference_physics_model(factory=compiled.production.PhysicsModelWithBispectrum, **inputs)
+        factory = compiled.production.PhysicsModelWithBispectrum
+        model = reference_physics_model(factory=factory, **inputs)
         mean, unused_terms = compiled.production.physical_covariance(
             model=model, inputs=covariance_input)
         if two_point_reference is None:

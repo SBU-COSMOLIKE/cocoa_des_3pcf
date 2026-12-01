@@ -1,12 +1,23 @@
 """Check which expansion history the matter fit and halo covariance consume.
 
-Controlled backgrounds separate the pressureless H(z) identity from an exact
-provider table. They are component tests, not survey cosmologies. Old model
-owners must retain their fractions after inputs or core state change.
+Controlled backgrounds separate the pressureless H(z) identity from an
+exact provider table. They are component tests, not survey cosmologies.
+
+The matter fraction Omega_m(z) here is the fraction the covariance
+collapse threshold reads. A model object handed to Python owns a copy of
+its input tables, so it must keep returning its original Omega_m(z)
+values even after the process-global core inputs change under it; the
+A/B/A sequences below (install state A, then B, then A again; the final
+A must reproduce the first exactly) measure that ownership.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_background_fraction.py
 """
 
+import importlib.util
 import os
-from pathlib import Path
 import subprocess
 import sys
 
@@ -14,15 +25,35 @@ import numpy as np
 import pytest
 
 from theory.bihalofit.variance import ReferenceVariance
-from data_vector.test_physics_model import physical_inputs
-from test_supplied_baseline import install_bridge, baseline_input
+
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 @pytest.mark.parametrize("source_readers", [False, True])
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
 def test_expansion_history_sets_pressureless_fraction(compiled, source_readers, adapter):
     """E(z)=1+z gives the exactly linear fraction Omega_m0*(1+z)."""
-    inputs = physical_inputs()
+    inputs = u.physical_inputs()
     inputs["source_readers"] = source_readers
     redshift = inputs["z"]
     inputs["chi"] = 2997.92458 * np.log1p(redshift)
@@ -33,7 +64,7 @@ def test_expansion_history_sets_pressureless_fraction(compiled, source_readers, 
     fraction = inputs["omega_m"] * (1.0 + redshift)**3
     fraction /= (2997.92458 * inputs["dz_dchi"])**2
     model = binding.PhysicsModel(
-        **inputs, baseline=baseline_input(), omega_m_z=fraction,
+        **inputs, baseline=u.baseline_input(), omega_m_z=fraction,
     )
     query = np.linspace(start=0.0, stop=2.0, num=57)
     expected = inputs["omega_m"] * (1.0 + query)
@@ -46,7 +77,7 @@ def test_expansion_history_sets_pressureless_fraction(compiled, source_readers, 
     inputs["w0"] = -0.7
     inputs["wa"] = 0.4
     other = binding.PhysicsModel(
-        **inputs, baseline=baseline_input(), omega_m_z=fraction,
+        **inputs, baseline=u.baseline_input(), omega_m_z=fraction,
     )
     np.testing.assert_array_equal(
         x=model.background_matter_fraction(redshifts=query),
@@ -58,20 +89,26 @@ def test_expansion_history_sets_pressureless_fraction(compiled, source_readers, 
 def test_exact_fraction_is_owned_without_refitting_supplied_b(
     compiled, adapter,
 ):
-    """An explicit provider fraction overrides H(z), including on its own axis."""
-    inputs = physical_inputs()
+    """An explicit Omega_m(z) table wins over the fraction derived from H(z).
+
+    The table may come with its own redshift axis (omega_m_redshift);
+    the model must interpolate on that axis instead of refitting from
+    the stored expansion history, and must keep its own copy when the
+    caller later edits the array.
+    """
+    inputs = u.physical_inputs()
     fit, unused, record = ReferenceVariance().prepare(tables=inputs)
     axis = np.linspace(start=0.0, stop=2.0, num=17)
     fraction = 0.3 + 0.07 * axis
     binding = getattr(compiled, adapter)
     first = binding.PhysicsModel(
-        **inputs, baseline=baseline_input(), omega_m_z=fraction,
+        **inputs, baseline=u.baseline_input(), omega_m_z=fraction,
         omega_m_redshift=axis,
     )
     saved = fraction.copy()
     fraction += 0.2
     second = binding.PhysicsModel(
-        **inputs, baseline=baseline_input(), omega_m_z=fraction,
+        **inputs, baseline=u.baseline_input(), omega_m_z=fraction,
         omega_m_redshift=axis,
     )
     np.testing.assert_allclose(
@@ -98,19 +135,27 @@ def test_exact_fraction_is_owned_without_refitting_supplied_b(
 
 def test_bridge_fraction_replacement_clear_and_old_owner(compiled):
     """A/B/A, identical resends and clearing preserve the declared ownership."""
-    inputs = physical_inputs()
-    install_bridge(compiled=compiled, inputs=inputs, install_scalars=True)
+    inputs = u.physical_inputs()
+    u.install_bridge(compiled=compiled, inputs=inputs, install_scalars=True)
     core = compiled.core
     first_values = 0.3 + 0.07 * inputs["z"]
-    core.set_baseline_bispectrum(baseline=baseline_input(), sigma8=0.8, omega_m_z=first_values)
+    core.set_baseline_bispectrum(
+        baseline=u.baseline_input(), sigma8=0.8, omega_m_z=first_values
+    )
     first = core.model_from_core()
     first_result = first.background_matter_fraction(redshifts=inputs["z"])
-    core.set_baseline_bispectrum(baseline=baseline_input(), sigma8=0.8, omega_m_z=first_values.copy())
+    core.set_baseline_bispectrum(
+        baseline=u.baseline_input(), sigma8=0.8, omega_m_z=first_values.copy()
+    )
     assert core.model_from_core() is first
-    core.set_baseline_bispectrum(baseline=baseline_input(), sigma8=0.8, omega_m_z=first_values + 0.2)
+    core.set_baseline_bispectrum(
+        baseline=u.baseline_input(), sigma8=0.8, omega_m_z=first_values + 0.2
+    )
     second = core.model_from_core()
     assert second is not first
-    core.set_baseline_bispectrum(baseline=baseline_input(), sigma8=0.8, omega_m_z=first_values)
+    core.set_baseline_bispectrum(
+        baseline=u.baseline_input(), sigma8=0.8, omega_m_z=first_values
+    )
     restored = core.model_from_core()
     np.testing.assert_array_equal(
         x=restored.background_matter_fraction(redshifts=inputs["z"]),
@@ -124,32 +169,30 @@ def test_bridge_fraction_replacement_clear_and_old_owner(compiled):
     core.initial_setup()
 
 
-@pytest.mark.parametrize("case", ["stale", "massive", "shape", "axis"])
+@pytest.mark.parametrize("case", ["out_of_date", "massive", "shape", "axis"])
 def test_inconsistent_fraction_is_refused(compiled, case):
     """Reach the intended guard in a fresh process, including the neutrino case."""
-    project = Path(__file__).resolve().parents[1]
     environment = dict(os.environ)
     environment["PYTHONPATH"] = os.pathsep.join([
-        str(project.parents[1] / "external_modules/code/cosmolike_core"),
-        str(project / "interface"),
-        str(project / "scripts"),
-        str(project / "tests"),
-        str(project / "tests/data_vector"),
+        str(u.CORE_DIR),
+        str(u.INTERFACE_DIR),
+        str(u.PROJECT_DIR / "scripts"),
+        str(u.TESTS_DIR),
     ])
-    code = '''
-import sys
+    code = u.CHILD_HARNESS_IMPORT + '''
 import numpy as np
 import cosmolike_des_3pcf_interface as compiled
-from test_physics_model import physical_inputs
-from test_supplied_baseline import install_bridge, baseline_input
 from theory.bihalofit.variance import ReferenceVariance
-inputs = physical_inputs()
+inputs = u.physical_inputs()
 case = sys.argv[1]
-if case in ("stale", "massive"):
-    install_bridge(compiled=compiled, inputs=inputs, install_scalars=True)
+if case in ("out_of_date", "massive"):
+    u.install_bridge(compiled=compiled, inputs=inputs, install_scalars=True)
     core = compiled.core
-    if case == "stale":
-        core.set_baseline_bispectrum(baseline=baseline_input(), sigma8=0.8, omega_m_z=np.full(inputs["z"].size, 0.3))
+    if case == "out_of_date":
+        fraction = np.full(inputs["z"].size, 0.3)
+        core.set_baseline_bispectrum(
+            baseline=u.baseline_input(), sigma8=0.8, omega_m_z=fraction
+        )
     core.set_cosmological_parameters(
         omega_matter=0.31, omega_baryon=0.05, hubble=70.0,
         omega_nu_h2=0.001 if case == "massive" else 0.0,
@@ -161,11 +204,11 @@ else:
     if case == "shape":
         values = values[:-1]
         compiled.production.PhysicsModel(
-            **inputs, baseline=baseline_input(), omega_m_z=values,
+            **inputs, baseline=u.baseline_input(), omega_m_z=values,
         )
     else:
         compiled.production.PhysicsModel(
-            **inputs, baseline=baseline_input(), omega_m_z=values,
+            **inputs, baseline=u.baseline_input(), omega_m_z=values,
             omega_m_redshift=inputs["z"] + 0.01,
         )
 '''
@@ -174,11 +217,12 @@ else:
         capture_output=True, text=True, check=False, timeout=30,
     )
     expected = {
-        "stale": "supplied matter bispectrum is stale",
+        "out_of_date": "supplied matter bispectrum is out of date",
         "massive": "theory-supplied matter bispectrum",
         "shape": "Omega_m(z) must match its redshift axis",
         "axis": "Omega_m(z) must cover [0,zmax]",
     }
-    assert result.returncode != 0
-    assert expected[case] in result.stdout + result.stderr
-    assert "runtime error:" not in result.stderr
+    output = result.stdout + result.stderr
+    assert result.returncode != 0, output
+    assert expected[case] in output, output
+    assert "runtime error:" not in result.stderr, output

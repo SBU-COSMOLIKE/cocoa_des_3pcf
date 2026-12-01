@@ -13,6 +13,11 @@ first test checks that read against numpy's interpolation on synthetic
 responses, without Cobaya. The refusal tests build the real likelihood
 class. The last test runs CAMB and bfmt and compares the likelihood's read
 with bfmt evaluated directly at h * k.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_bfmt_suppression.py
 """
 
 import copy

@@ -3,6 +3,11 @@
 Each child process imports the built module and performs one small invalid
 call. Its failure must come from the component's input contract, rather
 than a missing import or a numerical result containing NaN or infinity.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_input_contracts.py
 """
 
 from pathlib import Path

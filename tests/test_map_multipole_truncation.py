@@ -25,6 +25,11 @@ Fisher derivatives, only of the mean at the fiducial.
 Every evaluation passes cached=False: Cobaya otherwise serves a
 revisited point from its state cache without calling logp, and
 last_datavector would still hold the previous point's vector.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s ./projects/des_3pcf/tests/test_map_multipole_truncation.py
 """
 
 from pathlib import Path

@@ -2,16 +2,30 @@
 
 The smooth spectra below are controlled test inputs, not a DES cosmology.
 They exercise the actual C preparation, power interpolation, matter fit,
-all 19 intrinsic-shape terms, and radial projection. The saved reference
-comes from the original Python files; it checks implementation agreement.
-Separate resolution studies are still required for survey predictions.
+all 19 intrinsic-shape terms, and radial projection.
+
+fastnc is the original public Python three-point code this project's C
+is a port of. The project never imports or runs it: the comparisons
+read reference_physics_fastnc.json, whose values were saved from
+fastnc at the source commit recorded inside the file. Agreement checks
+the implementation port; separate resolution studies are still
+required for survey predictions.
+
+A failure means the C preparation, an analytic limit or the pinned
+fastnc agreement broke; each assertion names its comparison.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s ./projects/des_3pcf/tests/data_vector/test_physics_model.py
 """
 
-from theory.bihalofit.variance import reference_physics_model, reference_bihalofit
-
 from decimal import Decimal, localcontext
+import importlib.util
 import json
+import os
 from pathlib import Path
+import sys
 
 import numpy as np
 import pytest
@@ -19,53 +33,33 @@ from scipy.integrate import simpson
 from scipy.interpolate import CubicSpline
 from scipy.special import eval_legendre
 
+from theory.bihalofit.variance import reference_physics_model, reference_bihalofit
+
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
+
 
 REFERENCE = Path(__file__).with_name("reference_physics_fastnc.json")
-
-
-def physical_inputs():
-    """Return deterministic h/Mpc, Mpc/h and growth-normalized tables.
-
-    Each source density vanishes at redshift zero. The nonlinear table
-    deliberately evolves differently from D squared: this lets a test
-    distinguish the source Pnl(k,0) D^2 rule from the optional full table.
-    """
-    k = np.geomspace(start=1.0e-5, stop=1.0e3, num=96)
-    redshift = np.linspace(start=0.0, stop=2.0, num=41)
-    linear = 2.0e4 * k / (1.0 + (k / 0.15) ** 2) ** 1.8
-    nonlinear0 = linear * (1.0 + (k / 0.35) ** 2) ** 0.22
-    nonlinear = nonlinear0[None, :] / (1.0 + redshift[:, None]) ** 2.4
-    distance = 3000.0 * redshift / (1.0 + 0.35 * redshift)
-    jacobian = (1.0 + 0.35 * redshift) ** 2 / 3000.0
-    sources = np.empty(shape=(2, redshift.size), dtype=np.float64)
-    sources[0] = redshift**2 * np.exp(-(redshift / 0.6) ** 1.5)
-    sources[1] = redshift**2 * np.exp(-(redshift / 0.95) ** 1.5)
-    return {
-        "k": k,
-        "p_linear0": linear,
-        "z": redshift,
-        "p_nonlinear": nonlinear,
-        "chi": distance,
-        "dz_dchi": jacobian,
-        "growth": 1.0 / (1.0 + redshift),
-        "sources": sources,
-        "omega_m": 0.3,
-        "omega_de": 0.7,
-        "w0": -1.0,
-        "wa": 0.0,
-        "ns": 0.965,
-        "sigma8": 0.8,
-        "los_z": np.linspace(start=0.005, stop=2.0, num=25),
-        "kernel_nz": 101,
-        "source_readers": True,
-        "table_boost": 8,
-    }
-
-
-@pytest.fixture(scope="module")
-def physical_model(compiled):
-    """Build one immutable toy model; parameter queries do not mutate it."""
-    return reference_physics_model(factory=compiled.PhysicsModel, **physical_inputs())
 
 
 def test_pinned_matter_and_all_alignment_components(physical_model):
@@ -78,7 +72,7 @@ def test_pinned_matter_and_all_alignment_components(physical_model):
     record = json.loads(REFERENCE.read_text())
     sides = np.asarray(record["sides"], dtype=np.float64)
     redshift = np.asarray(record["redshifts"], dtype=np.float64)
-    theory = reference_bihalofit(inputs=physical_inputs())
+    theory = reference_bihalofit(inputs=u.physical_inputs())
     for component in range(4):
         actual = theory.evaluate(k1=sides[:, 0], k2=sides[:, 1],
                                  k3=sides[:, 2], z=redshift, component=component)
@@ -86,6 +80,12 @@ def test_pinned_matter_and_all_alignment_components(physical_model):
         tolerance = 2.0e-10 if component == 1 else 2.0e-4
         np.testing.assert_allclose(actual, expected, rtol=tolerance, atol=0.0)
     for mode in (0, 1):
+        # c1rho is the dimensionless NLA normalization C_1 rho_crit.
+        # The interface default is 0.01389 (CosmoLike's structs.c and,
+        # for the 3PCF module, physics_3pcf.c); 0.0134 is the value
+        # hard-coded in fastnc's ia_bispectra.py, passed here only so
+        # the saved fastnc reference is reproduced in its own
+        # convention.
         parameters = dict(record["parameters"], c1rho=0.0134)
         parameters["power_mode"] = mode
         actual = physical_model.ia(
@@ -113,6 +113,9 @@ def test_pinned_matter_and_all_alignment_components(physical_model):
             k=sides[0].copy(), z=np.zeros(shape=3), mode=mode
         )
         ratio = 1.0 / (1.0 + parameters["zpivot"])
+        # C_1 and C_2 at z = 0 in fastnc's convention: c1rho = 0.0134,
+        # Omega_m = 0.3 of the toy inputs, and the factor 5 is the
+        # TATT C_2 normalization.
         c1 = -parameters["a1"] * ratio ** parameters["eta1"] * 0.0134 * 0.3
         c2 = parameters["a2"] * ratio ** parameters["eta2"] * 5 * 0.0134 * 0.3
         vertex = power[0] * power[1] * (c2 / 3 + parameters["bta"] * c1)
@@ -166,7 +169,7 @@ def test_tree_limit_and_sigma8_normalization(physical_model):
 
 def test_power_evolution_and_model_ownership(compiled, physical_model):
     """Queries distinguish the two nonlinear prescriptions and own tables."""
-    inputs = physical_inputs()
+    inputs = u.physical_inputs()
     wave = inputs["k"][[12, 35, 60, 80]].copy()
     redshift = inputs["z"][[0, 8, 20, 35]].copy()
     source = physical_model.power(k=wave, z=redshift, mode=1)
@@ -268,7 +271,7 @@ def test_radial_projection_and_multipole_definition(
 
 def test_notebook_layouts_and_baryon_factor(compiled, physical_model):
     """Notebook copies preserve columns, and TNG strength is affine in fb."""
-    inputs = physical_inputs()
+    inputs = u.physical_inputs()
     inputs["p_nonlinear"] = np.asfortranarray(inputs["p_nonlinear"])
     inputs["sources"] = np.asfortranarray(inputs["sources"])
     notebook = reference_physics_model(factory=compiled.physics_model_notebook, **inputs)
@@ -293,7 +296,7 @@ def test_analytic_source_kernel_and_nla_power(compiled):
     is exact. This checks the physical prefactor and the source integral,
     independently of the projected-bispectrum assembly test above.
     """
-    inputs = physical_inputs()
+    inputs = u.physical_inputs()
     redshift = inputs["z"]
     maximum = redshift[-1]
     inputs["chi"] = 3000.0 * redshift
@@ -311,6 +314,10 @@ def test_analytic_source_kernel_and_nla_power(compiled):
                                atol=1.0e-25)
     ell = np.asarray([150.0, 510.0])
     parameters = {"a1": 0.6, "eta1": 0.0}
+    # The NLA coefficient is C_1(z) = -a1 (C_1 rho_crit) Omega_m / D(z),
+    # here with the toy growth D(z) = 1/(1+z) and eta1 = 0. No c1rho is
+    # passed, so the interface default C_1 rho_crit = 0.01389 applies
+    # (CosmoLike's structs.c; physics_3pcf.c for the 3PCF module).
     c1 = -0.6 * 0.01389 * inputs["omega_m"] * (1.0 + radial["z"])
     # The historical NLA grid starts at the positive LOS lower boundary.
     # Its sampled source normalization therefore omits [0,zmin].
@@ -396,7 +403,7 @@ def test_uniform_production_reader_refinement(compiled):
     error within the chosen interpolant, not differences between boundary
     conditions. The separate fastnc checks retain their pinned tolerances.
     """
-    inputs = physical_inputs()
+    inputs = u.physical_inputs()
     inputs["source_readers"] = False
     inputs["table_boost"] = 2
     coarse = reference_physics_model(factory=compiled.PhysicsModel, **inputs)
@@ -423,31 +430,6 @@ def test_uniform_production_reader_refinement(compiled):
     assert fine_error < 3.0e-4
 
 
-def compact_grid_settings(reference_mode):
-    """Small explicit grids exercise the machinery without a survey run."""
-    return {
-        "ell_min": 10.0,
-        "ell_max": 1.0e5,
-        "nr": 8,
-        "nu": 9,
-        "nv": 8,
-        "np": 8,
-        "npu_log": 3,
-        "npu_linear": 8,
-        "nell": 7,
-        "npsi": 9,
-        "nshape": 18,
-        "npsi_log": 3,
-        "npsi_linear": 7,
-        "nmu_log": 4,
-        "nmu_linear": 8,
-        "lmax": 4,
-        "reference_mode": reference_mode,
-        "table_boost": 2,
-        "multipole_boost": 2,
-    }
-
-
 def test_reference_grid_nodes_and_source_angular_integral(physical_model):
     """Check original coordinates and piecewise-linear Legendre integration.
 
@@ -457,7 +439,7 @@ def test_reference_grid_nodes_and_source_angular_integral(physical_model):
     """
     bins = np.asarray([0, 1, 0], dtype=np.int32)
     parameters = {"a1": 0.5, "a2": 0.8, "bta": 0.7}
-    settings = compact_grid_settings(reference_mode=1)
+    settings = u.compact_grid_settings(reference_mode=1)
     grid = physical_model.projection_grid(
         bins=bins, parameters=parameters, settings=settings
     )
@@ -506,7 +488,7 @@ def test_reference_grid_nodes_and_source_angular_integral(physical_model):
 
 def test_uniform_grid_owned_axes_and_thread_determinism(compiled, physical_model):
     """Production axes are uniform in their declared interpolation charts."""
-    settings = compact_grid_settings(reference_mode=0)
+    settings = u.compact_grid_settings(reference_mode=0)
     bins = np.asarray([0, 1, 0], dtype=np.int32)
     grid = physical_model.projection_grid(
         bins=bins, parameters={"a1": 0.4, "a2": 0.7}, settings=settings
@@ -525,22 +507,27 @@ def test_uniform_grid_owned_axes_and_thread_determinism(compiled, physical_model
     np.testing.assert_array_equal(actual, expected)
 
 
-def test_batched_ordered_grids_and_aperture_sum(compiled, physical_model):
+def batched_grid_inputs():
+    """Return the three ordered source triplets and grid settings shared below."""
+    bins = np.asarray([[0, 1, 0], [1, 0, 0], [0, 0, 1]], dtype=np.int32)
+    settings = u.compact_grid_settings(reference_mode=0)
+    settings["prepare_multipoles"] = 0
+    parameters = {"a1": 0.5, "a2": 0.8, "bta": 0.6, "ct": 0.2}
+    triangles = np.asarray([[190.0, 280.0, 360.0], [430.0, 170.0, 310.0]])
+    return bins, settings, parameters, triangles
+
+
+def test_batched_grids_match_separate_triplets(physical_model):
     """Shared physical vertices retain every ordered source association.
 
     Independent single-triplet preparation must give exactly the same
-    arrays. The aperture check below integrates the interpolated B with a
-    separate NumPy expression; it checks Fourier weights and leg order,
-    while the next test measures interpolation error against direct B.
+    arrays, and the notebook adapter's copies must match the production
+    grids.
     """
-    bins = np.asarray([[0, 1, 0], [1, 0, 0], [0, 0, 1]], dtype=np.int32)
-    settings = compact_grid_settings(reference_mode=0)
-    settings["prepare_multipoles"] = 0
-    parameters = {"a1": 0.5, "a2": 0.8, "bta": 0.6, "ct": 0.2}
+    bins, settings, parameters, triangles = batched_grid_inputs()
     grids = physical_model.projection_grids(
         bins=bins, parameters=parameters, settings=settings
     )
-    triangles = np.asarray([[190.0, 280.0, 360.0], [430.0, 170.0, 310.0]])
     for triplet, grid in zip(bins, grids):
         separate = physical_model.projection_grid(
             bins=triplet, parameters=parameters, settings=settings
@@ -556,6 +543,20 @@ def test_batched_ordered_grids_and_aperture_sum(compiled, physical_model):
             original.projected(sides=triangles),
             notebook.projected(sides=triangles),
         )
+
+
+def test_batched_grid_aperture_sum(physical_model):
+    """The aperture integral of an interpolated B matches a NumPy expression.
+
+    The check integrates the interpolated B with a separate NumPy
+    expression; it checks Fourier weights and leg order, while
+    test_projected_grid_refines_against_direct_ordered_physics measures
+    interpolation error against direct B.
+    """
+    bins, settings, parameters, unused = batched_grid_inputs()
+    grids = physical_model.projection_grids(
+        bins=bins, parameters=parameters, settings=settings
+    )
     ell = np.asarray([130.0, 260.0, 510.0])
     dell = np.asarray([90.0, 180.0, 280.0])
     phi = (np.arange(8) + 0.5) * (2.0 * np.pi / 8.0)
@@ -583,15 +584,30 @@ def test_batched_ordered_grids_and_aperture_sum(compiled, physical_model):
     np.testing.assert_array_equal(
         actual, grids[0].aperture_full_notebook(**arguments)
     )
-    compiled.set_omp_threads(nthreads=2)
-    parallel = physical_model.projection_grids(
+
+
+def test_batched_grids_are_thread_independent(compiled, physical_model):
+    """Two OpenMP workers must prepare the same batched grids as one."""
+    bins, settings, parameters, triangles = batched_grid_inputs()
+    grids = physical_model.projection_grids(
         bins=bins, parameters=parameters, settings=settings
     )
-    compiled.set_omp_threads(nthreads=1)
+    compiled.set_omp_threads(nthreads=2)
+    try:
+        parallel = physical_model.projection_grids(
+            bins=bins, parameters=parameters, settings=settings
+        )
+    finally:
+        compiled.set_omp_threads(nthreads=1)
     for serial, threaded in zip(grids, parallel):
         np.testing.assert_array_equal(
             serial.projected(sides=triangles), threaded.projected(sides=triangles)
         )
+
+
+def test_nla_grid_has_no_residual_component(physical_model):
+    """Pure NLA (only a1) leaves the TATT residual component exactly zero."""
+    bins, settings, unused, triangles = batched_grid_inputs()
     nla = physical_model.projection_grid(
         bins=bins[0], parameters={"a1": 0.5}, settings=settings
     )
@@ -605,7 +621,7 @@ def test_bihalofit_redshift_preparation_refines(compiled):
     slope and fit-coefficient preparation. A denser fixed anchor grid is
     the resolution reference; the pinned-source tests remain independent.
     """
-    inputs = physical_inputs()
+    inputs = u.physical_inputs()
     inputs.update(source_readers=False, table_boost=8)
     sides = np.asarray([[0.18, 0.27, 0.33], [0.9, 1.3, 1.7],
                         [2.1, 3.2, 4.1], [0.04, 0.07, 0.09]])
@@ -647,7 +663,7 @@ def test_projected_grid_refines_against_direct_ordered_physics(physical_model):
     scale = np.maximum(np.abs(reference[0]), np.abs(reference.sum(axis=0)))
     errors = []
     for count, nshape in ((33, 65), (65, 129)):
-        settings = compact_grid_settings(reference_mode=0)
+        settings = u.compact_grid_settings(reference_mode=0)
         settings.update(ell_min=1.0, ell_max=3000.0, nr=count, nu=count,
                         nv=count, np=count, nshape=nshape, table_boost=4,
                         prepare_multipoles=0)
@@ -669,7 +685,7 @@ def test_nla_power_simd_tiles_and_extrapolation(compiled):
     regions of the supplied P(k) table. Thus SIMD pairs, the scalar last
     output, and endpoint power laws all enter the comparison.
     """
-    inputs = physical_inputs()
+    inputs = u.physical_inputs()
     inputs["source_readers"] = False
     model = reference_physics_model(factory=compiled.PhysicsModel, **inputs)
     radial = model.radial()
@@ -768,7 +784,7 @@ def test_signed_residual_zero_crossing_has_absolute_error_control(physical_model
     )
     assert reference[0] * reference[2] < 0.0
     assert abs(reference[1] / baseline[1]) < 1.0e-12
-    settings = compact_grid_settings(reference_mode=0)
+    settings = u.compact_grid_settings(reference_mode=0)
     settings.update(
         ell_min=1.0,
         ell_max=3000.0,
@@ -803,7 +819,7 @@ def test_production_multipole_interpolation_refines_off_nodes(physical_model):
     discrepancies = []
     first_reference = None
     for scale_nodes, angle_nodes in ((17, 33), (129, 257)):
-        settings = compact_grid_settings(reference_mode=0)
+        settings = u.compact_grid_settings(reference_mode=0)
         settings.update(nr=17, nu=17, nv=17, np=17, nshape=33)
         settings["nell"] = scale_nodes
         settings["npsi"] = angle_nodes

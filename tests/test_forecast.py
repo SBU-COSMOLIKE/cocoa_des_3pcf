@@ -4,6 +4,11 @@ These tests use polynomial means and two-dimensional Gaussian examples,
 so their answers are known without running a cosmology. They test the
 statistical operations that later consume the physical C predictions.
 No speed measurement or survey-size computation is performed.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_forecast.py
 """
 
 import numpy as np
@@ -14,7 +19,9 @@ from cosmolike_notebook_utils.fisher import (
     ExactMeanCache, differentiate, fisher_matrix, parameter_covariance,
     figure_of_merit,
 )
-from cosmolike_notebook_utils.covariance.precision import precision_expansion, split_precision_expansion
+from cosmolike_notebook_utils.covariance.precision import (
+    precision_expansion, split_precision_expansion,
+)
 from cobaya.likelihoods.des_3pcf.survey import shifted_sources
 
 

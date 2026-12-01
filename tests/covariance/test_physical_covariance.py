@@ -6,8 +6,8 @@ Separate tests use resolved quadrature and analytic or independently
 integrated references for the halo and xi transforms. No timing is measured.
 """
 
-from theory.bihalofit.variance import reference_physics_model
-
+import importlib.util
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -19,115 +19,39 @@ from numpy.polynomial.legendre import leggauss
 from scipy.integrate import simpson
 from scipy.special import hyp1f1, j0, j1, jv, spherical_jn
 
-
-def logarithmic_rule(lower, upper, count):
-    """Return positive nodes and weights for an integral over dx.
-
-    A Gauss-Legendre rule is constructed in ln(x). Multiplication by x
-    converts its weights into dx; the C routines add no such Jacobian.
-    """
-    nodes, weights = leggauss(deg=count)
-    half = 0.5 * np.log(upper / lower)
-    center = 0.5 * np.log(upper * lower)
-    values = np.exp(center + half * nodes)
-    return values, weights * half * values
-
-
-def make_covariance_model(compiled):
-    """Construct a smooth test cosmology with two different source samples."""
-    wave = np.geomspace(start=1.0e-5, stop=1.0e3, num=96)
-    redshift = np.linspace(start=0.0, stop=2.0, num=41)
-    linear = 2.0e4 * wave / (1.0 + (wave / 0.15) ** 2) ** 1.8
-    nonlinear0 = linear * (1.0 + (wave / 0.35) ** 2) ** 0.22
-    nonlinear = nonlinear0[None, :] / (1.0 + redshift[:, None]) ** 2.4
-    sources = np.empty(shape=(2, redshift.size), dtype=np.float64)
-    sources[0] = redshift**2 * np.exp(-(redshift / 0.6) ** 1.5)
-    sources[1] = redshift**2 * np.exp(-(redshift / 0.95) ** 1.5)
-    return reference_physics_model(factory=compiled.PhysicsModel,
-        k=wave,
-        p_linear0=linear,
-        z=redshift,
-        p_nonlinear=nonlinear,
-        chi=3000.0 * redshift / (1.0 + 0.35 * redshift),
-        dz_dchi=(1.0 + 0.35 * redshift) ** 2 / 3000.0,
-        growth=1.0 / (1.0 + redshift),
-        sources=sources,
-        omega_m=0.3,
-        omega_de=0.7,
-        w0=-1.0,
-        wa=0.0,
-        ns=0.965,
-        sigma8=0.8,
-        los_z=np.asarray([0.15, 0.5, 1.0, 1.8], dtype=np.float64),
-        kernel_nz=101,
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
     )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
+
+
+# Mean comoving matter density of the test cosmology, in h^2 M_sun / Mpc^3:
+# the critical density 2.77536627e11 times Omega_m = 0.3.
+MATTER_DENSITY = 2.77536627e11 * 0.3
 
 
 @pytest.fixture(scope="module")
 def covariance_model(compiled):
     """Reuse the controlled model within the in-process physical checks."""
-    return make_covariance_model(compiled=compiled)
-
-
-def covariance_arguments():
-    """Return a small full-aperture/xi request, with each grid named.
-
-    Fields zero and one are apertures in source bins zero and one. Fields
-    two and three are unfiltered shear in those bins. The rows are Map3,
-    xi+, xi-, and Map2. The wider profile grid encloses both displaced xi
-    endpoints even at the largest halo-offset integration node.
-    """
-    ell, dell = logarithmic_rule(lower=10.0, upper=8000.0, count=8)
-    window, dwindow = logarithmic_rule(lower=0.02, upper=300.0, count=28)
-    radius, dr = logarithmic_rule(lower=1.0e-6, upper=0.03, count=32)
-    wave, dwave = logarithmic_rule(lower=1.0e-5, upper=500.0, count=192)
-    mass, dmass = logarithmic_rule(lower=1.0e11, upper=2.0e14, count=3)
-    nangle = 8
-    angle = (np.arange(nangle) + 0.5) * (2.0 * np.pi / nangle)
-    theta = np.zeros(shape=(4, 2), dtype=np.float64)
-    theta[1:3] = [0.002, 0.003]
-    theta_weight = np.zeros_like(theta)
-    theta_weight[1:3] = [0.25, 0.75]
-    return {
-        "ell": ell,
-        "dell": dell,
-        "window_ell": window,
-        "window_dell": dwindow,
-        "phi": angle,
-        "dphi": np.full(shape=nangle, fill_value=2.0 * np.pi / nangle),
-        "radius": radius,
-        "dr": dr,
-        "profile_radius": np.concatenate(([0.0], np.geomspace(1.0e-7, 0.04, 96))),
-        "k": wave,
-        "dk": dwave,
-        "mass": mass,
-        "dmass": dmass,
-        "field_source": np.asarray([0, 1, 0, 1], dtype=np.int32),
-        "field_radius": np.asarray([0.002, 0.003, 0.0, 0.0]),
-        "row_kind": np.asarray([1, 2, 3, 0], dtype=np.int32),
-        "row_fields": np.asarray(
-            [[0, 0, 1], [2, 3, 0], [2, 3, 0], [0, 1, 0]], dtype=np.int32
-        ),
-        "theta": theta,
-        "theta_weight": theta_weight,
-        "noise": np.diag([2.0e-9, 3.0e-9]),
-        "area": 0.2,
-        "center_window": 1,
-        "large_area": 1,
-        "estimator": 0,
-        "ia_model": 0,
-        "st_a": 0.707,
-        "st_p": 0.3,
-        "st_norm": 0.3222,
-        "delta_c": 1.686,
-        "collapse_model": 0,
-        "profile_upsample": 8,
-        "concentration_a": 10.14,
-        "concentration_b": -0.081,
-        "concentration_c": -1.01,
-        "concentration_pivot": 2.0e12,
-        "baryon_strength": 0.0,
-    }
+    return u.make_covariance_model(compiled=compiled)
 
 
 @pytest.mark.parametrize("count", [255, 256])
@@ -138,7 +62,7 @@ def test_xi_bins_against_gaussian_spectrum(compiled, count):
     and independent even/odd row counts in both adapters. The J4 reference
     uses the confluent hypergeometric integral, not a Bessel quadrature.
     """
-    ell, dell = logarithmic_rule(lower=1.0e-6, upper=50.0, count=count)
+    ell, dell = u.logarithmic_rule(lower=1.0e-6, upper=50.0, count=count)
     scale = 0.2
     b_fraction = 0.3
     theta = np.asarray([[0.2, 0.4, 0.7], [0.3, 0.6, 1.0], [0.1, 0.5, 0.8]])
@@ -170,7 +94,7 @@ def test_xi_bins_against_gaussian_spectrum(compiled, count):
 
 def test_nfw_against_radial_mass_integral(compiled, covariance_model):
     """Integrate the real NFW density independently of the Si/Ci expression."""
-    inputs = covariance_arguments()
+    inputs = u.covariance_arguments()
     redshift = np.asarray([0.0, 0.7])
     wave = np.asarray([0.0, 1.0e-7, 0.01, 0.3, 3.0])
     result = compiled.production.halo_tables(
@@ -178,13 +102,15 @@ def test_nfw_against_radial_mass_integral(compiled, covariance_model):
     )
     sigma2, abundance, bias, concentration, actual = result
     nodes, weights = leggauss(deg=256)
-    rho = 2.77536627e11 * 0.3
     expected = np.empty_like(actual)
     for iz in range(redshift.size):
         for im in range(inputs["mass"].size):
             mass = inputs["mass"][im]
             c = concentration[iz, im]
-            radius = (3.0 * mass / (800.0 * np.pi * rho)) ** (1.0 / 3.0)
+            # r200, from M = (4 pi / 3) * 200 * MATTER_DENSITY * r200^3:
+            # the denominator 800 is 4 * 200, with 200 the overdensity
+            # relative to the mean matter density.
+            radius = (3.0 * mass / (800.0 * np.pi * MATTER_DENSITY)) ** (1.0 / 3.0)
             radial = 0.5 * c * (nodes + 1.0)
             measure = 0.5 * c * weights * radial / (1.0 + radial) ** 2
             normalization = np.log1p(c) - c / (1.0 + c)
@@ -254,15 +180,16 @@ def test_nfw_dimensionless_domain(compiled, covariance_model, concentration):
     allowance also tests the small profile values in the extended tail.
     The stricter, resolved radial-integral test retains its own tolerance.
     """
-    inputs = covariance_arguments()
+    inputs = u.covariance_arguments()
     mass = 1.0e12
     inputs["mass"] = np.asarray([mass])
     inputs["dmass"] = np.asarray([mass])
     inputs["concentration_a"] = concentration
     inputs["concentration_b"] = 0.0
     inputs["concentration_c"] = 0.0
-    rho = 2.77536627e11 * 0.3
-    radius = np.cbrt(3.0 * mass / (4.0 * np.pi * rho)) / np.cbrt(200.0)
+    # The same r200 as in the radial-mass test, with the overdensity 200
+    # kept outside the cube root.
+    radius = np.cbrt(3.0 * mass / (4.0 * np.pi * MATTER_DENSITY)) / np.cbrt(200.0)
     phase = list(np.geomspace(start=1.0e-8, stop=2.0e4, num=41))
     phase.append(0.0)
     for boundary in (1.0e-4, 50.0 * concentration / (1.0 + concentration),
@@ -295,7 +222,7 @@ def test_halo_bias_as_abundance_response(compiled, covariance_model):
     actual linear power and mass grid. It checks the response coefficient
     used in the selected long-mode covariance independently of its formula.
     """
-    inputs = covariance_arguments()
+    inputs = u.covariance_arguments()
     redshift = np.asarray([0.2, 0.8])
     wave = np.asarray([0.0, 0.1])
     baseline = compiled.production.halo_tables(
@@ -323,8 +250,8 @@ def test_halo_variance_against_independent_rule(compiled, covariance_model):
     This can expose a missing k Jacobian, Fourier normalization, or wrong
     conversion from halo mass to the Lagrangian smoothing radius.
     """
-    inputs = covariance_arguments()
-    inputs["k"], inputs["dk"] = logarithmic_rule(
+    inputs = u.covariance_arguments()
+    inputs["k"], inputs["dk"] = u.logarithmic_rule(
         lower=1.0e-5, upper=500.0, count=512
     )
     redshift = np.asarray([0.0, 0.7])
@@ -335,14 +262,14 @@ def test_halo_variance_against_independent_rule(compiled, covariance_model):
         k_profile=np.asarray([0.0, 0.1]),
     )[0]
     wave = np.geomspace(start=1.0e-5, stop=500.0, num=6001)
-    rho = 2.77536627e11 * 0.3
     expected = np.empty_like(actual)
     for iz in range(redshift.size):
         power = covariance_model.power(
             k=wave, z=np.full_like(wave, redshift[iz]), mode=0
         )
         for im in range(inputs["mass"].size):
-            radius = (3.0 * inputs["mass"][im] / (4.0 * np.pi * rho)) ** (1.0 / 3.0)
+            mass = inputs["mass"][im]
+            radius = (3.0 * mass / (4.0 * np.pi * MATTER_DENSITY)) ** (1.0 / 3.0)
             argument = wave * radius
             window = 3.0 * spherical_jn(1, argument) / argument
             expected[iz, im] = simpson(
@@ -359,7 +286,7 @@ def test_joint_terms_noise_rules_and_area(compiled, covariance_model):
     shape noise. P*T and P*B are linear in its amplitude. Every short-mode
     large-area term scales as 1/area; the finite-window response need not.
     """
-    inputs = covariance_arguments()
+    inputs = u.covariance_arguments()
     results = []
     for noise_amplitude in (0.0, 1.0, 2.0):
         changed = dict(inputs)
@@ -405,9 +332,9 @@ def test_zero_measure_padding_preserves_bits(
     This test exercises the public calculation rather than a copied dot
     product, including finite-window transforms of the halo response.
     """
-    inputs = covariance_arguments()
+    inputs = u.covariance_arguments()
     inputs["large_area"] = large_area
-    inputs["radius"], inputs["dr"] = logarithmic_rule(
+    inputs["radius"], inputs["dr"] = u.logarithmic_rule(
         lower=1.0e-6, upper=0.03, count=7
     )
     padded = dict(inputs)
@@ -425,7 +352,7 @@ def test_zero_measure_padding_preserves_bits(
 @pytest.mark.parametrize("adapter_name", ["production", "notebook"])
 def test_zero_power_padding_preserves_xi_bits(compiled, adapter_name):
     """An added zero-power node changes SIMD placement, not xi's value."""
-    ell, dell = logarithmic_rule(lower=0.7, upper=1200.0, count=7)
+    ell, dell = u.logarithmic_rule(lower=0.7, upper=1200.0, count=7)
     arguments = {
         "ell": ell,
         "dell": dell,
@@ -458,7 +385,7 @@ def test_zero_bin_weight_preserves_endpoint_bits(
     with unchanged earlier nodes and sums. The finite-window connected
     term uses these xi endpoint profiles, including their interpolation.
     """
-    inputs = covariance_arguments()
+    inputs = u.covariance_arguments()
     inputs["large_area"] = 0
     inputs["phi"] = (np.arange(3) + 0.5) * (2.0 * np.pi / 3.0)
     inputs["dphi"] = np.full(shape=3, fill_value=2.0 * np.pi / 3.0)
@@ -482,7 +409,7 @@ def test_zero_bin_weight_preserves_endpoint_bits(
 
 def test_joint_adapter_and_thread_ownership(compiled, covariance_model):
     """Both adapters call one physical implementation and own their outputs."""
-    inputs = covariance_arguments()
+    inputs = u.covariance_arguments()
     baseline = compiled.production.physical_covariance(
         model=covariance_model, inputs=inputs
     )
@@ -513,7 +440,7 @@ def test_pb_and_bb_fourier_normalization(compiled, covariance_model):
     bispectrum at every triangle, keeping its angular normalization
     visible. It does not use the covariance's filtered-bispectrum tables.
     """
-    inputs = covariance_arguments()
+    inputs = u.covariance_arguments()
     inputs["row_kind"] = np.asarray([0, 1], dtype=np.int32)
     inputs["row_fields"] = np.asarray([[0, 0, 0], [1, 1, 1]], dtype=np.int32)
     inputs["field_source"] = np.zeros(shape=4, dtype=np.int32)
@@ -569,7 +496,7 @@ def test_connected_four_field_projection(compiled, covariance_model):
     Fourier space, then integrates its square against chi^2 dchi dn/dM dM.
     This distinguishes angular halo profiles from comoving density profiles.
     """
-    inputs = covariance_arguments()
+    inputs = u.covariance_arguments()
     _, terms = compiled.production.physical_covariance(
         model=covariance_model, inputs=inputs
     )
@@ -582,7 +509,6 @@ def test_connected_four_field_projection(compiled, covariance_model):
     )
     abundance = tables[1]
     profile = tables[4]
-    rho = 2.77536627e11 * 0.3
     fourier_weight = inputs["ell"] * inputs["dell"] / (2.0 * np.pi)
     filters = []
     for radius in inputs["field_radius"][:2]:
@@ -594,7 +520,7 @@ def test_connected_four_field_projection(compiled, covariance_model):
         windows = distance[iz] * (1.0 + redshift[iz]) * radial["lens"][:, iz]
         for im in range(inputs["mass"].size):
             halo = inputs["mass"][im] * profile[iz, im, indices]
-            halo /= rho * distance[iz] ** 2
+            halo /= MATTER_DENSITY * distance[iz] ** 2
             response = np.sum(fourier_weight * filters[0] * filters[1] * halo**2)
             response *= windows[0] * windows[1]
             measure = radial["dchi"][iz] * distance[iz] ** 2
@@ -611,11 +537,11 @@ def test_finite_center_windows(compiled, covariance_model, window):
     grid. This checks finite-window execution and the two Gram structures;
     it does not test the angular resolution needed for a wide DES footprint.
     """
-    inputs = covariance_arguments()
+    inputs = u.covariance_arguments()
     inputs["large_area"] = 0
     inputs["center_window"] = window
     inputs["area"] = 1.0e-5
-    inputs["window_ell"], inputs["window_dell"] = logarithmic_rule(
+    inputs["window_ell"], inputs["window_dell"] = u.logarithmic_rule(
         lower=0.02, upper=8000.0, count=48
     )
     mean, terms = compiled.production.physical_covariance(
@@ -638,7 +564,7 @@ def test_xi_only_matches_joint_submatrix(compiled, covariance_model, large_area)
     preparation path, including finite-window Gaussian spin kernels and
     the connected and selected-response halo contributions.
     """
-    inputs = covariance_arguments()
+    inputs = u.covariance_arguments()
     inputs["large_area"] = large_area
     inputs["area"] = 1.0e-5
     joint_mean, joint_terms = compiled.production.physical_covariance(
@@ -665,7 +591,7 @@ def test_finite_xi_geometry_sharing_against_spin_sum(compiled, covariance_model)
     The reference constructs each row separately and sums its four spin
     components and two Wick contractions at every Fourier triangle.
     """
-    inputs = covariance_arguments()
+    inputs = u.covariance_arguments()
     inputs["large_area"] = 0
     inputs["area"] = 1.0e-5
     inputs["field_source"] = np.asarray([0, 1], dtype=np.int32)
@@ -740,7 +666,7 @@ def test_finite_xi_geometry_sharing_against_spin_sum(compiled, covariance_model)
 
 def analytic_noise_arguments():
     """Return uniform-area xi annuli with overlap, disjoint bins and parity."""
-    inputs = covariance_arguments()
+    inputs = u.covariance_arguments()
     inputs["noise_mode"] = 1
     inputs["field_source"] = np.asarray([0, 1], dtype=np.int32)
     inputs["field_radius"] = np.zeros(shape=2)
@@ -853,7 +779,14 @@ def test_analytic_xi_noise_against_galaxy_pair_counts(compiled, covariance_model
 def test_analytic_xi_noise_refuses_incompatible_geometry(
     adapter_name, invalid
 ):
-    """Isolate the core's fatal refusal and require its intended diagnostic."""
+    """Isolate the core's fatal refusal and require its intended diagnostic.
+
+    The C core stops the whole process when it refuses these inputs, so
+    submitting them inside pytest would end the test run itself. This
+    file run as a script (see invalid_analytic_noise_worker and the
+    __main__ block) submits them in a child interpreter instead, and the
+    test reads that child's exit status and diagnostic message.
+    """
     result = subprocess.run(
         args=[sys.executable, "-B", str(Path(__file__)), adapter_name, invalid],
         capture_output=True,
@@ -887,7 +820,7 @@ def invalid_analytic_noise_worker(adapter_name, invalid):
     import cosmolike_des_3pcf_interface as compiled
 
     compiled.set_omp_threads(nthreads=1)
-    model = make_covariance_model(compiled=compiled)
+    model = u.make_covariance_model(compiled=compiled)
     inputs = analytic_noise_arguments()
     if invalid == "finite_window":
         inputs["large_area"] = 0
@@ -914,7 +847,7 @@ def test_halo_radius_sharing_against_labeled_fields(
     including the six internal-pair placements for a finite center window.
     The comparison concerns equality of fixed quadrature, not DES accuracy.
     """
-    inputs = covariance_arguments()
+    inputs = u.covariance_arguments()
     inputs["large_area"] = large_area
     inputs["area"] = 1.0e-5
     inputs["field_source"] = np.asarray([0, 1, 0, 1], dtype=np.int32)
@@ -980,13 +913,12 @@ def test_halo_radius_sharing_against_labeled_fields(
                 )
     connected = np.zeros(shape=(3, 3))
     pt = np.zeros_like(connected)
-    rho = 2.77536627e11 * 0.3
     for iz in range(redshift.size):
         indices = np.searchsorted(wave, ell / distance[iz])
         window_indices = np.searchsorted(wave, window_ell / distance[iz])
         source_window = distance[iz] * (1.0 + redshift[iz]) * radial["lens"][:, iz]
         for im in range(inputs["mass"].size):
-            amplitude = inputs["mass"][im] / (rho * distance[iz] ** 2)
+            amplitude = inputs["mass"][im] / (MATTER_DENSITY * distance[iz] ** 2)
             halo = amplitude * tables[4][iz, im, indices]
             halo_window = amplitude * tables[4][iz, im, window_indices]
             field = np.empty(shape=(4, radius.size))
@@ -1017,6 +949,10 @@ def test_halo_radius_sharing_against_labeled_fields(
                 connected += (
                     measure * (response_window * window_measure) @ response_window.T
                 )
+            # The nine cross-row P*T placements of each estimator pair:
+            # the two-field correlation P takes one field from each row
+            # (choices p and q), and the one-halo factor T contracts the
+            # two remaining fields of each row radially.
             for i, a in enumerate(rows):
                 for j, b in enumerate(rows):
                     value = 0.0
@@ -1024,12 +960,21 @@ def test_halo_radius_sharing_against_labeled_fields(
                         remaining_a = np.delete(a, p)
                         for q in range(3):
                             remaining_b = np.delete(b, q)
+                            # pair_transform has shape (4, 4, n_ell), so
+                            # indexing it with the two-element tuple
+                            # remaining_a selects the length-n_ell radial
+                            # contraction of that field pair.
                             value += np.sum(
                                 pair_window[a[p], b[q]]
                                 * pair_transform[tuple(remaining_a)]
                                 * pair_transform[tuple(remaining_b)]
                             )
                         if not large_area:
+                            # A finite center window adds six internal
+                            # placements: P pairs one row's two remaining
+                            # fields with each other, while that row's
+                            # field p couples to the whole other row
+                            # through the window integral.
                             remaining_b = np.delete(b, p)
                             value += pair_zero[tuple(remaining_a)] * np.sum(
                                 window_measure * field_window[a[p]] * response_window[j]
@@ -1050,8 +995,8 @@ def test_xi_profile_preparation_against_direct_bessel(compiled, covariance_model
     preparation grids test both the coarse spline and uniform-table error.
     Other quadrature grids remain fixed, isolating this one approximation.
     """
-    inputs = covariance_arguments()
-    inputs["ell"], inputs["dell"] = logarithmic_rule(
+    inputs = u.covariance_arguments()
+    inputs["ell"], inputs["dell"] = u.logarithmic_rule(
         lower=10.0, upper=1500.0, count=9
     )
     inputs["large_area"] = 0
@@ -1073,15 +1018,15 @@ def test_xi_profile_preparation_against_direct_bessel(compiled, covariance_model
     tables = compiled.production.halo_tables(
         model=covariance_model, inputs=inputs, z=redshift, k_profile=wave
     )
-    u = inputs["radius"][:, None, None]
+    offset = inputs["radius"][:, None, None]
     half = 0.5 * inputs["theta"][0][None, :, None]
     angle = inputs["phi"][None, None, :]
     dx = half * np.cos(angle)
     dy = half * np.sin(angle)
-    minus_radius = np.hypot(u - dx, dy)
-    plus_radius = np.hypot(u + dx, dy)
-    minus_phase = np.arctan2(-dy, u - dx)
-    plus_phase = np.arctan2(dy, u + dx)
+    minus_radius = np.hypot(offset - dx, dy)
+    plus_radius = np.hypot(offset + dx, dy)
+    minus_phase = np.arctan2(-dy, offset - dx)
+    plus_phase = np.arctan2(dy, offset + dx)
     geometry_weights = inputs["theta_weight"][0][None, :, None]
     geometry_weights = geometry_weights * inputs["dphi"][None, None, :] / (2.0 * np.pi)
     phases = [
@@ -1096,14 +1041,13 @@ def test_xi_profile_preparation_against_direct_bessel(compiled, covariance_model
     x = inputs["window_ell"] * np.sqrt(inputs["area"] / np.pi)
     window_measure = inputs["window_ell"] * inputs["window_dell"] / (2.0 * np.pi)
     window_measure *= (2.0 * j1(x) / x) ** 2
-    rho = 2.77536627e11 * 0.3
     reference = np.zeros(shape=(2, 2))
     for iz in range(redshift.size):
         indices = np.searchsorted(wave, inputs["ell"] / distance[iz])
         source_window = distance[iz] * (1.0 + redshift[iz]) * radial["lens"][:, iz]
         for im in range(inputs["mass"].size):
             halo = inputs["mass"][im] * tables[4][iz, im, indices]
-            halo /= rho * distance[iz] ** 2
+            halo /= MATTER_DENSITY * distance[iz] ** 2
             minus = minus_bessel @ (fourier_measure * halo)
             plus = plus_bessel @ (fourier_measure * halo)
             response = np.asarray([

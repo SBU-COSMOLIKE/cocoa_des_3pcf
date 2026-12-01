@@ -4,6 +4,11 @@ These checks use the settings class of the BACCO theory block and a
 separate process with a small temporary package for file-identity
 checks. They run no neural network, Boltzmann solve or survey
 projection, and change no installed weight file.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_bacco_configuration.py
 """
 
 from pathlib import Path
@@ -20,9 +25,9 @@ from theory.bacco_bispectrum.response import BaccoSettings
 
 @pytest.mark.parametrize("settings", [
     {"nz": "17"},
-    {"high_k_anchor": [10.]},
-    {"logu_min": -800.},
-    {"high_z_width": 0.},
+    {"high_k_anchor": [10.0]},
+    {"logu_min": -800.0},
+    {"high_z_width": 0.0},
 ])
 def test_bad_response_controls_fail_with_named_error(settings):
     """Unsupported types and unrepresentable triangle domains fail before allocation."""

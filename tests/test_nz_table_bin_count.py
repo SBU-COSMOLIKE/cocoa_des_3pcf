@@ -7,6 +7,11 @@ readers zdistr_histo_n and pf_histo_n: with more bins they would read past
 the allocation, with fewer they would read the wrong rows. The refusal
 ends the process, so each case runs in a child interpreter. The readers
 are plain exported C functions, called through ctypes.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_nz_table_bin_count.py
 """
 
 import subprocess
@@ -58,5 +63,6 @@ def test_reader_refuses_a_declared_count_without_its_table(sample, later):
     output = result.stdout + result.stderr
     assert "matched" in output, output
     assert 0 != result.returncode, output
-    assert "read " not in output
-    assert f"{sample} n(z) table was installed for 3 bins but {later} are declared" in output
+    assert "read " not in output, output
+    expected = f"{sample} n(z) table was installed for 3 bins but {later} are declared"
+    assert expected in output, output

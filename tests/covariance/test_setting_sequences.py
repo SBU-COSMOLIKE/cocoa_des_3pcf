@@ -5,141 +5,39 @@ compared with an evolving notebook-style session. The small fixed rules
 test state ownership and rebuilding, not integration accuracy or speed.
 """
 
-from theory.bihalofit.variance import reference_physics_model
-
+import importlib.util
+import os
 from pathlib import Path
 import subprocess
 import sys
 
 import numpy as np
 import pytest
-from numpy.polynomial.legendre import leggauss
 
+from theory.bihalofit.variance import reference_physics_model
 
-def log_rule(lower, upper, count):
-    """Return fixed positive nodes and weights for an integral over dx."""
-    x, w = leggauss(deg=count)
-    half = 0.5 * np.log(upper / lower)
-    nodes = np.exp(0.5 * np.log(lower * upper) + half * x)
-    return nodes, half * w * nodes
-
-
-def model_inputs(version):
-    """Two models differ in cosmology, source count and preparation sizes."""
-    alternate = version == "b"
-    wave = np.geomspace(1.0e-5, 1000.0, 72 if alternate else 64)
-    z = np.linspace(0.0, 2.0, 29 if alternate else 25)
-    linear = (2.3e4 if alternate else 2.0e4) * wave
-    linear /= (1.0 + (wave / 0.15) ** 2) ** 1.8
-    nonlinear = linear * (1.0 + (wave / 0.35) ** 2) ** 0.22
-    sources = np.asarray([
-        z**2 * np.exp(-(z / scale) ** 1.5)
-        for scale in ([0.55, 0.85, 1.1] if alternate else [0.6, 0.95])
-    ])
-    omega_m = 0.32 if alternate else 0.3
-    return {
-        "k": wave,
-        "p_linear0": linear,
-        "z": z,
-        "p_nonlinear": nonlinear[None, :] / (1.0 + z[:, None]) ** 2.4,
-        "chi": 3000.0 * z / (1.0 + 0.35 * z),
-        "dz_dchi": (1.0 + 0.35 * z) ** 2 / 3000.0,
-        "growth": 1.0 / (1.0 + z),
-        "sources": sources,
-        "omega_m": omega_m,
-        "omega_de": 1.0 - omega_m,
-        "w0": -1.0,
-        "wa": 0.0,
-        "ns": 0.965,
-        "sigma8": 0.82 if alternate else 0.8,
-        "los_z": np.asarray([0.2, 0.5, 1.0, 1.6] if alternate else [0.2, 0.7, 1.4]),
-        "kernel_nz": 81 if alternate else 65,
-    }
-
-
-def base_inputs(size="base"):
-    """Build a joint request whose dimensions can grow and shrink together.
-
-    Every additional field in the larger request is used by an added row.
-    The smaller request retains both an aperture and a shear observable.
-    Theta nodes have normalized uniform-area weights within explicit edges.
-    """
-    sizes = {
-        "base": (5, 8, 8, 18, 2, 5, 2, 96),
-        "grow": (7, 11, 12, 26, 3, 7, 3, 112),
-        "shrink": (4, 6, 6, 12, 1, 3, 1, 80),
-    }
-    nl, nw, nr, npf, nm, na, nt, nk = sizes[size]
-    ell, dell = log_rule(12.0, 2400.0, nl)
-    window, dwindow = log_rule(0.03, 700.0, nw)
-    radius, dr = log_rule(1.0e-6, 0.015, nr)
-    wave, dwave = log_rule(1.0e-5, 500.0, nk)
-    mass, dmass = log_rule(1.0e11, 1.0e14, nm)
-    phi = (np.arange(na) + 0.37) * (2.0 * np.pi / na)
-    sources = [0, 1, 0, 1]
-    radii = [0.002, 0.003, 0.0, 0.0]
-    kinds = [1, 2, 3, 0]
-    fields = [[0, 0, 1], [2, 3, 0], [2, 3, 0], [0, 1, 0]]
-    if size == "grow":
-        sources += [0, 1]
-        radii += [0.003, 0.002]
-        kinds += [1, 2]
-        fields += [[5, 4, 0], [2, 2, 0]]
-    elif size == "shrink":
-        sources = [0, 1, 0]
-        radii = [0.002, 0.003, 0.0]
-        kinds = [1, 2, 0]
-        fields = [[0, 0, 1], [2, 2, 0], [0, 1, 0]]
-    theta = np.zeros(shape=(len(kinds), nt))
-    theta_weight = np.zeros_like(theta)
-    edges = np.zeros(shape=(len(kinds), 2))
-    nodes, weights = leggauss(deg=nt)
-    for row, kind in enumerate(kinds):
-        if kind >= 2:
-            edges[row] = [0.0015, 0.0035]
-            theta[row] = 0.0025 + 0.001 * nodes
-            theta_weight[row] = weights * theta[row]
-            theta_weight[row] /= np.sum(theta_weight[row])
-    return {
-        "ell": ell,
-        "dell": dell,
-        "window_ell": window,
-        "window_dell": dwindow,
-        "phi": phi,
-        "dphi": np.full(shape=na, fill_value=2.0 * np.pi / na),
-        "radius": radius,
-        "dr": dr,
-        "profile_radius": np.concatenate(([0.0], np.geomspace(1.0e-7, 0.05, npf))),
-        "profile_upsample": 3,
-        "k": wave,
-        "dk": dwave,
-        "mass": mass,
-        "dmass": dmass,
-        "field_source": np.asarray(sources, dtype=np.int32),
-        "field_radius": np.asarray(radii, dtype=np.float64),
-        "row_kind": np.asarray(kinds, dtype=np.int32),
-        "row_fields": np.asarray(fields, dtype=np.int32),
-        "theta": theta,
-        "theta_weight": theta_weight,
-        "theta_edges": edges,
-        "noise": np.diag([2.0e-9, 3.0e-9]),
-        "area": 1.0e-5,
-        "center_window": 1,
-        "large_area": 1,
-        "noise_mode": 0,
-        "estimator": 0,
-        "ia_model": 0,
-        "st_a": 0.707,
-        "st_p": 0.3,
-        "st_norm": 0.3222,
-        "delta_c": 1.686,
-        "collapse_model": 0,
-        "concentration_a": 10.14,
-        "concentration_b": -0.081,
-        "concentration_c": -1.01,
-        "concentration_pivot": 2.0e12,
-        "baryon_strength": 0.0,
-    }
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 AXES = (
@@ -174,7 +72,7 @@ STATE_NAMES = ("base", "grow", "shrink", "pure_xi", "model_b") + SAME_SIZE
 
 def state_inputs(name):
     """Apply one named change, leaving unrelated same-sized arrays intact."""
-    values = base_inputs(size=name if name in ("grow", "shrink") else "base")
+    values = u.base_inputs(size=name if name in ("grow", "shrink") else "base")
     if name.startswith("axis_"):
         key = name.removeprefix("axis_")
         if key == "phi":
@@ -316,7 +214,7 @@ def test_dimension_and_mode_round_trips(compiled, fresh_references, adapter_name
     small = dimension_signature(state_inputs("shrink"))
     assert all(a < b for a, b in zip(base, grown))
     assert all(a > b for a, b in zip(base, small))
-    model = reference_physics_model(factory=compiled.PhysicsModel, **model_inputs("a"))
+    model = reference_physics_model(factory=compiled.PhysicsModel, **u.model_inputs("a"))
     adapter = getattr(compiled, adapter_name)
     sequence = ("base", "grow", "shrink", "grow", "pure_xi", "finite",
                 "analytic", "base", "pure_xi", "base")
@@ -340,7 +238,7 @@ def overwrite_same_shape(target, source):
 @pytest.mark.parametrize("adapter_name", ["production", "notebook"])
 def test_individual_in_place_setting_changes(compiled, fresh_references, adapter_name):
     """Same-size edits must invalidate by value, not by pointer or dimensions."""
-    model = reference_physics_model(factory=compiled.PhysicsModel, **model_inputs("a"))
+    model = reference_physics_model(factory=compiled.PhysicsModel, **u.model_inputs("a"))
     adapter = getattr(compiled, adapter_name)
     inputs = state_inputs("base")
     for name in SAME_SIZE + tuple(reversed(SAME_SIZE)) + ("base",):
@@ -362,8 +260,8 @@ def test_individual_in_place_setting_changes(compiled, fresh_references, adapter
 @pytest.mark.parametrize("adapter_name", ["production", "notebook"])
 def test_old_models_and_owned_arrays(compiled, fresh_references, adapter_name):
     """Old model objects, input buffers and returned arrays have separate lives."""
-    constructor_a = model_inputs("a")
-    constructor_b = model_inputs("b")
+    constructor_a = u.model_inputs("a")
+    constructor_b = u.model_inputs("b")
     first = reference_physics_model(factory=compiled.PhysicsModel, **constructor_a)
     second = reference_physics_model(factory=compiled.PhysicsModel, **constructor_b)
     # These remain valid arrays but no longer describe either owned model.
@@ -408,7 +306,7 @@ def test_old_models_and_owned_arrays(compiled, fresh_references, adapter_name):
 @pytest.mark.parametrize("adapter_name", ["production", "notebook"])
 def test_worker_count_changes(compiled, fresh_references, adapter_name):
     """Changing worker count preserves the prescribed integration order."""
-    model = reference_physics_model(factory=compiled.PhysicsModel, **model_inputs("a"))
+    model = reference_physics_model(factory=compiled.PhysicsModel, **u.model_inputs("a"))
     adapter = getattr(compiled, adapter_name)
     try:
         for threads in (1, 2, 1, 2):
@@ -428,7 +326,9 @@ def reference_worker(adapter_name, state, destination):
 
     compiled.set_omp_threads(nthreads=1)
     version = "b" if state == "model_b" else "a"
-    model = reference_physics_model(factory=compiled.PhysicsModel, **model_inputs(version))
+    model = reference_physics_model(
+        factory=compiled.PhysicsModel, **u.model_inputs(version)
+    )
     output = evaluate(getattr(compiled, adapter_name), model, state_inputs(state))
     np.savez(destination, **output)
 

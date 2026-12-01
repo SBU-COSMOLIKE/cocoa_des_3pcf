@@ -19,14 +19,57 @@ prediction, or a run with no valid comparison, fails it through the
 driver's exit status. Large errors at broad-prior points are advisory,
 because the emulator is an approximation whose error the study reports
 rather than cuts. After a failure, look first in the output folder the
-test prints, under chains/hybrid_emulator_tests/.
+test prints, under chains/hybrid_emulator_tests/. Retraining the
+emulator networks changes the saved predictions, so the reported
+errors change with the installed network files.
+
+The precision checks import the driver tests/compare_emulator_camb.py
+by path, under the module name des_3pcf_emulator_driver, inside the
+tests that need it; nothing in the driver is replaced.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s ./projects/des_3pcf/tests/data_vector/test_emul2.py
 """
 
 import os
+
+os.environ.setdefault("OMP_NUM_THREADS", os.environ.get("COCOA_TEST_OMP_THREADS", "4"))
+
+from datetime import datetime, timezone
+import importlib.util
+from pathlib import Path
+import subprocess
 import sys
 import unittest
 
-os.environ.setdefault("OMP_NUM_THREADS", os.environ.get("COCOA_TEST_OMP_THREADS", "4"))
+import numpy as np
+
+PROJECT = Path(__file__).resolve().parents[2]
+DRIVER_NAME = "des_3pcf_emulator_driver"
+
+
+def emulator_driver():
+    """Return tests/compare_emulator_camb.py, imported by path once.
+
+    Importing the driver runs its module-level setup (thread variables,
+    import paths, the compiled interface); its main() does not run.
+    """
+    if DRIVER_NAME not in sys.modules:
+        driver_spec = importlib.util.spec_from_file_location(
+            DRIVER_NAME, PROJECT / "tests" / "compare_emulator_camb.py",
+        )
+        sys.modules[DRIVER_NAME] = importlib.util.module_from_spec(driver_spec)
+        # If the driver fails while loading, drop the half-built module so
+        # the next test reports this error, not a missing name.
+        try:
+            driver_spec.loader.exec_module(sys.modules[DRIVER_NAME])
+        except BaseException:
+            del sys.modules[DRIVER_NAME]
+            raise
+    return sys.modules[DRIVER_NAME]
+
 
 class TestMatterSpectrumEmulator(unittest.TestCase):
     """E5: emulated matter spectra with an optional saved Fisher overlay.
@@ -48,11 +91,7 @@ class TestMatterSpectrumEmulator(unittest.TestCase):
         status is nonzero only for incomplete calculations, not for large
         emulator errors.
         """
-        from datetime import datetime, timezone
-        from pathlib import Path
-        import subprocess
-
-        project = Path(__file__).resolve().parents[2]
+        project = PROJECT
         root = project.parents[1]
         code = Path(os.environ.get(
             "EMULATOR_CODE_DIR", root / "external_modules/code/emulators/emultrf",
@@ -75,12 +114,15 @@ class TestMatterSpectrumEmulator(unittest.TestCase):
         ]
         missing = [str(path) for path in required if not path.is_file()]
         if missing:
-            self.skipTest("Matter emulator inputs are not installed: " + ", ".join(missing))
+            self.skipTest(
+                "Matter emulator inputs are not installed: " + ", ".join(missing)
+            )
 
         # Each invocation gets its own output folder. Earlier scientific
         # results are retained, including failed draws and their provenance.
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-        output = project / "chains/hybrid_emulator_tests" / (stamp + "_" + str(os.getpid()))
+        output = project / "chains/hybrid_emulator_tests"
+        output = output / (stamp + "_" + str(os.getpid()))
         environment = os.environ.copy()
         environment["OPENBLAS_NUM_THREADS"] = "1"
         environment["MKL_NUM_THREADS"] = "1"
@@ -92,7 +134,10 @@ class TestMatterSpectrumEmulator(unittest.TestCase):
         # A missing row changes the denominator even when CAMB itself succeeds.
         # rows = the non-empty lines of the table that are not "#" comments.
         for path, count in ((prior, 50), (focused, 25)):
-            rows = [s for s in path.read_text().splitlines() if s.strip() and not s.startswith("#")]
+            rows = []
+            for line in path.read_text().splitlines():
+                if line.strip() and not line.startswith("#"):
+                    rows.append(line)
             self.assertEqual(len(rows), count, str(path))
         result = subprocess.run(
             [sys.executable, str(project / "tests/compare_emulator_camb.py"),
@@ -109,55 +154,76 @@ class TestMatterSpectrumEmulator(unittest.TestCase):
 
 
 class TestJointMetric(unittest.TestCase):
-    """A change of xi/Map3 units must not spoil the inverse covariance."""
+    """The driver's whitened inversion on entries of very different size.
 
-    def test_equilibrated_precision(self):
-        """Check the driver's inverse covariance on entries of very different size.
+    The xi rows and the Map3 rows of the joint covariance differ by many
+    orders of magnitude ("whitening" = dividing each row and column by its
+    own standard deviation, so every diagonal entry becomes one before the
+    matrix is inverted; without it, raw inversion amplifies floating-point
+    asymmetry by the scale ratio). get_precision in
+    tests/compare_emulator_camb.py whitens, inverts the resulting
+    correlation matrix through its Cholesky factor L (R = L L^T), and
+    restores the scales. A three-row toy covariance with scales 1e-12,
+    1e-6 and 1 and an exactly known correlation part makes every property
+    checkable against direct linear algebra.
 
-        The xi rows and the Map3 rows of the joint covariance differ by many
-        orders of magnitude. get_precision in compare_emulator_camb.py
-        divides out the diagonal scales, inverts the resulting correlation
-        matrix through its Cholesky factor L (R = L L^T) and restores the
-        scales. The toy covariance here has scales 1e-12, 1e-6 and 1, and
-        its correlation part is known exactly, so three properties can be
-        checked against direct linear algebra:
-          - the returned precision is exactly symmetric;
-          - in the rescaled (unit-diagonal) variables, R times the
-            precision is the identity to 2e-15, a few double-precision
-            roundings for entries of order one;
-          - a quadratic form v^T P v equals the sum of squares of L^-1 v.
-        Finally an asymmetric covariance must still be refused by the
-        symmetry check. A failure points to the rescaling in get_precision.
-        patch.object temporarily replaces ci.get_joint_covariance with a
-        function returning the toy matrix, and restores it at the end of
-        the with block.
+    The toy covariance enters through get_precision's covariance argument;
+    nothing inside the driver is replaced.
+    """
+
+    # One lower-triangular factor defines the toy exactly: R = L L^T is the
+    # correlation part, and the scales stretch it by 12 orders of magnitude,
+    # the xi-to-Map3 ratio this check must survive.
+    FACTOR = np.array([
+        [1.0, 0.0, 0.0],
+        [0.7, 1.0, 0.0],
+        [0.4, -0.3, 1.0],
+    ])
+    SCALE = np.array([1.0e-12, 1.0e-6, 1.0])
+
+    def toy_covariance(self):
+        """Return scale * (L L^T) * scale, the full three-row toy matrix."""
+        correlation = self.FACTOR @ self.FACTOR.T
+        return correlation * np.outer(self.SCALE, self.SCALE)
+
+    def test_precision_is_symmetric_and_inverts_the_correlation(self):
+        """P must be exactly symmetric, and R (scale P scale) = identity.
+
+        In the whitened variables the exact inverse of R is known, so
+        R times the rescaled precision must be the identity to 2e-15:
+        a few double-precision roundings for entries of order one.
         """
-        from pathlib import Path
-        import runpy
-        from unittest.mock import patch
-        import numpy as np
-
-        project = Path(__file__).resolve().parents[2]
-        driver = runpy.run_path(str(project / "tests/compare_emulator_camb.py"))
-        factor = np.array([[1., 0., 0.], [.7, 1., 0.], [.4, -.3, 1.]])
-        scale = np.array([1e-12, 1e-6, 1.])
-        covariance = (factor @ factor.T) * np.outer(scale, scale)
-        with patch.object(driver["ci"], "get_joint_covariance", return_value=covariance):
-            precision = driver["get_precision"]()
+        driver = emulator_driver()
+        precision = driver.get_precision(covariance=self.toy_covariance())
         np.testing.assert_array_equal(precision, precision.T)
-        whitened_metric = precision * np.outer(scale, scale)
-        np.testing.assert_allclose((factor @ factor.T) @ whitened_metric,
-                                   np.eye(3), atol=2e-15)
-        vector = np.array([.2, -.4, .8])
-        expected = np.sum(np.linalg.solve(factor, vector)**2)
-        actual = (vector * scale) @ precision @ (vector * scale)
-        self.assertAlmostEqual(actual, expected, places=14)
+        whitened = precision * np.outer(self.SCALE, self.SCALE)
+        correlation = self.FACTOR @ self.FACTOR.T
+        np.testing.assert_allclose(correlation @ whitened, np.eye(3),
+                                   atol=2.0e-15)
 
-        # A genuinely asymmetric covariance still fails the normal check.
+    def test_quadratic_form_matches_the_cholesky_solve(self):
+        """v^T P v must equal the sum of squares of L^-1 (v / scale).
+
+        This is the identity the accuracy score E = delta^T C^-1 delta
+        relies on, checked at one asymmetric vector with mixed signs.
+        """
+        driver = emulator_driver()
+        precision = driver.get_precision(covariance=self.toy_covariance())
+        vector = np.array([0.2, -0.4, 0.8])
+        solved = np.linalg.solve(self.FACTOR, vector)
+        expected = np.sum(solved**2)
+        actual = (vector * self.SCALE) @ precision @ (vector * self.SCALE)
+        self.assertAlmostEqual(actual, expected, places=14,
+                               msg="The whitened inverse mis-weights the "
+                                   "quadratic form across the scale gap.")
+
+    def test_asymmetric_covariance_is_refused(self):
+        """An off-diagonal perturbation must stop with the symmetry error."""
+        driver = emulator_driver()
+        covariance = self.toy_covariance()
         covariance[0, 1] *= 1.1
-        with patch.object(driver["ci"], "get_joint_covariance", return_value=covariance):
-            with self.assertRaisesRegex(ValueError, "asymmetric"):
-                driver["get_precision"]()
+        with self.assertRaisesRegex(ValueError, "asymmetric"):
+            driver.get_precision(covariance=covariance)
 
 
 if __name__ == "__main__":

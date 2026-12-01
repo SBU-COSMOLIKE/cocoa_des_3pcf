@@ -12,17 +12,35 @@ All inputs are written before the first calculation and then reloaded.
 
 Example (one command):
   python tests/studies/bihalofit_refinement.py --extension /path/to/interface \
-      --output /path/to/new/results --threads 6
+      --output /path/to/new/results --threads 4
 """
-
-from theory.bihalofit.variance import reference_physics_model
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
 import sys
+
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name. It imports only the
+# standard library, so run() can still set the thread variables before
+# NumPy loads.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 def arguments():
@@ -30,7 +48,7 @@ def arguments():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--extension", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--threads", type=int, default=1, choices=range(1, 7))
+    parser.add_argument("--threads", type=int, default=1, choices=range(1, 5))
     return parser.parse_args()
 
 
@@ -39,58 +57,33 @@ def write_json(path, record):
     path.write_text(json.dumps(record, indent=2, allow_nan=False) + "\n")
 
 
-def pin_inputs(path, dictionaries, numpy):
-    """Save and reload inputs, preserving scalar/array distinctions."""
-    saved = {}
-    for group, mapping in dictionaries.items():
-        for name, value in mapping.items():
-            saved[group + "__" + name] = value
-    numpy.savez(file=path, **saved)
-    restored = {}
-    with numpy.load(file=path, allow_pickle=False) as loaded:
-        for group, mapping in dictionaries.items():
-            restored[group] = {}
-            for name, value in mapping.items():
-                array = loaded[group + "__" + name]
-                if numpy.isscalar(value):
-                    restored[group][name] = array.item()
-                else:
-                    restored[group][name] = array.copy()
-    return restored
-
-
 def run(options):
     """Separate table interpolation from fit quadrature/root convergence."""
     # Select numerical libraries' worker counts before importing NumPy or C.
     # BLAS is serial; the requested workers belong to native OpenMP loops.
-    for name in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
-                 "VECLIB_MAXIMUM_THREADS", "BLIS_NUM_THREADS",
-                 "NUMEXPR_NUM_THREADS"):
-        os.environ[name] = "1"
+    u.serial_blas(os.environ)
     os.environ["OMP_NUM_THREADS"] = str(options.threads)
-    os.environ["OMP_THREAD_LIMIT"] = "6"
+    # The test environment allows at most four OpenMP workers
+    # (tests/README.md); OMP_THREAD_LIMIT caps every team in this process.
+    os.environ["OMP_THREAD_LIMIT"] = "4"
     os.environ["OMP_DYNAMIC"] = "FALSE"
-    project = Path(__file__).resolve().parents[2]
-    sys.path.insert(0, str(project.parents[1] / "external_modules/code/cosmolike_core"))
-    sys.path.insert(0, str(project / "tests" / "data_vector"))
-    sys.path.insert(0, str(project / "tests" / "covariance"))
+    sys.path.insert(0, str(u.CORE_DIR))
     sys.path.insert(0, str(options.extension.resolve()))
     import numpy as np
     import cosmolike_des_3pcf_interface as compiled
     from theory.bihalofit import model as bihalofit
     from theory.bihalofit.model import BiHalofit, BiHalofitProducer, input_hashes
-    from test_bihalofit_python import comparison_inputs, query_triangles
-    from test_physical_covariance import covariance_arguments
+    from theory.bihalofit.variance import reference_physics_model
 
     compiled.set_omp_threads(nthreads=options.threads)
     options.output.mkdir(parents=True, exist_ok=False)
     # Align the old fit anchors with the background nodes. Supplying the
     # exact same Omega samples then isolates B interpolation from any
     # different background sampling in the halo covariance.
-    native, supplied = comparison_inputs(source_readers=False, fit_nz=41)
+    native, supplied = u.comparison_inputs(source_readers=False, fit_nz=41)
     native["los_z"] = np.asarray([0.15, 0.5, 1.0, 1.8])
-    covariance_input = covariance_arguments()
-    query_sides, query_z = query_triangles()
+    covariance_input = u.covariance_arguments()
+    query_sides, query_z = u.query_triangles()
     all_inputs = {
         "native": native,
         "supplied": supplied,
@@ -98,7 +91,7 @@ def run(options):
         "query": {"sides": query_sides, "z": query_z},
     }
     input_path = options.output / "frozen_inputs.npz"
-    restored = pin_inputs(path=input_path, dictionaries=all_inputs, numpy=np)
+    restored = u.pin_inputs(path=input_path, dictionaries=all_inputs, numpy=np)
     native = restored["native"]
     supplied = restored["supplied"]
     covariance_input = restored["covariance"]
@@ -168,7 +161,8 @@ def run(options):
             del inputs[unused]
         inputs["omega_m_z"] = baseline["background_omega_m_z"]
         inputs["baseline"] = dict(baseline["native"])
-        model = reference_physics_model(factory=compiled.production.PhysicsModelWithBispectrum, **inputs)
+        factory = compiled.production.PhysicsModelWithBispectrum
+        model = reference_physics_model(factory=factory, **inputs)
         mean, terms = compiled.production.physical_covariance(
             model=model, inputs=covariance_input)
         np.testing.assert_array_equal(mean[1:], reference_mean[1:])

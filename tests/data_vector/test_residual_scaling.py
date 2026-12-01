@@ -1,6 +1,7 @@
 """Check a signed residual after removing its positive radial amplitude.
 
-The projected TATT correction can change sign while spanning many orders of
+The projected TATT (tidal alignment and tidal torquing) correction can
+change sign while spanning many orders of
 magnitude across Fourier scale. The optional representation divides it by
 positive GGG at equal sides with the same perimeter. This file checks values
 at the original physical PUV knots, a true residual zero, and ownership when
@@ -11,138 +12,44 @@ no survey data or Boltzmann calculation enters these tests.
 
 The wide-range comparison uses direct physical values as its reference;
 the tolerance is an interpolation check for these controlled spectra.
+GGG below is the pure lensing bispectrum, with no intrinsic-shape
+field; it stays positive and supplies the error scale.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s ./projects/des_3pcf/tests/data_vector/test_residual_scaling.py
 """
 
-from theory.bihalofit.variance import reference_physics_model
+import importlib.util
+import os
+import sys
 
 import numpy as np
 import pytest
 
-from test_grid_transform_reuse import (
-    assert_bits,
-    old_route,
-    plan_and_weights,
-    retained_route,
-)
-from test_physics_model import compact_grid_settings, physical_inputs
-
-
-def alignment_parameters(residual=True):
-    """Choose modest IA coefficients and a fixed nonlinear power convention."""
-    return {
-        "a1": 0.4,
-        "eta1": 0.2,
-        "a2": 0.7 if residual else 0.0,
-        "eta2": -0.3,
-        "bta": 0.6 if residual else 0.0,
-        "ct": 0.2 if residual else 0.0,
-        "power_mode": 2,
-    }
-
-
-def source_bins():
-    """Keep unequal ordered bins so a scalar side sort cannot hide a change."""
-    return np.asarray([0, 1, 0], dtype=np.int32)
-
-
-def make_model(compiled, adapter):
-    """Build the same immutable physical model through either public adapter."""
-    inputs = physical_inputs()
-    if adapter == "notebook":
-        inputs["sources"] = np.asfortranarray(inputs["sources"])
-        inputs["p_nonlinear"] = np.asfortranarray(inputs["p_nonlinear"])
-        return reference_physics_model(factory=compiled.notebook.PhysicsModel, **inputs)
-    return reference_physics_model(factory=compiled.production.PhysicsModel, **inputs)
-
-
-def settings_for_test(reference_mode, scaling, multipoles=False):
-    """Keep geometry fixed while choosing the signed residual representation."""
-    settings = compact_grid_settings(reference_mode=reference_mode)
-    settings["residual_scaling"] = scaling
-    settings["prepare_multipoles"] = int(multipoles)
-    settings["lmax"] = 3
-    return settings
-
-
-def make_grid(model, adapter, parameters, settings):
-    """Call the borrowing or copying grid constructor with identical physics."""
-    bins = source_bins()
-    if adapter == "notebook":
-        return model.projection_grid_notebook(
-            bins=bins,
-            parameters=parameters,
-            settings=settings,
-        )
-    return model.projection_grid(
-        bins=bins,
-        parameters=parameters,
-        settings=settings,
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
     )
-
-
-def read_grid(grid, adapter, sides, component):
-    """Read independent output arrays; notebook triangles use Fortran layout."""
-    if adapter == "notebook":
-        return grid.projected_notebook(
-            sides=np.asfortranarray(sides),
-            component=component,
-        )
-    return grid.projected(sides=sides, component=component)
-
-
-def direct_values(model, sides, parameters, component):
-    """Use physical radial quadrature without projected-table interpolation."""
-    return model.projected(
-        sides=sides,
-        bins=source_bins(),
-        parameters=parameters,
-        component=component,
-    )
-
-
-def gravity_scale(model, sides):
-    """Use positive GGG to measure absolute errors at signed residual zeros."""
-    parameters = alignment_parameters(residual=False)
-    parameters["a1"] = 0.0
-    values = direct_values(
-        model=model,
-        sides=sides,
-        parameters=parameters,
-        component=1,
-    )
-    assert np.all(values > 0.0), "The positive GGG error scale was not reached"
-    return values
-
-
-def physical_puv_knots(grid, settings):
-    """Select original knots strictly inside the physical triangle region.
-
-    A PUV triple has sides p*(u,v,1-u-v). Physical closure requires each
-    fraction below one half and u+v above one half. Selecting upper-middle
-    shape knots satisfies these conditions without approaching the zero-side
-    corner. Dense upsampling retains each original knot at a known stride.
-    """
-    stride = settings["table_boost"]
-    if settings["reference_mode"]:
-        stride = 1
-    axes = grid.axes()
-    perimeter = np.exp(axes["log_p"][::stride])
-    shape = axes["pu"][::stride]
-    middle = shape.size // 2
-    specifications = (
-        (1, middle, middle + 1),
-        (perimeter.size // 2, middle + 1, middle + 2),
-        (perimeter.size - 2, middle + 2, middle),
-    )
-    triangles = []
-    for scale, first, second in specifications:
-        fractions = np.asarray(
-            [shape[first], shape[second], 1.0 - shape[first] - shape[second]]
-        )
-        assert np.all(fractions > 0.0)
-        assert np.all(fractions < 0.5)
-        triangles.append(perimeter[scale] * fractions)
-    return np.asarray(triangles, dtype=np.float64)
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
@@ -152,24 +59,24 @@ def test_residual_scaling_preserves_physical_coarse_knots(
 ):
     """A change of representation reproduces the original sampled values."""
     compiled.set_omp_threads(nthreads=1)
-    model = make_model(compiled=compiled, adapter=adapter)
-    settings = settings_for_test(reference_mode=reference_mode, scaling=1)
-    parameters = alignment_parameters()
-    grid = make_grid(
+    model = u.make_model(compiled=compiled, adapter=adapter)
+    settings = u.settings_for_test(reference_mode=reference_mode, scaling=1)
+    parameters = u.alignment_parameters()
+    grid = u.make_grid(
         model=model,
         adapter=adapter,
         parameters=parameters,
         settings=settings,
     )
-    sides = physical_puv_knots(grid=grid, settings=settings)
-    expected = direct_values(
+    sides = u.physical_puv_knots(grid=grid, settings=settings)
+    expected = u.direct_values(
         model=model,
         sides=sides,
         parameters=parameters,
         component=2,
     )
-    actual = read_grid(grid=grid, adapter=adapter, sides=sides, component=2)
-    scale = gravity_scale(model=model, sides=sides)
+    actual = u.read_grid(grid=grid, adapter=adapter, sides=sides, component=2)
+    scale = u.gravity_scale(model=model, sides=sides)
     assert np.any(expected != 0.0), "The TATT residual was not reached"
     np.testing.assert_allclose(
         actual=actual / scale,
@@ -189,22 +96,22 @@ def test_residual_scaling_keeps_both_signs_and_a_zero(compiled, adapter):
     checking only a small numerical answer would not prove a crossing.
     """
     compiled.set_omp_threads(nthreads=1)
-    model = make_model(compiled=compiled, adapter=adapter)
-    settings = settings_for_test(reference_mode=0, scaling=1)
-    parameters = alignment_parameters()
-    initial = make_grid(
+    model = u.make_model(compiled=compiled, adapter=adapter)
+    settings = u.settings_for_test(reference_mode=0, scaling=1)
+    parameters = u.alignment_parameters()
+    initial = u.make_grid(
         model=model,
         adapter=adapter,
         parameters=parameters,
         settings=settings,
     )
-    sides = physical_puv_knots(grid=initial, settings=settings)[1:2].copy()
+    sides = u.physical_puv_knots(grid=initial, settings=settings)[1:2].copy()
     parameters["a2"] = 0.0
-    at_zero = direct_values(
+    at_zero = u.direct_values(
         model=model, sides=sides, parameters=parameters, component=2,
     )[0]
     parameters["a2"] = 1.0
-    at_one = direct_values(
+    at_one = u.direct_values(
         model=model, sides=sides, parameters=parameters, component=2,
     )[0]
     assert at_one != at_zero, "A2 does not change the selected residual"
@@ -215,21 +122,21 @@ def test_residual_scaling_keeps_both_signs_and_a_zero(compiled, adapter):
         crossing,
         crossing + displacement,
     )
-    scale = gravity_scale(model=model, sides=sides)
+    scale = u.gravity_scale(model=model, sides=sides)
     references = []
     for amplitude in amplitudes:
         parameters["a2"] = amplitude
-        expected = direct_values(
+        expected = u.direct_values(
             model=model, sides=sides, parameters=parameters, component=2,
         )
         references.append(expected[0])
-        grid = make_grid(
+        grid = u.make_grid(
             model=model,
             adapter=adapter,
             parameters=parameters,
             settings=settings,
         )
-        actual = read_grid(grid=grid, adapter=adapter, sides=sides, component=2)
+        actual = u.read_grid(grid=grid, adapter=adapter, sides=sides, component=2)
         np.testing.assert_allclose(
             actual=actual / scale,
             desired=expected / scale,
@@ -245,16 +152,16 @@ def test_residual_scaling_keeps_both_signs_and_a_zero(compiled, adapter):
 def test_residual_scaling_pure_nla_bits(compiled, adapter, reference_mode):
     """Pure NLA allocates no residual scale and must keep every output bit."""
     compiled.set_omp_threads(nthreads=1)
-    model = make_model(compiled=compiled, adapter=adapter)
-    parameters = alignment_parameters(residual=False)
+    model = u.make_model(compiled=compiled, adapter=adapter)
+    parameters = u.alignment_parameters(residual=False)
     grids = []
     for scaling in (0, 1):
-        settings = settings_for_test(
+        settings = u.settings_for_test(
             reference_mode=reference_mode,
             scaling=scaling,
             multipoles=True,
         )
-        grids.append(make_grid(
+        grids.append(u.make_grid(
             model=model,
             adapter=adapter,
             parameters=parameters,
@@ -266,13 +173,13 @@ def test_residual_scaling_pure_nla_bits(compiled, adapter, reference_mode):
     )
     ell = np.asarray([130.0, 280.0, 610.0], dtype=np.float64)
     for component in (0, 1, 2):
-        ordinary = read_grid(
+        ordinary = u.read_grid(
             grid=grids[0], adapter=adapter, sides=sides, component=component,
         )
-        scaled = read_grid(
+        scaled = u.read_grid(
             grid=grids[1], adapter=adapter, sides=sides, component=component,
         )
-        assert_bits(
+        u.assert_bits(
             actual=scaled,
             expected=ordinary,
             context=f"Pure NLA changed projected component {component}",
@@ -287,7 +194,7 @@ def test_residual_scaling_pure_nla_bits(compiled, adapter, reference_mode):
         else:
             expected = grids[0].multipoles(ell=ell, component=component)
             actual = grids[1].multipoles(ell=ell, component=component)
-        assert_bits(
+        u.assert_bits(
             actual=actual,
             expected=expected,
             context=f"Pure NLA changed multipole component {component}",
@@ -304,54 +211,54 @@ def test_residual_scaling_workers_and_retained_query(compiled, adapter):
     both this distinction and disjoint writes during grid preparation.
     """
     compiled.set_omp_threads(nthreads=1)
-    model = make_model(compiled=compiled, adapter=adapter)
-    parameters = alignment_parameters()
+    model = u.make_model(compiled=compiled, adapter=adapter)
+    parameters = u.alignment_parameters()
     grids = []
     references = []
     for scaling in (0, 1):
-        settings = settings_for_test(
+        settings = u.settings_for_test(
             reference_mode=0,
             scaling=scaling,
             multipoles=True,
         )
-        grid = make_grid(
+        grid = u.make_grid(
             model=model,
             adapter=adapter,
             parameters=parameters,
             settings=settings,
         )
         grids.append(grid)
-        references.append(old_route(compiled=compiled, grid=grid))
+        references.append(u.old_route(compiled=compiled, grid=grid))
     assert not np.array_equal(references[0], references[1])
     try:
         for workers in (1, 2, 4):
             compiled.set_omp_threads(nthreads=workers)
-            settings = settings_for_test(
+            settings = u.settings_for_test(
                 reference_mode=0,
                 scaling=1,
                 multipoles=True,
             )
-            threaded = make_grid(
+            threaded = u.make_grid(
                 model=model,
                 adapter=adapter,
                 parameters=parameters,
                 settings=settings,
             )
-            plan, _, weights = plan_and_weights(
+            plan, _, weights = u.plan_and_weights(
                 compiled=compiled,
                 workers=workers,
             )
             sequence = (grids[0], threaded, grids[0], grids[1], grids[0])
             reference_indices = (0, 1, 0, 1, 0)
             for grid, index in zip(sequence, reference_indices):
-                actual = retained_route(
+                actual = u.retained_route(
                     compiled=compiled,
                     adapter=adapter,
                     plan=plan,
                     grid=grid,
                     weights=weights,
                 )
-                assert_bits(
+                u.assert_bits(
                     actual=actual,
                     expected=references[index],
                     context=f"Residual table restoration at {workers} workers",
@@ -368,11 +275,15 @@ def test_residual_scaling_controls_wide_perimeter_tail(compiled, adapter):
     signed error here is therefore not attributed to a poorly resolved
     corner. Only the perimeter count changes in the refinement pair. The
     positive GGG scale remains meaningful when the residual crosses zero.
-    These proposed bounds await the first controlled execution of this test.
+
+    On the controlled spectra the measured maxima are about 7e-1 raw,
+    1e-6 scaled and 3e-7 for the refined perimeter grid, so each bound
+    below holds with orders of magnitude of margin; a failure message
+    prints the three measured values.
     """
     compiled.set_omp_threads(nthreads=1)
-    model = make_model(compiled=compiled, adapter=adapter)
-    parameters = alignment_parameters()
+    model = u.make_model(compiled=compiled, adapter=adapter)
+    parameters = u.alignment_parameters()
     configurations = (
         (0, 25),
         (1, 25),
@@ -380,7 +291,7 @@ def test_residual_scaling_controls_wide_perimeter_tail(compiled, adapter):
     )
     grids = []
     for scaling, perimeter_count in configurations:
-        settings = settings_for_test(reference_mode=0, scaling=scaling)
+        settings = u.settings_for_test(reference_mode=0, scaling=scaling)
         settings.update(
             ell_min=0.001,
             ell_max=3.0e5,
@@ -388,7 +299,7 @@ def test_residual_scaling_controls_wide_perimeter_tail(compiled, adapter):
             nshape=33,
             table_boost=2,
         )
-        grid = make_grid(
+        grid = u.make_grid(
             model=model,
             adapter=adapter,
             parameters=parameters,
@@ -418,17 +329,17 @@ def test_residual_scaling_controls_wide_perimeter_tail(compiled, adapter):
         [5100.0, 21000.0, 69000.0, 240000.0], dtype=np.float64,
     )
     sides = (perimeters[:, None, None] * templates[None, :, :]).reshape(-1, 3)
-    expected = direct_values(
+    expected = u.direct_values(
         model=model,
         sides=sides,
         parameters=parameters,
         component=2,
     )
-    gravity = gravity_scale(model=model, sides=sides)
+    gravity = u.gravity_scale(model=model, sides=sides)
     errors = []
     for grid in grids:
         np.testing.assert_array_equal(grid.axes()["pu"], axes["pu"])
-        actual = read_grid(grid=grid, adapter=adapter, sides=sides, component=2)
+        actual = u.read_grid(grid=grid, adapter=adapter, sides=sides, component=2)
         assert np.all(np.isfinite(actual))
         errors.append(float(np.max(np.abs((actual - expected) / gravity))))
     message = f"Raw/scaled/refined maximum GGG-scaled errors: {errors}"

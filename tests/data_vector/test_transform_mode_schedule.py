@@ -7,20 +7,50 @@ Modes M=+/-1 share some inverse transforms, so their scheduling differs
 from the other modes. Cutoffs zero, one and two exercise the boundaries
 between an empty mode pair, the shared pair and additional ordinary jobs.
 
-These tests reuse the asymmetric multipole fixture and notebook adapter
-helper from the existing transform tests. They compare execution order,
+These tests reuse the asymmetric multipole table and notebook adapter
+helper of tests/cocoa_test_utils.py. They compare execution order,
 scratch ownership and component conventions, not a new physical formula.
 The independent FFT and Gaussian-moment references remain in the original
 transform tests. Every comparison here includes the float64 sign bit.
 Ordinary checks request at most four OpenMP workers; BLAS remains serial
 under the project's test environment.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s \
+        ./projects/des_3pcf/tests/data_vector/test_transform_mode_schedule.py
 """
+
+import importlib.util
+import os
+import sys
 
 import numpy as np
 import pytest
 
-from test_transform import small_transform_inputs
-from test_transform_setting_sequences import natural
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 def assert_component_bits(actual, expected, context):
@@ -28,16 +58,16 @@ def assert_component_bits(actual, expected, context):
 
     Arguments:
       actual, expected = (real, imag) tuples, each array float64[4,3,3,3]
-          for the shared small fixture's components, two sides and angles.
+          for the shared small-transform inputs' components, two sides
+          and angles.
       context = description identifying the worker or reuse state on failure.
     Raises:
       AssertionError when any float64 bit pattern differs.
     """
     for part, name in enumerate(("real", "imag")):
-        np.testing.assert_array_equal(
-            x=actual[part].view(dtype=np.uint64),
-            y=expected[part].view(dtype=np.uint64),
-            err_msg=f"{context}: {name} natural components changed bits",
+        u.assert_bits(
+            actual=actual[part], expected=expected[part],
+            context=f"{context}: {name} natural components changed bits",
         )
 
 
@@ -68,7 +98,7 @@ def test_small_mode_schedule_and_reuse(
       Changes OpenMP's requested worker count and restores it to one even
       after a failed comparison. No files, timings or survey data are used.
     """
-    ell, phi, indices, multipoles = small_transform_inputs()
+    ell, phi, indices, multipoles = u.small_transform_inputs()
     arguments = {
         "ell": ell,
         "phi": phi,
@@ -105,7 +135,7 @@ def test_small_mode_schedule_and_reuse(
             compiled.set_omp_threads(nthreads=workers)
             plan = compiled.production.TransformPlan(**arguments)
             plans.append((workers, plan))
-            actual = natural(
+            actual = u.natural(
                 compiled=compiled, adapter=adapter, plan=plan, multipoles=multipoles,
             )
             assert_component_bits(
@@ -114,7 +144,7 @@ def test_small_mode_schedule_and_reuse(
             )
 
         for workers, plan in plans:
-            actual = natural(
+            actual = u.natural(
                 compiled=compiled, adapter=adapter, plan=plan, multipoles=changed,
             )
             assert_component_bits(
@@ -125,7 +155,7 @@ def test_small_mode_schedule_and_reuse(
         # request must not reinterpret that plan's scratch layout or M slots.
         compiled.set_omp_threads(nthreads=1)
         for workers, plan in reversed(plans):
-            actual = natural(
+            actual = u.natural(
                 compiled=compiled, adapter=adapter, plan=plan, multipoles=multipoles,
             )
             assert_component_bits(

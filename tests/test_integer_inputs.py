@@ -6,6 +6,11 @@ converts them to the C int. The production route borrows the buffer
 (reads the caller's memory without a copy), so it requires int32. A dtype
 refusal ends the process, so the refusals
 run in child interpreters and the test reads their diagnostics.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_integer_inputs.py
 """
 
 import subprocess
@@ -40,6 +45,8 @@ def xi(route, sign, bins):
       the xi values of the two rows.
     """
     namespace = {}
+    # exec runs the INPUTS source (the same text the child programs run)
+    # with namespace as its globals; the arrays it assigns stay there.
     exec(INPUTS, namespace)
     return route.xi_from_power(
         ell=namespace["ell"], dell=namespace["dell"], theta=namespace["theta"],

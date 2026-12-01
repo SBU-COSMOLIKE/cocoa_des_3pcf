@@ -5,12 +5,28 @@ covariance, optional compression) in the compiled interface and scores a
 prediction function supplied by the test, so tests of selection, priors
 and compression need no CAMB run or physical shear model.
 """
+
 import numpy as np
 from scipy import stats
-DISCRETE_PARAMETERS = {"power_mode", "ct_mode", "suppress_only", "num_massive_neutrinos"}
+
 import cosmolike_des_3pcf_interface as ci
 
+# Model choices that take one of a few fixed values (switches, counts).
+# prior_distributions refuses to sample them: a continuous prior density
+# over a switch is meaningless.
+DISCRETE_PARAMETERS = {"power_mode", "ct_mode", "suppress_only", "num_massive_neutrinos"}
+
+
 class NativeExample:
+    """A complete likelihood over the native joint statistics, without physics.
+
+    The test supplies the prediction function; this class installs the
+    measurement in the compiled interface and scores predictions through
+    the same native selection, compression and factorization the
+    production likelihood uses. Calling the instance returns the
+    normalized log likelihood at a parameter point.
+    """
+
     def initialize_joint(
         self, predict, rows, covariance, parameters, data=None, indices=None,
         compression=None, mock_count=0, parameter_count=0, assumptions=None,
@@ -21,6 +37,32 @@ class NativeExample:
         selects both covariance axes, applies any fixed compression and
         factors the resulting covariance once. Reinitializing replaces the
         active dataset, as in the other Cocoa projects.
+
+        Arguments:
+          predict = function from a parameter dictionary to the full
+              prediction vector (one value per row of rows).
+          rows = the survey rows (labels, kinds, values) of the full vector.
+          covariance = full covariance matrix over those rows.
+          parameters = baseline parameter values; mean() starts from them.
+          data = measured full vector; None scores against the prediction
+              at the baseline point (a synthetic fiducial).
+          indices = row indices kept by the dataset mask; None keeps all.
+          compression = fixed LinearCompression applied after the mask,
+              or None.
+          mock_count = number of simulations behind a sample covariance;
+              0 means an exact covariance and a Gaussian likelihood, and
+              a nonzero count selects the finite-simulation (Percival)
+              form, whose wider tails account for the estimated C.
+          parameter_count = number of fitted parameters, which enters the
+              finite-simulation exponent.
+          assumptions = the declared statistical conditions of the
+              finite-simulation form (independent Gaussian mocks,
+              independent data, compression independent of the sample);
+              required whenever mock_count is nonzero.
+        Raises:
+          ValueError before any native install when a baseline value is
+          not a finite scalar, a required assumption is missing or the
+          data vector has the wrong shape.
         """
         self.predict = predict
         self.parameters = dict(parameters)
@@ -44,8 +86,9 @@ class NativeExample:
                 if assumptions.get(name) is not True:
                     raise ValueError(f"Finite-simulation assumption {name} must be True.")
             if compression is not None:
+                metadata = compression.metadata
                 if (assumptions.get("compression_independent") is not True
-                        or compression.metadata.get("covariance_training_independent") is False):
+                        or metadata.get("covariance_training_independent") is False):
                     raise ValueError("Compression must be independent of sample S.")
         self.data_kind = "observed"
         if data is None:
@@ -82,6 +125,7 @@ class NativeExample:
 
     @property
     def log_normalization(self):
+        """Read the active log normalization constant from C++."""
         return ci.get_joint_log_normalization()
 
     def mean(self, parameters):
@@ -106,7 +150,9 @@ class NativeExample:
         score, _ = self.score_mean(mean=mean)
         return score
 
+
 def make_likelihood(**arguments):
+    """Build one initialized NativeExample (the arguments of initialize_joint)."""
     likelihood = NativeExample()
     likelihood.initialize_joint(**arguments)
     return likelihood
@@ -123,6 +169,7 @@ def fields(mapping, allowed, required, name):
             f"{name}: unknown fields {sorted(unknown)}, missing {sorted(missing)}; "
             "use the fields in EXAMPLE_NAUTILUS3.yaml."
         )
+
 
 def prior_distributions(priors):
     """Construct normalized independent densities in YAML parameter order.
@@ -181,6 +228,7 @@ def prior_distributions(priors):
         else:
             raise ValueError(f"Prior {name} must choose uniform or normal.")
     return distributions
+
 
 def check_likelihood(likelihood, distributions, specification):
     """Evaluate fiducial, displaced and restored points before sampling.

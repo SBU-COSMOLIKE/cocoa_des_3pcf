@@ -4,9 +4,15 @@ The target has a Gaussian likelihood, a Gaussian one-parameter prior and
 an external correlated prior. Chain scores can therefore be checked
 independently: Nautilus must include the correlated factor once and must
 not include the Gaussian prior twice. No CAMB solve or DES forecast runs.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_nautilus_examples.py
 """
 
 import hashlib
+import importlib.util
 import os
 from pathlib import Path
 import subprocess
@@ -18,6 +24,28 @@ import yaml
 
 from cocoa_hybrid_sampling import load_model, parser_for
 from cobaya.input import update_info
+
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -133,9 +161,14 @@ def correlated_prior(x, y):
     return -0.5 * ((x+y)/0.7)**2
 
 
-@pytest.fixture
-def analytic_configuration(tmp_path):
-    """Write an actual Cobaya model with finite, independently checked scores."""
+def write_analytic_configuration(directory):
+    """Write an actual Cobaya model with finite, independently checked scores.
+
+    Arguments:
+      directory = folder that receives analytic.yaml.
+    Returns:
+      the path of the written yaml.
+    """
     settings = {
         "likelihood": {
             "gaussian": {
@@ -159,9 +192,15 @@ def analytic_configuration(tmp_path):
             "evaluate": {"override": {"x": 0.2, "y": -0.1}},
         },
     }
-    path = tmp_path / "analytic.yaml"
+    path = directory / "analytic.yaml"
     path.write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
     return path
+
+
+@pytest.fixture
+def analytic_configuration(tmp_path):
+    """Return the analytic yaml written in this test's own folder."""
+    return write_analytic_configuration(directory=tmp_path)
 
 
 def run_example(number, configuration, root, options):
@@ -173,10 +212,11 @@ def run_example(number, configuration, root, options):
         environment.get("PYTHONPATH", ""),
     ])
     environment["OMP_NUM_THREADS"] = "1"
+    # OMP_THREAD_LIMIT caps any team a loaded library starts on its own;
+    # 6 keeps a stray team small while leaving headroom above the one
+    # requested worker.
     environment["OMP_THREAD_LIMIT"] = "6"
-    for name in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
-                 "VECLIB_MAXIMUM_THREADS", "BLIS_NUM_THREADS"):
-        environment[name] = "1"
+    u.serial_blas(environment)
     arguments = [
         sys.executable,
         "-B",
@@ -215,39 +255,58 @@ def test_each_launcher_uses_shared_check(number, analytic_configuration, tmp_pat
     assert not (tmp_path / "chains").exists()
 
 
-def test_sample_scores_and_existing_output_refusal(analytic_configuration, tmp_path):
-    """Check real Nautilus output against the analytic score and refuse overwrite."""
-    options = [
-        "--nlive", "40",
-        "--nnetworks", "1",
-        "--neff", "50",
-        "--maxfeval", "4000",
-        "--flive", "0.05",
-        "--seed", "42",
-        "--outroot", "analytic",
-    ]
+# Nautilus settings of the one analytic sample both tests below read.
+SAMPLE_OPTIONS = [
+    "--nlive", "40",
+    "--nnetworks", "1",
+    "--neff", "50",
+    "--maxfeval", "4000",
+    "--flive", "0.05",
+    "--seed", "42",
+    "--outroot", "analytic",
+]
+
+
+@pytest.fixture(scope="module")
+def analytic_sample(tmp_path_factory):
+    """Run Nautilus once on the analytic yaml; return (yaml, output root)."""
+    root = tmp_path_factory.mktemp("analytic_sample")
+    configuration = write_analytic_configuration(directory=root)
     result = run_example(
-        number=1, configuration=analytic_configuration,
-        root=tmp_path, options=options,
+        number=1, configuration=configuration,
+        root=root, options=SAMPLE_OPTIONS,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    prefix = tmp_path / "chains" / "analytic"
+    return configuration, root
+
+
+def test_sample_scores_match_the_analytic_posterior(analytic_sample):
+    """Check real Nautilus output against the analytic score."""
+    unused, root = analytic_sample
+    prefix = root / "chains" / "analytic"
     record = yaml.safe_load(prefix.with_suffix(".yaml").read_text())
-    assert record["posterior_samples"] > 0
+    assert record["posterior_samples"] > 0, record
     chain = np.loadtxt(fname=str(prefix) + ".1.txt")
     x = chain[:, 2]
     y = chain[:, 3]
     expected = gaussian_loglike(x=x, y=y) + correlated_prior(x=x, y=y)
-    np.testing.assert_allclose(actual=-chain[:, 1], desired=expected, atol=2.e-14)
+    np.testing.assert_allclose(actual=-chain[:, 1], desired=expected, atol=2.0e-14)
+
+
+def test_existing_output_is_not_overwritten(analytic_sample):
+    """A second run with the same --outroot must stop and change no file."""
+    configuration, root = analytic_sample
+    prefix = root / "chains" / "analytic"
     before = {}
     for path in prefix.parent.iterdir():
         before[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
     repeated = run_example(
-        number=1, configuration=analytic_configuration,
-        root=tmp_path, options=options,
+        number=1, configuration=configuration,
+        root=root, options=SAMPLE_OPTIONS,
     )
-    assert repeated.returncode != 0
-    assert "select a new --outroot" in repeated.stdout + repeated.stderr
+    output = repeated.stdout + repeated.stderr
+    assert repeated.returncode != 0, output
+    assert "select a new --outroot" in output, output
     after = {}
     for path in prefix.parent.iterdir():
         after[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()

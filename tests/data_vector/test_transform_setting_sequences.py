@@ -23,8 +23,15 @@ Its natural-components call uses the shared production.TransformPlan
 constructor; there is no second notebook geometry implementation. Existing
 physical-reference tests establish equations and signs. These tests isolate
 state, allocation/refill coverage and array ownership on small grids.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s \
+        ./projects/des_3pcf/tests/data_vector/test_transform_setting_sequences.py
 """
 
+import importlib.util
 import os
 from pathlib import Path
 import subprocess
@@ -33,145 +40,38 @@ import sys
 import numpy as np
 import pytest
 
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
+
 
 PROJECT = Path(__file__).resolve().parents[2]
-
-
-def configuration(case):
-    """Return one declared transform geometry and the output it must affect.
-
-    Each named scalar change is made relative to the same baseline. The
-    large and small cases change allocation dimensions in opposite
-    directions. No result-dependent refinement occurs in this test.
-    """
-    values = {
-        "nell": 12,
-        "lmax": 3,
-        "mmax": 3,
-        "indices": [2, 5, 8],
-        "phi": [0.43, 1.11, 2.03],
-        "ell_scale": 1.0,
-        "nu1": 1.01,
-        "nu2": 1.01,
-        "xy": 1.0,
-        "dlnt": 0.09,
-        "padding": 0,
-        "window": True,
-        "window_width": 0.5,
-        "npsi": 12,
-        "dphi": 0.0,
-        "projection": "centroid",
-        "convention": "fastnc",
-        "ordered_legs": True,
-        "nfilter": 3,
-        "nsample": 2,
-        "filter_scale": 1.0,
-        "order1": 2,
-        "order2": 3,
-        "query_shift": 0.0,
-        "threads": 1,
-    }
-    changes = {
-        "baseline": {},
-        "grow": {
-            "nell": 24,
-            "lmax": 5,
-            "mmax": 6,
-            "indices": [2, 7, 12, 16],
-            "phi": [0.3, 0.7, 1.1, 1.5, 2.1],
-            "padding": 4,
-            "nfilter": 4,
-            "nsample": 3,
-            "order1": 6,
-            "order2": 7,
-            "threads": 2,
-        },
-        "shrink": {
-            "nell": 8,
-            "lmax": 0,
-            "mmax": 0,
-            "indices": [3],
-            "phi": [0.8],
-            "npsi": 0,
-            "nfilter": 1,
-            "nsample": 1,
-            "order1": 0,
-            "order2": 0,
-        },
-        "ell_values": {"ell_scale": 1.17},
-        "selected_values": {"indices": [1, 4, 7]},
-        "selected_count": {"indices": [2, 7]},
-        "phi_values": {"phi": [0.51, 1.23, 2.11]},
-        "nu1": {"nu1": 0.81},
-        "nu2": {"nu2": 1.34},
-        "xy": {"xy": 1.23},
-        "dlnt": {"dlnt": 0.15},
-        "padding": {"padding": 2},
-        "window": {"window": False},
-        "window_width": {"window_width": 0.8},
-        "npsi": {"npsi": 0},
-        "dphi": {"dphi": 0.2},
-        "projection": {"projection": "centroid_main"},
-        "x_projection": {"projection": "X"},
-        "convention": {"convention": "treecorr"},
-        "ordered_legs": {"ordered_legs": False},
-        "legendre_count": {"lmax": 5},
-        "angular_count": {"mmax": 5},
-        "filters": {"filter_scale": 1.1},
-        "filter_count": {"nfilter": 4},
-        "sample_count": {"nsample": 3},
-        "bessel_orders": {"order1": 5, "order2": 4},
-        "coupling_queries": {"query_shift": 0.04},
-    }
-    values.update(changes[case])
-    reach = "real"
-    if case in ("filters", "filter_count"):
-        reach = "weights_real"
-    elif case == "sample_count":
-        reach = "samples"
-    elif case == "bessel_orders":
-        reach = "bessel"
-    elif case == "coupling_queries":
-        reach = "coupling"
-    return values, reach
-
-
-def notebook_view(values):
-    """Create a read-only strided view with the same numerical axis order."""
-    shape = list(values.shape)
-    shape[-1] *= 2
-    storage = np.empty(shape, dtype=values.dtype)
-    view = storage[..., ::2]
-    view[...] = values
-    view.setflags(write=False)
-    return view
 
 
 def adapter_array(values, adapter):
     """Borrow C-order arrays in production and test copies in notebooks."""
     if adapter == "notebook":
-        return notebook_view(values=values)
+        return u.notebook_view(values=values)
     return np.ascontiguousarray(values)
-
-
-def make_plan(compiled, settings):
-    """Construct an owned plan and retain its caller's mutable arguments."""
-    ell = np.geomspace(start=20.0, stop=2000.0, num=settings["nell"])
-    ell *= settings["ell_scale"]
-    arguments = {
-        "ell": ell,
-        "phi": np.asarray(settings["phi"], dtype=np.float64),
-        "indices": np.asarray(settings["indices"], dtype=np.int32),
-    }
-    for name in (
-        "lmax", "mmax", "nu1", "nu2", "xy", "dlnt", "padding",
-        "window", "window_width", "npsi", "dphi", "projection",
-        "convention", "ordered_legs",
-    ):
-        arguments[name] = settings[name]
-    compiled.set_omp_threads(nthreads=settings["threads"])
-    plan = compiled.production.TransformPlan(**arguments)
-    return plan, arguments
 
 
 def multipole_values(settings, variant):
@@ -190,36 +90,6 @@ def multipole_values(settings, variant):
     return output
 
 
-def natural(compiled, adapter, plan, multipoles):
-    """Call the chosen C++ route while keeping the C geometry identical."""
-    if adapter == "notebook":
-        return compiled.notebook.natural_components(
-            plan=plan, b_l=notebook_view(values=multipoles),
-        )
-    return plan.natural_components(b_l=multipoles)
-
-
-def aperture_arguments(plan, settings):
-    """Give finite weights the same radial lower edges and chosen midpoint."""
-    centers = plan.theta * np.exp(0.5 * settings["dlnt"])
-    radius = float(np.median(centers)) * settings["filter_scale"]
-    filters = np.empty((settings["nfilter"], 3))
-    for index in range(settings["nfilter"]):
-        filters[index] = radius * np.array([
-            0.8 + 0.1 * index,
-            1.0 + 0.07 * index,
-            1.2 + 0.13 * index,
-        ])
-    return {
-        "d2": centers,
-        "d3": centers.copy(),
-        "phi": np.asarray(settings["phi"], dtype=np.float64),
-        "dlnd": settings["dlnt"],
-        "dphi": 0.2,
-        "filters": filters,
-    }
-
-
 def weights(compiled, adapter, arguments):
     """Apply notebook copying to every array, retaining scalar widths."""
     supplied = dict(arguments)
@@ -236,7 +106,7 @@ def plan_snapshot(compiled, adapter, plan, settings):
     dictionary contains copies; later scratch writes must not change them.
     """
     multipoles = multipole_values(settings=settings, variant=False)
-    real, imag = natural(compiled=compiled, adapter=adapter, plan=plan,
+    real, imag = u.natural(compiled=compiled, adapter=adapter, plan=plan,
                          multipoles=multipoles)
     result = {
         "theta": plan.theta.copy(),
@@ -245,17 +115,17 @@ def plan_snapshot(compiled, adapter, plan, settings):
         "imag": np.array(imag, copy=True),
     }
     alternate = multipole_values(settings=settings, variant=True)
-    other = natural(compiled=compiled, adapter=adapter, plan=plan,
+    other = u.natural(compiled=compiled, adapter=adapter, plan=plan,
                     multipoles=alternate)
     result["alternate_real"] = np.array(other[0], copy=True)
     result["alternate_imag"] = np.array(other[1], copy=True)
-    assert_bits(actual=real, expected=result["real"], context="old real output")
-    assert_bits(actual=imag, expected=result["imag"], context="old imag output")
-    restored = natural(compiled=compiled, adapter=adapter, plan=plan,
+    u.assert_bits(actual=real, expected=result["real"], context="old real output")
+    u.assert_bits(actual=imag, expected=result["imag"], context="old imag output")
+    restored = u.natural(compiled=compiled, adapter=adapter, plan=plan,
                        multipoles=multipoles)
     np.testing.assert_array_equal(restored[0], real)
     np.testing.assert_array_equal(restored[1], imag)
-    arguments = aperture_arguments(plan=plan, settings=settings)
+    arguments = u.aperture_arguments(plan=plan, settings=settings)
     real_weight, imag_weight = weights(compiled=compiled, adapter=adapter,
                                       arguments=arguments)
     result["weights_real"] = np.array(real_weight, copy=True)
@@ -292,7 +162,7 @@ def plan_snapshot(compiled, adapter, plan, settings):
     # their owner without corrupting either input or plan-owned storage.
     real[...] = 7.0
     imag[...] = -3.0
-    repeated = natural(compiled=compiled, adapter=adapter, plan=plan,
+    repeated = u.natural(compiled=compiled, adapter=adapter, plan=plan,
                        multipoles=multipoles)
     np.testing.assert_array_equal(repeated[0], result["real"])
     np.testing.assert_array_equal(repeated[1], result["imag"])
@@ -308,7 +178,7 @@ def plan_snapshot(compiled, adapter, plan, settings):
 def snapshot(compiled, adapter, settings, plan=None):
     """Include stateless FFT/coupling calls around the retained plan route."""
     if plan is None:
-        plan, _ = make_plan(compiled=compiled, settings=settings)
+        plan, _ = u.make_plan(compiled=compiled, settings=settings)
     result = plan_snapshot(compiled=compiled, adapter=adapter, plan=plan,
                            settings=settings)
     ell = np.geomspace(start=20.0, stop=2000.0, num=settings["nell"])
@@ -390,19 +260,19 @@ def aperture_snapshot(compiled, adapter, case):
     supplied["gr"] = adapter_array(values=real + 0.17, adapter=adapter)
     supplied["gi"] = adapter_array(values=-0.91 * imag, adapter=adapter)
     result["new_samples"] = routine(**supplied)
-    assert_bits(actual=old_output, expected=result["aperture"],
+    u.assert_bits(actual=old_output, expected=result["aperture"],
                 context="aperture output survives new sample")
     old_output[:] = 100.0
     supplied["gr"] = adapter_array(values=real, adapter=adapter)
     supplied["gi"] = adapter_array(values=imag, adapter=adapter)
     restored = routine(**supplied)
-    assert_bits(actual=restored, expected=result["aperture"],
+    u.assert_bits(actual=restored, expected=result["aperture"],
                 context="aperture output mutation is isolated")
     arguments["d3"] *= 1.03
     weights(compiled=compiled, adapter=adapter, arguments=arguments)
-    assert_bits(actual=wr, expected=result["weights_real"],
+    u.assert_bits(actual=wr, expected=result["weights_real"],
                 context="old weights survive another geometry")
-    assert_bits(actual=wi, expected=result["weights_imag"],
+    u.assert_bits(actual=wi, expected=result["weights_imag"],
                 context="old weights survive another geometry")
     return result
 
@@ -434,17 +304,8 @@ def assert_snapshot(actual, expected, context):
     assert set(actual) == set(expected), context
     for name in expected:
         assert actual[name].dtype == expected[name].dtype, (context, name)
-        assert_bits(actual=actual[name], expected=expected[name],
+        u.assert_bits(actual=actual[name], expected=expected[name],
                     context=f"{context}: {name}")
-
-
-def assert_bits(actual, expected, context):
-    """Compare float64 bit patterns, including the sign of an exact zero."""
-    assert actual.shape == expected.shape, context
-    assert actual.dtype == expected.dtype == np.dtype(np.float64), context
-    first = np.ascontiguousarray(actual).view(np.uint64)
-    second = np.ascontiguousarray(expected).view(np.uint64)
-    np.testing.assert_array_equal(first, second, err_msg=context)
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
@@ -483,10 +344,10 @@ def test_transform_settings_against_fresh_process(compiled, adapter, tmp_path):
     baseline = None
     try:
         for case in cases:
-            settings, reach = configuration(case=case)
+            settings, reach = u.configuration(case=case)
             reference = fresh_snapshot(adapter=adapter, case=case,
                                        directory=tmp_path)
-            plan, _ = make_plan(compiled=compiled, settings=settings)
+            plan, _ = u.make_plan(compiled=compiled, settings=settings)
             actual = snapshot(compiled=compiled, adapter=adapter,
                               settings=settings, plan=plan)
             assert_snapshot(actual=actual, expected=reference,
@@ -498,11 +359,11 @@ def test_transform_settings_against_fresh_process(compiled, adapter, tmp_path):
                 # A change that never reaches any numerical output cannot
                 # demonstrate cache invalidation, even if two runs agree.
                 assert not np.array_equal(actual[reach], baseline[reach]), case
-                original, _ = configuration(case="baseline")
+                original, _ = u.configuration(case="baseline")
                 old = plan_snapshot(compiled=compiled, adapter=adapter,
                                     plan=retained, settings=original)
                 for name in old:
-                    assert_bits(actual=old[name], expected=baseline[name],
+                    u.assert_bits(actual=old[name], expected=baseline[name],
                                 context="old plan: " + case)
     finally:
         compiled.set_omp_threads(nthreads=1)
@@ -513,13 +374,13 @@ def test_plan_ownership_and_thread_setting_sequences(
     compiled, adapter, tmp_path,
 ):
     """Interleave old plans, caller mutation and 1->2->1 worker changes."""
-    base, _ = configuration(case="baseline")
+    base, _ = u.configuration(case="baseline")
     reference = fresh_snapshot(adapter=adapter, case="baseline",
                                directory=tmp_path)
-    one_worker, arguments = make_plan(compiled=compiled, settings=base)
+    one_worker, arguments = u.make_plan(compiled=compiled, settings=base)
     two_settings = dict(base)
     two_settings["threads"] = 2
-    two_workers, _ = make_plan(compiled=compiled, settings=two_settings)
+    two_workers, _ = u.make_plan(compiled=compiled, settings=two_settings)
     # The constructor copies numerical geometry and consumes scalar values.
     # Both arrays and the caller's options dictionary can subsequently change.
     arguments["ell"] *= 1.31
@@ -584,7 +445,7 @@ def write_fresh_snapshot(adapter, case, output):
         result = aperture_snapshot(compiled=compiled, adapter=adapter,
                                    case=case)
     else:
-        settings, _ = configuration(case=case)
+        settings, _ = u.configuration(case=case)
         result = snapshot(compiled=compiled, adapter=adapter, settings=settings)
     np.savez(file=output, **result)
 

@@ -9,10 +9,18 @@ target with the inverse covariance as the metric and reports the
 coefficient and the residual, once on the two-point rows and once on the
 joint vector. The inputs are three-row vectors with hand-computable
 answers, so the tolerances allow only rounding.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_derivative_templates.py
 """
 
 import ast
 import importlib
+import importlib.util
+import os
+import sys
 
 import matplotlib
 matplotlib.use("Agg")
@@ -20,9 +28,32 @@ from matplotlib import pyplot as plt
 import numpy as np
 import pytest
 
-from test_fisher_cobaya_notebooks import notebook_cells
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
+# The package segment "3pcf" starts with a digit, so it is not a valid
+# Python identifier and a plain import statement cannot name it;
+# importlib.import_module takes the dotted path as a string instead.
 shared = importlib.import_module("cosmolike_notebook_utils.3pcf.derivative_templates")
 
 
@@ -59,7 +90,7 @@ def test_correlations_units_and_row_permutations():
     diagonal_coefficient = np.sum(mimic * target / np.diag(covariance))
     diagonal_coefficient /= np.sum(mimic**2 / np.diag(covariance))
     assert abs(coefficient - diagonal_coefficient) > 0.01
-    units = np.array([1.0, 1.0, 1.e-8])
+    units = np.array([1.0, 1.0, 1.0e-8])
     order = np.array([2, 0, 1])
     scaled = covariance * units[:, None] * units[None, :]
     changed = shared.compare_templates(
@@ -84,11 +115,12 @@ def test_opposite_signs_remain_degenerate():
         covariance=np.eye(3), two_point=np.array([True, True, False]),
     )
     np.testing.assert_allclose(result["joint"]["cosine"], -1.0)
-    np.testing.assert_allclose(result["joint"]["residual"], 0.0, atol=1.e-14)
+    np.testing.assert_allclose(result["joint"]["residual"], 0.0, atol=1.0e-14)
 
 
 @pytest.mark.parametrize("fault", ["zero", "nonpositive", "nonfinite", "mask"])
 def test_bad_scientific_inputs_are_refused(fault):
+    """A zero target, an indefinite metric, a NaN and an empty mask all raise."""
     target = np.array([1.0, 2.0, 3.0])
     covariance = np.eye(3)
     second = np.array([True, True, False])
@@ -111,30 +143,42 @@ def test_named_columns_scales_and_display_are_preserved():
     """Stored column order and display intervals determine the drawn response."""
     result = {
         "parameter_names": np.array(["DES_A2_1", "DES_A1_1"]),
-        "derivatives_h2": np.array([[2., 1.], [4., 2.], [5., 3.]]),
+        "derivatives_h2": np.array([[2.0, 1.0], [4.0, 2.0], [5.0, 3.0]]),
         "row_kind": np.array(["xip", "xim", "map3"]),
         "row_labels": np.array(["first", "second", "third"]),
         "fiducial_covariance": np.eye(3),
     }
     # Use the notebook's actual named-column selection. Its A1 display
     # interval is one; the mimic interval is an explicit physical displacement.
-    source = next(cell for cell in notebook_cells("notes/intrinsic_alignments/EXAMPLE_FISHER_IA.ipynb")
-                  if "shapes = response_plots.compare_templates" in cell)
-    assignment = next(node for node in ast.walk(ast.parse(source))
-                      if isinstance(node, ast.Assign) and
-                      any(isinstance(t, ast.Name) and t.id == "shapes"
-                          for t in node.targets))
+    source = u.notebook_cell(filename=u.IA_NOTEBOOK, identifier="example-fisher-ia-14")
+    # Walk the cell's syntax tree for the assignment to "shapes" (the cell
+    # has one; if an edit ever adds another, the last one wins, matching
+    # the cell's own execution order for a reassigned name).
+    assignment = None
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.Assign):
+            continue
+        for target in node.targets:
+            if isinstance(target, ast.Name) and target.id == "shapes":
+                assignment = node
+    assert assignment is not None, (
+        "Cell example-fisher-ia-14 no longer assigns shapes.")
     namespace = dict(response_plots=shared, derivatives=result["derivatives_h2"],
-                     names=list(result["parameter_names"]), mimic="DES_A2_1", mimic_scale=.2,
+                     names=list(result["parameter_names"]), mimic="DES_A2_1",
+                     mimic_scale=0.2,
                      forecast={"covariance": result["fiducial_covariance"],
                                "row_kind": result["row_kind"]})
+    # ast.Module wraps the one statement as a synthetic module
+    # (type_ignores is a required empty field); exec runs it with
+    # namespace as its globals, as a notebook kernel would, so the
+    # assigned "shapes" lands in namespace.
     exec(compile(ast.Module(body=[assignment], type_ignores=[]), "notebook", "exec"),
          namespace)
     report = namespace["shapes"]
     # Target DES_A1_1 (second stored column, interval 1): [1, 2, 3].
     # Mimic DES_A2_1 (first stored column, interval 0.2): 0.2 * [2, 4, 5].
-    np.testing.assert_allclose(report["templates"][0], [1., 2., 3.])
-    np.testing.assert_allclose(report["templates"][1], [.4, .8, 1.])
+    np.testing.assert_allclose(report["templates"][0], [1.0, 2.0, 3.0])
+    np.testing.assert_allclose(report["templates"][1], [0.4, 0.8, 1.0])
     panel = {
         "coordinate": np.array([1.0, 2.0, 3.0]),
         "templates": report["templates"],

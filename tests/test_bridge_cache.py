@@ -5,12 +5,21 @@ bispectrum tables. IA amplitudes and feedback amplitude belong to a query;
 changing them must change the prediction without preparing those tables
 again. Identity and build-generation checks measure that reuse directly.
 The controlled inputs below test state handling, not survey convergence.
+
+A/B/A below means: install state A, then a changed state B, then A again.
+B must change the result, and the final A must reproduce the first A
+exactly, so no state survives from B.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_bridge_cache.py
 """
 
 import ctypes
 import gc
+import importlib.util
 import os
-from pathlib import Path
 import shlex
 import shutil
 import subprocess
@@ -19,18 +28,27 @@ import sys
 import numpy as np
 import pytest
 
-PROJECT = Path(__file__).resolve().parents[1]
-CORE = PROJECT.parents[1] / "external_modules/code/cosmolike_core"
-# data_vector/test_feedback.py imports its neighboring helper module by file
-# name. Include that directory so this file also runs alone, outside full
-# collection.
-sys.path.insert(0, str(PROJECT / "tests/data_vector"))
-
-from data_vector.test_feedback import paired_input
-from data_vector.test_physics_model import compact_grid_settings
-from data_vector.test_physics_model import physical_inputs
-from test_supplied_baseline import baseline_input, install_bridge
-
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 # Unequal angular multipoles and alternating source bins prevent accidental
 # triangle/source symmetries from removing a changed IA coefficient's effect.
@@ -40,69 +58,8 @@ MATTER_SIDES = np.array(object=[[0.3, 0.4, 0.5]])
 TRIPLET = np.array(object=[0, 1, 0], dtype=np.int32)
 
 
-def install_alignment(*, core, changed=None, linear_only=False):
-    """This helper installs nonzero power-law intrinsic alignments.
-
-    Every coefficient has a nonzero effect in the chosen test. Changing one
-    coefficient therefore tests fresh physics as well as Python identity.
-
-    Arguments:
-        core = compiled module's process-global core bindings.
-        changed = coefficient name to increase by 0.15, or None.
-        linear_only = set quadratic and counterterm coefficients to zero.
-    Returns:
-        None. Updates the process-global intrinsic-alignment state.
-    """
-    values = {
-        "a1": 0.4,
-        "eta1": -0.2,
-        "a2": 0.7,
-        "eta2": 0.3,
-        "bta": 0.9,
-        "ct": 0.2,
-    }
-    if linear_only:
-        values["a2"] = 0.0
-        values["bta"] = 0.0
-        values["ct"] = 0.0
-    if changed is not None:
-        values[changed] += 0.15
-    core.init_IA(ia_model=1, ia_redshift_evolution=3)
-    core.set_nuisance_ia(
-        A1=np.array(object=[values["a1"], values["eta1"]]),
-        A2=np.array(object=[values["a2"], values["eta2"]]),
-        B_TA=np.array(object=[values["bta"], 0.0]),
-    )
-    core.set_nuisance_ia_ct(ct=values["ct"])
-
-
-def install_state(*, compiled, supplied=False):
-    """This helper installs a controlled background and absolute B.
-
-    A complete state prevents reuse from an earlier test from hiding a missing
-    dependency. The constant supplied bispectrum tests ownership rather than
-    the accuracy of an empirical matter model.
-
-    Arguments:
-        compiled = extension selected by the test session.
-        supplied = use a constant rather than varying analytic B table.
-    Returns:
-        The core binding after replacing its process-global input state.
-    """
-    inputs = physical_inputs()
-    install_bridge(compiled=compiled, inputs=inputs, install_scalars=True)
-    core = compiled.core
-    core.set_baseline_bispectrum(
-        baseline=baseline_input(varying=not supplied),
-        omega_m_z=np.full(shape=inputs["z"].shape, fill_value=0.3),
-        sigma8=0.8,
-    )
-    install_alignment(core=core)
-    return core
-
-
 def projected(*, model, parameters):
-    """This helper reads one ordered, non-equilateral projected bispectrum.
+    """Read one ordered, non-equilateral projected bispectrum.
 
     Keeping the source order fixed avoids averaging away an IA response.
 
@@ -119,7 +76,7 @@ def projected(*, model, parameters):
 
 @pytest.fixture(autouse=True)
 def reset_after_case(compiled):
-    """This pytest setup function clears global inputs even after an assertion fails.
+    """Clear the global core inputs after each test, even when it fails.
 
     Pytest resumes the code after yield during cleanup. A failure can therefore
     leave no source or response override for the following test.
@@ -136,7 +93,7 @@ def reset_after_case(compiled):
 @pytest.mark.parametrize("supplied", [False, True])
 @pytest.mark.parametrize("changed", ["a1", "eta1", "a2", "eta2", "bta", "ct"])
 def test_alignment_changes_reuse_model(compiled, supplied, changed):
-    """This test changes IA from A to B and back to A using one model.
+    """Change one IA coefficient from A to B and back to A on one model.
 
     An unchanged owner alone could conceal an old query dictionary. Requiring
     a changed prediction at B and exact recovery at A tests both contracts.
@@ -145,15 +102,13 @@ def test_alignment_changes_reuse_model(compiled, supplied, changed):
         compiled = extension selected by the test session.
         supplied = select constant supplied B or the internal matter fit.
         changed = one IA coefficient to vary while the other inputs stay fixed.
-    Returns:
-        None; assertions require model reuse and fresh query values.
     """
-    core = install_state(compiled=compiled, supplied=supplied)
+    core = u.install_state(compiled=compiled, supplied=supplied)
     first = core.model_from_core()
     generation = core.model_generation()
     parameters = core.ia_parameters_from_core()
     before = projected(model=first, parameters=parameters)
-    install_alignment(core=core, changed=changed)
+    u.install_alignment(core=core, changed=changed)
     current = core.ia_parameters_from_core()
     assert current != parameters
     assert core.model_from_core() is first
@@ -163,7 +118,7 @@ def test_alignment_changes_reuse_model(compiled, supplied, changed):
     np.testing.assert_array_equal(
         projected(model=first, parameters=parameters), before,
     )
-    install_alignment(core=core)
+    u.install_alignment(core=core)
     assert core.ia_parameters_from_core() == parameters
     assert core.model_from_core() is first
     np.testing.assert_array_equal(
@@ -174,7 +129,7 @@ def test_alignment_changes_reuse_model(compiled, supplied, changed):
 
 @pytest.mark.parametrize("changed", ["power_mode", "ct_mode", "suppress_only"])
 def test_query_prescriptions_reuse_model(compiled, changed):
-    """This test changes a query selector without rebuilding common tables.
+    """Change a query selector without rebuilding the common tables.
 
     All three power prescriptions are already prepared. A selector chooses
     which table to read; it is not an input to their preparation.
@@ -182,10 +137,8 @@ def test_query_prescriptions_reuse_model(compiled, changed):
     Arguments:
         compiled = extension selected by the test session.
         changed = power_mode, ct_mode or suppress_only selector.
-    Returns:
-        None; assertions require reuse and the expected observable response.
     """
-    core = install_state(compiled=compiled, supplied=True)
+    core = u.install_state(compiled=compiled, supplied=True)
     first = core.model_from_core()
     generation = core.model_generation()
     before_parameters = core.ia_parameters_from_core()
@@ -221,7 +174,7 @@ def test_query_prescriptions_reuse_model(compiled, changed):
 
 @pytest.mark.parametrize("supplied", [False, True])
 def test_feedback_amplitude_and_old_grid(compiled, supplied):
-    """This test changes response amplitude and retains an old projected grid.
+    """Change the response amplitude while an old projected grid is retained.
 
     In pure NLA every term uses the same constant B response, so multiplying
     the original projection by 0.6**amplitude gives an independent expectation.
@@ -230,12 +183,10 @@ def test_feedback_amplitude_and_old_grid(compiled, supplied):
     Arguments:
         compiled = extension selected by the test session.
         supplied = select constant supplied B or the internal matter fit.
-    Returns:
-        None; assertions check amplitude dependence and retained ownership.
     """
-    core = install_state(compiled=compiled, supplied=supplied)
-    install_alignment(core=core, linear_only=True)
-    response = dict(paired_input().native)
+    core = u.install_state(compiled=compiled, supplied=supplied)
+    u.install_alignment(core=core, linear_only=True)
+    response = dict(u.paired_input().native)
     core.set_feedback(feedback=response, amplitude=0.0)
     first = core.model_from_core()
     generation = core.model_generation()
@@ -243,7 +194,7 @@ def test_feedback_amplitude_and_old_grid(compiled, supplied):
     before = projected(model=first, parameters=parameters)
     grid = first.projection_grid(
         bins=TRIPLET, parameters=parameters,
-        settings=compact_grid_settings(reference_mode=0),
+        settings=u.compact_grid_settings(reference_mode=0),
     )
     grid_before = grid.projected(sides=ANGULAR_SIDES)
     for amplitude in (0.7, -0.3, 0.0):
@@ -271,7 +222,7 @@ def test_feedback_amplitude_and_old_grid(compiled, supplied):
 
 @pytest.mark.parametrize("changed", ["ns", "sigma8", "w0", "wa", "omega_m"])
 def test_physical_scalars_still_rebuild(compiled, changed):
-    """This test preserves model invalidation for physical scalar changes.
+    """Require a rebuilt model after every physical scalar change.
 
     Reducing the key to actual model dependencies must retain cosmological
     inputs. Older model owners must also keep their previous numerical arrays.
@@ -279,10 +230,8 @@ def test_physical_scalars_still_rebuild(compiled, changed):
     Arguments:
         compiled = extension selected by the test session.
         changed = ns, sigma8, w0, wa or omega_m scalar.
-    Returns:
-        None; assertions require new owners and exact A/B/A recovery.
     """
-    core = install_state(compiled=compiled)
+    core = u.install_state(compiled=compiled)
     first = core.model_from_core()
     generation = core.model_generation()
     before = first.matter(sides=MATTER_SIDES, redshifts=np.array(object=[0.4]))
@@ -301,8 +250,8 @@ def test_physical_scalars_still_rebuild(compiled, changed):
         settings[changed] += 0.01
         core.set_scalars(**settings)
     core.set_baseline_bispectrum(
-        baseline=baseline_input(varying=True),
-        omega_m_z=np.full(physical_inputs()["z"].shape, 0.3), sigma8=0.8,
+        baseline=u.baseline_input(varying=True),
+        omega_m_z=np.full(u.physical_inputs()["z"].shape, 0.3), sigma8=0.8,
     )
     assert core.model_from_core() is not first
     assert core.model_generation() == generation + 1
@@ -317,8 +266,8 @@ def test_physical_scalars_still_rebuild(compiled, changed):
     else:
         core.set_scalars(ns=0.965, sigma8=0.8, w0=-1.0, wa=0.0)
     core.set_baseline_bispectrum(
-        baseline=baseline_input(varying=True),
-        omega_m_z=np.full(physical_inputs()["z"].shape, 0.3), sigma8=0.8,
+        baseline=u.baseline_input(varying=True),
+        omega_m_z=np.full(u.physical_inputs()["z"].shape, 0.3), sigma8=0.8,
     )
     restored = core.model_from_core()
     assert core.model_generation() == generation + 2
@@ -331,7 +280,7 @@ def test_physical_scalars_still_rebuild(compiled, changed):
     "z", "logk", "logu", "v", "log_power", "log_bispectrum", "boost", "clamp",
 ])
 def test_feedback_table_changes_still_rebuild(compiled, changed):
-    """This test replaces each part of a prepared feedback definition.
+    """Replace each part of a prepared feedback definition, one at a time.
 
     Unlike its amplitude, a table axis, value, boundary rule or upsampling
     factor affects table preparation and must produce a different owner.
@@ -339,11 +288,9 @@ def test_feedback_table_changes_still_rebuild(compiled, changed):
     Arguments:
         compiled = extension selected by the test session.
         changed = response array name, boost or clamp control.
-    Returns:
-        None; assertions require new owners and exact A/B/A recovery.
     """
-    core = install_state(compiled=compiled, supplied=True)
-    response = dict(paired_input().native)
+    core = u.install_state(compiled=compiled, supplied=True)
+    response = dict(u.paired_input().native)
     core.set_feedback(feedback=response, amplitude=0.4)
     first = core.model_from_core()
     generation = core.model_generation()
@@ -474,7 +421,7 @@ int resubmit_prefix_view(
 
 @pytest.fixture(scope="module")
 def alias_helper(compiled, tmp_path_factory):
-    """This pytest setup function compiles a small caller using the public C types.
+    """Compile a small C caller against the public C types, once per module.
 
     The C compiler determines every struct offset. Python passes only scalars
     and array addresses, so a future public layout edit cannot cause a test
@@ -504,7 +451,7 @@ def alias_helper(compiled, tmp_path_factory):
         command.extend(["-dynamiclib", "-undefined", "dynamic_lookup"])
     else:
         command.append("-shared")
-    command.extend(["-I", str(CORE), str(source), compiled.__file__,
+    command.extend(["-I", str(u.CORE_DIR), str(source), compiled.__file__,
                     "-o", str(library)])
     subprocess.run(args=command, check=True, capture_output=True, text=True)
     owner = ctypes.CDLL(name=str(library))
@@ -519,7 +466,7 @@ def alias_helper(compiled, tmp_path_factory):
 
 
 def test_native_feedback_view_survives_new_boost(compiled, alias_helper):
-    """This test resubmits borrowed native feedback arrays with a new boost.
+    """Resubmit the borrowed native feedback arrays with a new boost.
 
     A setter may receive the arrays it currently owns. It must finish copying
     them before releasing that allocation; changing the boost forces this
@@ -528,11 +475,9 @@ def test_native_feedback_view_survives_new_boost(compiled, alias_helper):
     Arguments:
         compiled = extension selected by the test session.
         alias_helper = compiled C caller that reads the public input structure.
-    Returns:
-        None; assertions compare every copied axis and response value exactly.
     """
-    core = install_state(compiled=compiled, supplied=True)
-    response = dict(paired_input().native)
+    core = u.install_state(compiled=compiled, supplied=True)
+    response = dict(u.paired_input().native)
     # Nonconstant rows expose copying the wrong bytes even when every value
     # remains finite. The helper inspects inputs, not a physical projection.
     for name in ("log_power", "log_bispectrum"):
@@ -544,7 +489,8 @@ def test_native_feedback_view_survives_new_boost(compiled, alias_helper):
     fields = []
     for name in names:
         fields.append(response[name])
-    # NumPy requires the sequence argument positionally in this version.
+    # np.concatenate takes the array sequence as its first, positional
+    # argument; that parameter has no keyword name.
     expected = np.concatenate(fields)
     actual = np.empty_like(prototype=expected)
     function = alias_helper.resubmit_feedback_view
@@ -561,7 +507,7 @@ def test_native_feedback_view_survives_new_boost(compiled, alias_helper):
 
 
 def test_native_source_axis_survives_density_replacement(compiled, alias_helper):
-    """This test changes source densities while borrowing the source axis.
+    """Replace the source densities while the source axis is still borrowed.
 
     The incoming redshift pointer still belongs to the old stored input. Both
     incoming arrays must be copied before either old allocation is released.
@@ -569,11 +515,9 @@ def test_native_source_axis_survives_density_replacement(compiled, alias_helper)
     Arguments:
         compiled = extension selected by the test session.
         alias_helper = compiled C caller that reads the public input structure.
-    Returns:
-        None; assertions compare the axis and all replacement densities.
     """
-    core = install_state(compiled=compiled)
-    inputs = physical_inputs()
+    core = u.install_state(compiled=compiled)
+    inputs = u.physical_inputs()
     core.set_sources(source_z=inputs["z"], sources=inputs["sources"])
     # A 10% density change forces replacement; this is a memory check only.
     replacement = np.ascontiguousarray(a=inputs["sources"] * 1.1)
@@ -592,7 +536,7 @@ def test_native_source_axis_survives_density_replacement(compiled, alias_helper)
 
 @pytest.mark.parametrize("field", ["los", "window"])
 def test_native_shorter_prefix_survives_replacement(compiled, alias_helper, field):
-    """This test replaces a stored array with its own shorter prefix.
+    """Replace a stored array with its own shorter prefix.
 
     Changing the count forces reallocation. The retained prefix is still a
     borrowed view of the previous allocation until the setter copies it.
@@ -601,13 +545,11 @@ def test_native_shorter_prefix_survives_replacement(compiled, alias_helper, fiel
         compiled = extension selected by the test session.
         alias_helper = compiled C caller that reads the public input structure.
         field = los for integration nodes, or window for the pixel window.
-    Returns:
-        None; assertions compare every retained prefix value exactly.
     """
-    core = install_state(compiled=compiled)
+    core = u.install_state(compiled=compiled)
     if field == "los":
         selector = 0
-        values = physical_inputs()["los_z"]
+        values = u.physical_inputs()["los_z"]
     else:
         selector = 1
         values = np.linspace(start=1.0, stop=0.4, num=17)
@@ -633,7 +575,7 @@ def test_simultaneous_python_builds_share_one_owned_model(compiled):
     from concurrent.futures import ThreadPoolExecutor
     import threading
 
-    core = install_state(compiled=compiled)
+    core = u.install_state(compiled=compiled)
     before = core.model_generation()
     ready = threading.Barrier(parties=2)
 
@@ -659,16 +601,13 @@ def test_simultaneous_python_builds_share_one_owned_model(compiled):
 # must then refuse instead of handing out an empty owner. The refusal ends
 # the process, so the sequence runs in a child interpreter.
 SECOND_CONSUMER = """
+{harness}
 import ctypes
-import sys
-sys.path[:0] = [{tests!r}, {data_vector!r}]
 import numpy as np
 import cosmolike_des_3pcf_interface as compiled
-from test_bridge_cache import install_state
-from data_vector.test_feedback import paired_input
 
-core = install_state(compiled=compiled, supplied=True)
-response = dict(paired_input().native)
+core = u.install_state(compiled=compiled, supplied=True)
+response = dict(u.paired_input().native)
 core.set_feedback(feedback=response, amplitude=0.8)
 count = sum(response[name].size for name in
             ("z", "logk", "logu", "v", "log_power", "log_bispectrum"))
@@ -694,12 +633,11 @@ def test_second_refresh_consumer_is_refused(alias_helper):
     native message naming the single-consumer rule.
     """
     program = SECOND_CONSUMER.format(
-        tests=str(PROJECT / "tests"), data_vector=str(PROJECT / "tests/data_vector"),
-        helper=alias_helper._name)
+        harness=u.CHILD_HARNESS_IMPORT, helper=alias_helper._name)
     result = subprocess.run(args=[sys.executable, "-B", "-c", program],
                             capture_output=True, text=True, check=False, timeout=120)
     output = result.stdout + result.stderr
     assert "helper status 0" in output, output
     assert 0 != result.returncode, output
-    assert "model built" not in output
+    assert "model built" not in output, output
     assert "only threepcf_bridge_refresh consumer" in output, output

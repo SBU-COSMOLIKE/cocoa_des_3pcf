@@ -8,6 +8,11 @@ joint vector, a change of A_s must reach every Map3 entry, chi2 must
 be the compiled joint chi2 of that vector, and a value for a parameter
 the yaml fixes, or a parameter name the model does not know, must be
 refused rather than ignored.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_notebook_wrappers.py
 """
 
 import numpy as np
@@ -44,6 +49,11 @@ def test_observables_hold_the_joint_vector_and_follow_parameters():
     chi2 = nw.get_chi2()
     assert chi2 == float(ci.compute_joint_chi2(prediction=values))
 
+
+def test_fixed_and_unknown_parameters_are_refused():
+    """A value for a fixed parameter and a mistyped name both raise."""
+    nw.configure(yaml="EXAMPLE_EVALUATE3.yaml", threads=2)
+
     # EXAMPLE_EVALUATE3 fixes DES_A2_1 = 0 (NLA); another value cannot be
     # honoured.
     with pytest.raises(ValueError, match="fixes it"):
@@ -66,7 +76,8 @@ def test_defaults_follow_the_configured_yaml():
     from cobaya.yaml import yaml_load_file
 
     nw.configure(yaml="EXAMPLE_EVALUATE4.yaml", threads=2)
-    override = yaml_load_file(str(nw.PROJECT / "EXAMPLE_EVALUATE4.yaml"))["sampler"]["evaluate"]["override"]
+    info = yaml_load_file(str(nw.PROJECT / "EXAMPLE_EVALUATE4.yaml"))
+    override = info["sampler"]["evaluate"]["override"]
     _, values = nw.datavector()
     _, explicit = nw.datavector(A2=[override["DES_A2_1"], override["DES_A2_2"]],
                                 BTA=override["DES_BTA_1"])

@@ -9,14 +9,18 @@ when their sizes and endpoints agree. These two cases need separate tests.
 The reference is the existing two-step calculation: grid.multipoles followed
 by plan.aperture_from_multipoles. Every state uses a fresh reference plan;
 selected states also run that route alone in fresh Python interpreters.
-The controlled model and aperture fixtures come from the existing tests.
+The controlled model and aperture inputs come from tests/cocoa_test_utils.py.
 This file adds no physical formula or survey-accuracy claim. Comparisons
 include every float64 bit, and ordinary tests request at most four OpenMP
 workers with serial BLAS.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s ./projects/des_3pcf/tests/data_vector/test_grid_transform_reuse.py
 """
 
-from theory.bihalofit.variance import reference_physics_model
-
+import importlib.util
 import os
 from pathlib import Path
 import subprocess
@@ -25,13 +29,30 @@ import sys
 import numpy as np
 import pytest
 
-from test_physics_setting_sequences import base_case, physical_inputs
-from test_transform_setting_sequences import (
-    aperture_arguments,
-    configuration,
-    make_plan,
-    notebook_view,
-)
+from theory.bihalofit.variance import reference_physics_model
+
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 PROJECT = Path(__file__).resolve().parents[2]
@@ -55,7 +76,7 @@ FRESH_STATES = ("baseline", "ia", "cosmology", "reference_interior")
 
 def grid_case(state):
     """Specify one controlled state without changing the transform geometry."""
-    case = base_case()
+    case = u.base_case()
     case["bins"] = [0, 1, 0]
     if state == "ia":
         case["ia"]["a2"] = 0.9
@@ -91,62 +112,12 @@ def grid_case(state):
 def prepare_grid(compiled, state):
     """Build an independent physical model and its owned projected table."""
     case = grid_case(state=state)
-    inputs = physical_inputs(specification=case["physical"])
+    inputs = u.specified_physical_inputs(specification=case["physical"])
     model = reference_physics_model(factory=compiled.production.PhysicsModel, **inputs)
     return model.projection_grid(
         bins=np.asarray(case["bins"], dtype=np.int32),
         parameters=case["ia"],
         settings=case["grid"],
-    )
-
-
-def plan_and_weights(compiled, workers):
-    """Use ten Fourier nodes with the established three-side/angle selection.
-
-    Returns the plan, its mutable caller arguments and a (real, imag)
-    weight tuple of shape [3,4,27]. The aperture radii use the same radial
-    bin representatives as the existing transform ownership tests.
-    """
-    settings, _ = configuration(case="baseline")
-    # Ten is even but not divisible by four: the transform's final two
-    # Fourier samples must follow the same arithmetic as its main blocks.
-    settings["nell"] = 10
-    settings["threads"] = workers
-    plan, arguments = make_plan(compiled=compiled, settings=settings)
-    weight_arguments = aperture_arguments(plan=plan, settings=settings)
-    weights = compiled.production.aperture_weights(**weight_arguments)
-    return plan, arguments, weights
-
-
-def old_route(compiled, grid):
-    """Evaluate a fresh two-step plan without calling the retained-map entry."""
-    plan, arguments, weights = plan_and_weights(compiled=compiled, workers=1)
-    multipoles = grid.multipoles(ell=arguments["ell"], component=0)
-    return plan.aperture_from_multipoles(
-        b_l=multipoles, weights_real=weights[0], weights_imag=weights[1],
-    )
-
-
-def retained_route(compiled, adapter, plan, grid, weights):
-    """Use borrowed production weights or read-only strided notebook copies."""
-    if adapter == "notebook":
-        return compiled.notebook.aperture_from_grid(
-            plan=plan,
-            grid=grid,
-            weights_real=notebook_view(values=weights[0]),
-            weights_imag=notebook_view(values=weights[1]),
-        )
-    return plan.aperture_from_grid(
-        grid=grid, weights_real=weights[0], weights_imag=weights[1],
-    )
-
-
-def assert_bits(actual, expected, context):
-    """Keep numerical diagnostics while distinguishing signed-zero changes."""
-    np.testing.assert_array_equal(
-        x=actual.view(dtype=np.uint64),
-        y=expected.view(dtype=np.uint64),
-        err_msg=context,
     )
 
 
@@ -165,7 +136,7 @@ def old_outputs(compiled, grid_bank):
     """Freeze the existing route's answer before retained-plan mutations."""
     outputs = {}
     for state in STATES:
-        outputs[state] = old_route(compiled=compiled, grid=grid_bank[state]).copy()
+        outputs[state] = u.old_route(compiled=compiled, grid=grid_bank[state]).copy()
     return outputs
 
 
@@ -219,7 +190,7 @@ def test_grid_map_reuses_geometry_and_refills_physics(
     grid, checking refill and map reconstruction in both directions.
     """
     try:
-        plan, arguments, weights = plan_and_weights(compiled=compiled, workers=workers)
+        plan, arguments, weights = u.plan_and_weights(compiled=compiled, workers=workers)
         arguments["ell"][:] = np.nan
         sequence = []
         for state in STATES:
@@ -230,23 +201,24 @@ def test_grid_map_reuses_geometry_and_refills_physics(
         # This transition detects keys that omit their interior coordinates.
         sequence.extend(("reference", "reference_interior", "reference", "baseline"))
         for state in sequence:
-            actual = retained_route(
+            actual = u.retained_route(
                 compiled=compiled, adapter=adapter, plan=plan,
                 grid=grid_bank[state], weights=weights,
             )
             context = f"{adapter}, {workers} workers, grid={state}"
-            assert_bits(actual=actual, expected=old_outputs[state], context=context)
+            u.assert_bits(actual=actual, expected=old_outputs[state], context=context)
             if state in fresh_outputs:
-                assert_bits(actual=actual, expected=fresh_outputs[state], context=context)
+                u.assert_bits(actual=actual, expected=fresh_outputs[state],
+                              context=context)
             actual[:] = np.nan
         # Retained plans may have greater worker capacity than the current
         # request. The query map has no per-worker storage to reinterpret.
         compiled.set_omp_threads(nthreads=1)
-        restored = retained_route(
+        restored = u.retained_route(
             compiled=compiled, adapter=adapter, plan=plan,
             grid=grid_bank["baseline"], weights=weights,
         )
-        assert_bits(actual=restored, expected=old_outputs["baseline"],
+        u.assert_bits(actual=restored, expected=old_outputs["baseline"],
                     context="Retained worker capacity after global request changes")
     finally:
         compiled.set_omp_threads(nthreads=1)
@@ -258,7 +230,7 @@ def test_grid_changes_reach_physical_values_and_exact_axes(grid_bank, old_output
     for state in ("ia", "nla", "bins", "sources", "cosmology", "physical_grid_boost"):
         axes = grid_bank[state].axes()
         for name in ("log_ell", "log_psi"):
-            assert_bits(actual=axes[name], expected=baseline[name], context=state)
+            u.assert_bits(actual=axes[name], expected=baseline[name], context=state)
         assert not np.array_equal(
             a1=old_outputs[state].view(dtype=np.uint64),
             a2=old_outputs["baseline"].view(dtype=np.uint64),
@@ -275,7 +247,7 @@ def test_grid_changes_reach_physical_values_and_exact_axes(grid_bank, old_output
     first = grid_bank["reference"].axes()["log_psi"]
     second = grid_bank["reference_interior"].axes()["log_psi"]
     assert first.shape == second.shape
-    assert_bits(actual=first[[0, -1]], expected=second[[0, -1]],
+    u.assert_bits(actual=first[[0, -1]], expected=second[[0, -1]],
                 context="Irregular-axis endpoints must agree for this test")
     assert not np.array_equal(a1=first[1:-1], a2=second[1:-1])
 
@@ -285,7 +257,7 @@ def test_grid_lmax_mismatch_stops_before_transform(adapter):
     """A different physical L extent is refused before writing plan scratch."""
     result = run_child(mode="refusal", name=adapter)
     message = result.stdout + result.stderr
-    assert result.returncode == 1
+    assert result.returncode == 1, message
     assert "projected-grid multipoles mismatch the transform plan" in message
     assert "runtime error:" not in message
     assert "Traceback" not in message
@@ -302,12 +274,12 @@ def child_entry():
     name = sys.argv[2]
     if mode == "reference":
         grid = prepare_grid(compiled=compiled, state=name)
-        result = old_route(compiled=compiled, grid=grid)
+        result = u.old_route(compiled=compiled, grid=grid)
         np.save(file=sys.argv[3], arr=result, allow_pickle=False)
     elif mode == "refusal":
         grid = prepare_grid(compiled=compiled, state="lmax_mismatch")
-        plan, _, weights = plan_and_weights(compiled=compiled, workers=1)
-        retained_route(compiled=compiled, adapter=name, plan=plan,
+        plan, _, weights = u.plan_and_weights(compiled=compiled, workers=1)
+        u.retained_route(compiled=compiled, adapter=name, plan=plan,
                        grid=grid, weights=weights)
         print("Mismatched grid returned")
     else:

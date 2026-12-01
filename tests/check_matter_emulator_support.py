@@ -13,28 +13,55 @@ and requires finite values. It does not measure the approximation error;
 compare_cold_total_power.py measures that separately with CAMB and the
 project's likelihood.
 
-Run from activated Cocoa; EMULATOR_CODE_DIR and EMULATOR_DATA_DIR may
-select candidate checkouts. The result goes to
-chains/matter_emulator_prior/support.txt, one line per field. Exit status
-1 means at least one field is missing or nonfinite; the line marked
-UNSUPPORTED names it and the provider's error.
+EMULATOR_CODE_DIR and EMULATOR_DATA_DIR may select candidate checkouts;
+the data folder supplies both the linear and the nonlinear network, so
+the override tests the candidate's own pair. The result goes to
+chains/matter_emulator_prior/support.txt, one line per field. Exit
+status 1 means at least one field is missing or nonfinite; the line
+marked UNSUPPORTED names it and the provider's error.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python projects/des_3pcf/tests/check_matter_emulator_support.py
 """
 
+import importlib.util
 import os
 from pathlib import Path
 import sys
 
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
+
 # Keep this support check small, including when other project tests run.
 os.environ["OMP_NUM_THREADS"] = "1"
-os.environ["OPENBLAS_NUM_THREADS"] = "1"
-os.environ["MKL_NUM_THREADS"] = "1"
-os.environ["VECLIB_MAXIMUM_THREADS"] = "1"
+u.serial_blas(os.environ)
 os.environ["TF_NUM_INTRAOP_THREADS"] = "1"
 os.environ["TF_NUM_INTEROP_THREADS"] = "1"
 os.environ["COBAYA_NOMPI"] = "1"
 
-project = Path(__file__).resolve().parents[1]
-root = project.parents[1]
+project = u.PROJECT_DIR
+root = u.ROOT_DIR
 code = Path(os.environ.get(
     "EMULATOR_CODE_DIR",
     root / "external_modules/code/emulators/emultrf",
@@ -46,13 +73,17 @@ data = Path(os.environ.get(
 sys.path.insert(0, str(root / "cobaya"))
 sys.path.insert(0, str(code))
 
-import numpy as np
-from cobaya.log import LoggedError
-from cobaya.model import get_model
-from emulmps.emulmps import emulmps
+import numpy as np  # noqa: E402
+from cobaya.log import LoggedError  # noqa: E402
+from cobaya.model import get_model  # noqa: E402
+from emulmps.emulmps import emulmps  # noqa: E402
 
 
 if __name__ == "__main__":
+    # Both emulators come from the data folder, so EMULATOR_DATA_DIR selects
+    # the linear and the nonlinear network of a candidate checkout.
+    linear = data / "emulmps/npce_emul"
+    nonlinear = data / "emulmps/w0wa_mead2020"
     # A minimal Cobaya model: the emulator theory block and the dummy
     # likelihood "one" (a constant), so nothing but the power spectra is
     # computed. The parameter values are a Planck-like flat LCDM point.
@@ -72,11 +103,13 @@ if __name__ == "__main__":
                 "external": emulmps,
                 "stop_at_error": True,
                 "extra_args": {
-                    "model_file": str(root / "external_modules/data/emultrf/emulmps/npce_emul/emulator_npce.keras"),
-                    "metadata_file": str(root / "external_modules/data/emultrf/emulmps/npce_emul/metadata.joblib"),
-                    "nl_model_file": str(data / "emulmps/w0wa_mead2020/emulator_mead2020.keras"),
-                    "nl_metadata_file": str(data / "emulmps/w0wa_mead2020/metadata.joblib"),
-                    "param_order": ["As_1e9", "ns", "H0", "omegab", "omegam", "w", "wa"],
+                    "model_file": str(linear / "emulator_npce.keras"),
+                    "metadata_file": str(linear / "metadata.joblib"),
+                    "nl_model_file": str(nonlinear / "emulator_mead2020.keras"),
+                    "nl_metadata_file": str(nonlinear / "metadata.joblib"),
+                    "param_order": [
+                        "As_1e9", "ns", "H0", "omegab", "omegam", "w", "wa",
+                    ],
                     "fixed_params": {"mnu": 0.06},
                     "cold_power": "eisenstein_hu",
                     "cold_neutrino_species": 1,

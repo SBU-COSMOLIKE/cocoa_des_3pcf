@@ -13,6 +13,11 @@ the Percival et al. form, whose exponent get_joint_exponent returns;
 without mocks it is Gaussian and the exponent is zero. Results are
 compared through float.hex(), the exact text form of a double, so the
 comparison with the child process is bit for bit.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_joint_data_sequences.py
 """
 
 import json
@@ -29,8 +34,18 @@ import pytest
 DATASETS = """
 import numpy as np
 def dataset(name):
-    size, kept, modes, mocks, seed = {"A": (6, [5, 0, 2, 3, 1], 3, 400, 1),
-                                      "B": (9, [8, 1, 4, 6], 0, 0, 2)}[name]
+    if name == "A":
+        size = 6
+        kept = [5, 0, 2, 3, 1]
+        modes = 3
+        mocks = 400
+        seed = 1
+    else:
+        size = 9
+        kept = [8, 1, 4, 6]
+        modes = 0
+        mocks = 0
+        seed = 2
     rng = np.random.default_rng(seed)
     factor = rng.standard_normal((size, size))
     covariance = factor @ factor.T + size * np.eye(size)
@@ -46,7 +61,8 @@ def summary(compiled, name):
                 loglike=compiled.compute_joint_loglike(prediction=prediction).hex(),
                 exponent=float(compiled.get_joint_exponent()).hex(),
                 data=[value.hex() for value in compiled.get_joint_data()],
-                covariance=[value.hex() for value in compiled.get_joint_covariance().ravel()])
+                covariance=[value.hex()
+                            for value in compiled.get_joint_covariance().ravel()])
 """
 
 FRESH = DATASETS + """
@@ -60,6 +76,9 @@ print(json.dumps(summary(compiled, "A")))
 def test_dataset_sequence_matches_a_fresh_interpreter(compiled):
     """A, B, A in one process equals A in a fresh interpreter, bit for bit."""
     namespace = {}
+    # exec runs the DATASETS source (the same text the child programs
+    # run) with namespace as its globals; the functions it defines stay
+    # in namespace.
     exec(DATASETS, namespace)
     dataset, summary = namespace["dataset"], namespace["summary"]
 
@@ -89,6 +108,9 @@ def test_refused_dataset_leaves_no_dataset(compiled):
     against the dataset installed before it.
     """
     namespace = {}
+    # exec runs the DATASETS source (the same text the child programs
+    # run) with namespace as its globals; the functions it defines stay
+    # in namespace.
     exec(DATASETS, namespace)
     dataset = namespace["dataset"]
 

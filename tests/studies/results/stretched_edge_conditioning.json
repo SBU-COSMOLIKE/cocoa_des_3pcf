@@ -1,0 +1,98 @@
+{
+ "study": "tests/studies/stretched_edge_conditioning.md",
+ "settings": {
+  "ell_max": 300000.0,
+  "ell_min": 0.001,
+  "lmax": 3,
+  "multipole_boost": 2,
+  "nell": 7,
+  "nmu_linear": 8,
+  "nmu_log": 4,
+  "np": 7,
+  "npsi": 9,
+  "npsi_linear": 7,
+  "npsi_log": 3,
+  "npu_linear": 8,
+  "npu_log": 3,
+  "nr": 8,
+  "nshape": 17,
+  "nu": 9,
+  "nv": 8,
+  "prepare_multipoles": 0,
+  "reference_mode": 0,
+  "residual_scaling": 1,
+  "shape_stretch": 10.106,
+  "table_boost": 2
+ },
+ "source_bins": [
+  0,
+  1,
+  0
+ ],
+ "alignment": {
+  "a1": 0.4,
+  "eta1": 0.2,
+  "a2": 0.7,
+  "eta2": -0.3,
+  "bta": 0.6,
+  "ct": 0.2,
+  "power_mode": 2
+ },
+ "shape_indices": [
+  [
+   0,
+   -1
+  ],
+  [
+   1,
+   -2
+  ],
+  [
+   -2,
+   1
+  ],
+  [
+   -1,
+   0
+  ],
+  [
+   2,
+   -2
+  ],
+  [
+   -2,
+   2
+  ]
+ ],
+ "prepared_residual_over_ggg": [
+  1285.9739760669856,
+  49.18596143173448,
+  14.841491839520748,
+  387.59560949332945,
+  4.819009437408131,
+  1.4522560471633705
+ ],
+ "direct_residual_over_ggg": [
+  1286.2870515972804,
+  49.186232529528795,
+  14.821239774897958,
+  387.5956094796842,
+  4.819009777887091,
+  1.4521124978631375
+ ],
+ "first_ratio_minus_half": -5.551115123125783e-17,
+ "first_coordinate_offset": -4.39009195662976e-09,
+ "third_coordinate_offsets": [
+  1.8861046058304964e-10,
+  7.472911178751929e-11
+ ],
+ "one_ulp_direct_change_over_ggg": [
+  6.821210263296962e-13,
+  3.552713678800501e-14,
+  7.261018026838428e-07,
+  5.115907697472721e-13,
+  1.0658141036401503e-14,
+  5.226275634484523e-09
+ ],
+ "extension_sha256": "82f2832c77370fc7626d57ceeba0cb1c1240b8f0e276407428ddf519134d13f7"
+}

@@ -3337,6 +3337,14 @@
    "source_study": "CHECKPOINT.md",
    "original_path": "tests/studies/feedback_scenarios_validation.json",
    "holds": "Input hashes and scope of the executed feedback-scenario notebook."
+  },
+  {
+   "path": "stretched_edge_conditioning.json",
+   "sha256": "623e2b5d0549691d160cbfe83f3649afaea215a799ed15ae37c7b526612f6134",
+   "bytes": 1578,
+   "source_study": "stretched_edge_conditioning.md",
+   "original_path": "tests/studies/results/stretched_edge_conditioning.json",
+   "holds": "Prepared and direct TATT residuals over GGG at six extreme shape knots, chart-coordinate roundoff and the one-ulp direct change, written by stretched_edge_conditioning.py."
   }
  ]
 }

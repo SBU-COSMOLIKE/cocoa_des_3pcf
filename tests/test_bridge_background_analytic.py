@@ -13,11 +13,16 @@ Jacobian. This isolates the observable effect of adopting the bridge's
 derivative. A separate exact-linear distance checks units and establishes
 the error from the other input conversions. These toy errors do not bound
 the errors of a DES prediction with a measured source distribution.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_bridge_background_analytic.py
 """
 
-from test_supplied_baseline import baseline_input
 import ctypes
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -30,7 +35,27 @@ import numpy as np
 import pytest
 import yaml
 
-from studies.bihalofit_refinement import pin_inputs
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -373,7 +398,7 @@ def freeze_case(*, path, inputs):
         "query": observable_inputs(),
         "bridge": bridge_parameters(inputs=inputs),
     }
-    restored = pin_inputs(path=path, dictionaries=dictionaries, numpy=np)
+    restored = u.pin_inputs(path=path, dictionaries=dictionaries, numpy=np)
     record = {
         "file": str(path),
         "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
@@ -537,6 +562,10 @@ def test_curved_distance_derivative_refines(compiled, background_observer, tmp_p
         })
     save_record(path=tmp_path / "jacobian.json", identity=background_observer.identity,
                 measurements=measurements)
+    # Doubling the node count must shrink a second-order interior error
+    # by 4; 0.3 leaves room for finite-grid departure. The observer
+    # endpoint uses a first-order one-sided stencil, so its factor is 2
+    # and 0.55 is the allowance.
     for previous, current in zip(measurements[:-1], measurements[1:]):
         assert current["interior_maximum"] < 0.3 * previous["interior_maximum"]
         assert current["observer"] < 0.55 * previous["observer"]
@@ -565,6 +594,9 @@ def test_ia_projection_refines_with_the_background(compiled, background_observer
         errors = []
         for measurement in measurements:
             errors.append(measurement["observables"][name]["relative_error"])
+        # Each doubling must shrink the second-order error by 4; the
+        # looser 0.4 absorbs the slower-converging endpoint contribution
+        # inside the projected observable.
         for previous, current in zip(errors[:-1], errors[1:]):
             assert current < 0.4 * previous, (name, errors)
         # Measured maximum at 321 nodes: 1.345e-6. This separate absolute

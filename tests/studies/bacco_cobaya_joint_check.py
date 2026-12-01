@@ -1,9 +1,11 @@
 """Validate the BACCO example through the actual DES joint likelihood.
 
-Run from activated Cocoa: python projects/des_3pcf/tests/studies/bacco_cobaya_joint_check.py
 The YAML's production sampling is retained. This is an integration/state
 check, not a forecast, sampler run or numerical convergence measurement.
 The plain-text record is written under chains/; notebooks remain untouched.
+Run from activated Cocoa:
+
+    python projects/des_3pcf/tests/studies/bacco_cobaya_joint_check.py
 """
 
 from pathlib import Path
@@ -17,12 +19,23 @@ PROJECT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT / "interface"))
 import cosmolike_des_3pcf_interface as ci
 
+# The five BACCO feedback coordinates commented out in EXAMPLE_EVALUATE4.yaml.
+BACCO_PARAMETERS = (
+    "M_c_baccoemu",
+    "eta_baccoemu",
+    "beta_baccoemu",
+    "M1_z0_cen_baccoemu",
+    "theta_inn_baccoemu",
+)
 
-def main():
-    """Check both probes, parameter restoration and the native power input."""
-    # Enable the same commented options a user enables in numbered case 4
-    # (EXAMPLE_EVALUATE4.yaml, the TATT case).
-    lines = (PROJECT / "EXAMPLE_EVALUATE4.yaml").read_text(encoding="utf-8").splitlines()
+
+def bacco_example(example):
+    """Return the example yaml with its commented BACCO options enabled.
+
+    Raises:
+      RuntimeError naming every BACCO option that was not enabled.
+    """
+    lines = example.read_text(encoding="utf-8").splitlines()
     enabled = []
     theory_block = False
     for line in lines:
@@ -30,19 +43,45 @@ def main():
             theory_block = True
         if theory_block and not line.startswith("  #"):
             theory_block = False
-        parameter = any(line.startswith("  # " + name + ":") for name in (
-            "M_c_baccoemu", "eta_baccoemu", "beta_baccoemu",
-            "M1_z0_cen_baccoemu", "theta_inn_baccoemu",
-        ))
+        parameter = False
+        for name in BACCO_PARAMETERS:
+            if line.startswith("  # " + name + ":"):
+                parameter = True
         if theory_block or parameter or "# external_baryon_response:" in line:
             line = line.replace("# ", "", 1)
         enabled.append(line)
     info = yaml.safe_load("\n".join(enabled))
+    # The un-commenting above matches the yaml's comment layout. If that
+    # layout changes, the loop can enable nothing and the model would load
+    # without BACCO; stop here instead.
+    missing = []
+    if "response_settings" not in (info["theory"].get("bacco_bispectrum") or {}):
+        missing.append("theory block bacco_bispectrum")
+    settings = info["likelihood"]["des_3pcf.joint_shear"]
+    if settings.get("external_baryon_response") is not True:
+        missing.append("likelihood option external_baryon_response: true")
+    for name in BACCO_PARAMETERS:
+        if name not in info["params"]:
+            missing.append("parameter " + name)
+    if missing:
+        raise RuntimeError(
+            f"{example.name}: these commented BACCO options were not enabled: "
+            f"{', '.join(missing)}. The yaml's commented block changed; update "
+            "the un-commenting rules of this study to match it."
+        )
+    return info
+
+
+def main():
+    """Check both probes, parameter restoration and the native power input."""
+    # Enable the same commented options a user enables in numbered case 4
+    # (EXAMPLE_EVALUATE4.yaml, the TATT case).
+    info = bacco_example(PROJECT / "EXAMPLE_EVALUATE4.yaml")
     # The evaluate override is the example's fiducial point.
     point = dict(info["sampler"]["evaluate"]["override"])
     info.pop("sampler")
     info.pop("output")
-    info["likelihood"]["des_3pcf.joint_shear"]["omp_threads"] = 6
+    info["likelihood"]["des_3pcf.joint_shear"]["omp_threads"] = 4
     # Sample one feedback coordinate only to exercise invalidation. Its
     # small interior range is a test choice, not a recommended survey prior.
     # The amplitude is already sampled (As_1e9; sigma8 is derived).
@@ -55,7 +94,7 @@ def main():
             point["DES_A2_1"] = 0.0 if mode == "NLA" else 0.65
             point["DES_BTA_1"] = 0.0 if mode == "NLA" else 0.91
             score = model.logposterior(params_values=point)
-            assert np.isfinite(score.logpost)
+            assert np.isfinite(score.logpost), f"{mode}: log posterior {score.logpost}"
             first = likelihood.get_datavector(**point)
             np.testing.assert_array_equal(first, likelihood.get_datavector(**point))
             records.append(f"{mode} loglike = {score.loglikes[0]:.17g}")
@@ -69,16 +108,21 @@ def main():
                 displaced = dict(point)
                 displaced[parameter] += step
                 changed_score = model.logposterior(params_values=displaced)
-                assert np.isfinite(changed_score.logpost)
+                assert np.isfinite(changed_score.logpost), (
+                    f"{mode} {parameter}: log posterior {changed_score.logpost}"
+                )
                 changed = likelihood.get_datavector(**displaced)
                 assert not np.array_equal(
                     first[likelihood.xi_indices], changed[likelihood.xi_indices],
-                )
+                ), f"{mode} {parameter}: xi did not change"
                 assert not np.array_equal(
                     first[likelihood.map_indices], changed[likelihood.map_indices],
-                )
+                ), f"{mode} {parameter}: Map3 did not change"
                 if parameter == "eta_baccoemu":
-                    assert model.provider.get_result("matter_bispectrum") is baseline
+                    reused = model.provider.get_result("matter_bispectrum")
+                    assert reused is baseline, (
+                        f"{mode}: eta_baccoemu rebuilt the gravity-only bispectrum"
+                    )
                     np.testing.assert_array_equal(
                         baseline["native"]["log_bispectrum"], saved_baseline,
                     )
@@ -117,9 +161,13 @@ def main():
                 if exponent == 1:
                     np.testing.assert_array_equal(even, correct)
                 else:
-                    assert not np.array_equal(even, correct)
+                    assert not np.array_equal(even, correct), (
+                        f"{mode}: the squared power response left xi unchanged"
+                    )
             np.testing.assert_array_equal(first, likelihood.get_datavector(**point))
-            records.append(f"{mode} power response: applied once; squared response differs")
+            records.append(
+                f"{mode} power response: applied once; squared response differs"
+            )
             print("\n".join(records[-5:]), flush=True)
     output = PROJECT / "chains/bacco_cobaya_joint_check.txt"
     output.parent.mkdir(parents=True, exist_ok=True)

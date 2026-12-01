@@ -14,6 +14,11 @@ are invalid.
    covariance. The Percival likelihood treats the compression T as fixed;
    a T trained on the mocks is a random function of them. The production
    likelihood must refuse a compression file that records such training.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_joint_input_checks.py
 """
 
 import json
@@ -110,8 +115,10 @@ def test_compressed_covariance_is_checked_and_used(compiled):
     # Step 2: chi2 of the compressed vector, computed directly.
     prediction = np.zeros(3)
     residual = transform @ (data - prediction)
-    expected = residual @ np.linalg.solve(transform @ covariance @ transform.T, residual)
-    assert compiled.compute_joint_chi2(prediction=prediction) == pytest.approx(expected, rel=1.0e-12)
+    compressed_covariance = transform @ covariance @ transform.T
+    expected = residual @ np.linalg.solve(compressed_covariance, residual)
+    chi2 = compiled.compute_joint_chi2(prediction=prediction)
+    assert chi2 == pytest.approx(expected, rel=1.0e-12)
 
     # Step 3: a compression row of zeros leaves a zero variance.
     degenerate = np.array([[1.0, 0.5, 0.0], [0.0, 0.0, 0.0]])
@@ -172,8 +179,8 @@ def test_production_likelihood_refuses_mock_trained_compression(tmp_path):
         "path": str(tmp_path), "data_file": dataset_copy(tmp_path, archives[True], 796)})
     assert accepted.rows.values.size == 480
     with pytest.raises(ValueError, match="trained on the simulations"):
-        joint_shear(info={
-            "path": str(tmp_path), "data_file": dataset_copy(tmp_path, archives[False], 796)})
+        refused_file = dataset_copy(tmp_path, archives[False], 796)
+        joint_shear(info={"path": str(tmp_path), "data_file": refused_file})
 
     # Step 4: the Gaussian likelihood (mock_count = 0) makes no such assumption.
     joint_shear(info={

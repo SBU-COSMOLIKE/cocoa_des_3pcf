@@ -5,14 +5,42 @@ indices, so a ratio of medians can be distinguished from a median of
 ratios. The retained ``repetition`` field names those point indices; it
 does not imply repeated evaluation at fixed parameters. Neither source
 code nor a compiled prediction is run to construct these controlled values.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_scaling_plot.py
 """
 
 import copy
+import importlib.util
 import os
+import sys
 
-for name in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS",
-             "BLIS_NUM_THREADS", "NUMEXPR_NUM_THREADS", "OMP_NUM_THREADS"):
-    os.environ[name] = "1"
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
+
+u.serial_blas(os.environ)
+os.environ["OMP_NUM_THREADS"] = "1"
 os.environ["OMP_THREAD_LIMIT"] = "4"
 
 import matplotlib
@@ -51,18 +79,21 @@ def test_complete_points_median_baseline_and_ownership(workload_count):
     figure, axes = plot_thread_scaling(records=records, title="Controlled test arrays")
     names = list(dict.fromkeys(record["workload"] for record in records))
     for workload, name in enumerate(names):
-        data = np.array([
-            [next(row["seconds"] for row in records if row["workload"] == name
-                  and row["threads"] == threads and row["repetition"] == repetition)
-             for repetition in range(10)] for threads in (1, 4, 8)
-        ])
+        # data[thread index, repetition] = the record's elapsed seconds.
+        data = np.full(shape=(3, 10), fill_value=np.nan)
+        for row in records:
+            if row["workload"] != name:
+                continue
+            thread_index = (1, 4, 8).index(row["threads"])
+            data[thread_index, row["repetition"]] = row["seconds"]
+        assert not np.any(np.isnan(data)), f"{name} lacks a (threads, repetition) record"
         baseline = np.median(data[0])
         # One scatter and one errorbar collection per workload. The scatter
         # stores all thirty times, in thread-major then parameter-point order.
         elapsed = axes[0].collections[2 * workload].get_offsets()[:, 1]
         speedup = axes[1].collections[2 * workload].get_offsets()[:, 1]
         np.testing.assert_array_equal(elapsed, data.ravel())
-        np.testing.assert_allclose(speedup, (baseline / data).ravel(), rtol=2.e-16)
+        np.testing.assert_allclose(speedup, (baseline / data).ravel(), rtol=2.0e-16)
         summary = axes[1].containers[workload].lines[0].get_ydata()
         np.testing.assert_allclose(summary, baseline / np.median(data, axis=1))
         assert summary[0] == 1.0
@@ -83,7 +114,7 @@ def test_complete_points_median_baseline_and_ownership(workload_count):
 def test_speedup_uses_ratio_of_medians_and_transformed_extrema():
     """The speedup summary differs from the median of the individual ratios."""
     records = controlled_records()
-    changed_times = [1., 2., 3., 4., 5., 9., 10., 11., 12., 13.]
+    changed_times = [1.0, 2.0, 3.0, 4.0, 5.0, 9.0, 10.0, 11.0, 12.0, 13.0]
     for record in records:
         if record["workload"] == "Controlled LSST Y1 NLA" and record["threads"] == 4:
             record["seconds"] = changed_times[record["repetition"]]

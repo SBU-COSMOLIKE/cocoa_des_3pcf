@@ -1,6 +1,9 @@
 """Check the real YAML theory graph and restored NLA/TATT predictions.
 
-Run from activated Cocoa. Both examples retain their production sampling.
+Both examples retain their production sampling. Run from activated Cocoa:
+
+    python projects/des_3pcf/tests/studies/cobaya_joint_check.py --threads 4
+
 This check starts no sampler and writes its record under chains/. It
 evaluates cases 3 (NLA) and 4 (TATT), whose data vectors are synthetic
 model means at the fiducial, so the reference chi2 must stay below 1e-6;
@@ -25,7 +28,7 @@ import cosmolike_des_3pcf_interface as ci
 def main():
     """Compare both IA choices and vary cosmology, IA and source shifts."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--threads", type=int, default=1)
+    parser.add_argument("--threads", type=int, default=1, choices=range(1, 5))
     parser.add_argument("--output", type=Path,
                         default=PROJECT / "chains/cobaya_joint_check.txt")
     args = parser.parse_args()
@@ -44,6 +47,9 @@ def main():
             score = model.logposterior(params_values=point)
             first = likelihood.get_datavector(**point)
             chi2 = ci.compute_joint_chi2(prediction=first)
+            # The data vector is the synthetic model mean at this fiducial,
+            # so chi2 is zero up to accumulated rounding; 1e-6 sits far
+            # above that and far below any real model/data mismatch.
             if not np.isfinite(score.logpost) or chi2 > 1.0e-6:
                 raise AssertionError(f"{mode}: reference discrepancy chi2={chi2}.")
             records.append(f"{mode} reference delta_chi2 = {chi2:.17e}")

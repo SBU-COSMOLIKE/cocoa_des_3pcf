@@ -5,7 +5,13 @@ by the three spin-2 shear phases cancels its three ell^2 denominators.
 The Cartesian three-shear integral is therefore a polynomial Gaussian
 integral. Its exact moments below do not use FFTLog, Legendre coupling or
 the fastnc projection formula. This distinguishes the historical TATT
-centroid phase from the conjugate phase introduced on upstream main.
+(tidal alignment and tidal torquing) centroid phase from the conjugate
+phase introduced on upstream main.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s ./projects/des_3pcf/tests/data_vector/test_transform_physics.py
 """
 
 import numpy as np
@@ -15,7 +21,7 @@ from scipy.special import eval_legendre
 def gaussian_multipoles(ell, lmax, scale, extra_first_leg_power=False):
     """Project the analytic B onto the documented minus-cosine Legendre basis.
 
-    Args:
+    Arguments:
         ell = positive Fourier radii, [n].
         lmax = highest Legendre degree.
         scale = a in exp[-a sum(ell_i^2)], positive squared-angle units.
@@ -86,7 +92,7 @@ def gaussian_centroid_components(
 ):
     """Evaluate exact Gaussian moments in the counterclockwise triangle.
 
-    Args:
+    Arguments:
         theta = two side lengths, [n], in a common angular unit.
         phi = counterclockwise opening angles, [nphi], radians.
         scale = the Gaussian squared-angle scale a.
@@ -202,6 +208,9 @@ def test_analytic_spin_phases_and_domain_refinement(compiled):
 
     # A conjugate projection does not merely rename components: for this
     # test it introduces a large imaginary part into the real Gamma0.
+    # ell, indices and multipoles still hold the refinement loop's last
+    # values (the extended Fourier interval), so this check runs on the
+    # finer domain.
     main_plan = compiled.production.TransformPlan(
         ell=ell, phi=phi, indices=indices, lmax=32, mmax=32,
         npsi=0, projection="centroid_main",

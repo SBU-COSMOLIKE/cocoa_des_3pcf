@@ -4,20 +4,19 @@ These tests use a small explicit linear mean, not CAMB or a compiled shear
 model. The covariance has nonzero two-point/three-point cross terms, making
 selection-before-inversion and joint-vs-independent mistakes detectable.
 The examples' --check commands separately exercise the physical mean.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_inference.py
 """
 
-from pathlib import Path
 import json
 import operator
-import sys
 
 import numpy as np
 import pytest
 import yaml
-
-
-PROJECT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(PROJECT.parents[1] / "external_modules/code/cosmolike_core"))
 
 from likelihood_example import prior_distributions
 from likelihood_example import check_likelihood

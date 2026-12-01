@@ -1,40 +1,58 @@
 """Check a uniform interpolation chart with nonuniform physical angles.
 
+PSI is the polar angle of the multipole query plane,
+psi = arctan(ell_2 / ell_1); the stored log_psi axis runs from
+log(arctan(ell_min / ell_max)) to log(pi / 4).
+
 The optional coordinate x=log(PSI)+PSI/scale distributes table nodes across
 small and large angles. A public log_psi array must still describe physical
 angles, while interpolation cells use x. These checks distinguish those two
 arrays, compare actual coarse-node multipoles with an independent angular
 integral, and alternate coordinate definitions in a retained transform plan.
-The controlled spectra come from the existing physical-model tests.
+The controlled spectra come from tests/cocoa_test_utils.py.
 
-This private draft requires test_residual_scaling.py in the same test folder.
-No native calculation has been run while preparing it.
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s ./projects/des_3pcf/tests/data_vector/test_mixed_psi_coordinate.py
 """
 
+import importlib.util
 import math
+import os
+import sys
 
 import numpy as np
 import pytest
 from scipy.special import eval_legendre
 
-from test_grid_transform_reuse import (
-    assert_bits,
-    old_route,
-    plan_and_weights,
-    retained_route,
-)
-from test_residual_scaling import (
-    alignment_parameters,
-    make_grid,
-    make_model,
-    read_grid,
-    settings_for_test,
-)
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 def mixed_settings(scale, reference_mode=0):
     """Keep physical projection choices fixed and change only the PSI chart."""
-    settings = settings_for_test(
+    settings = u.settings_for_test(
         reference_mode=reference_mode,
         scaling=0,
         multipoles=True,
@@ -95,12 +113,12 @@ def multipoles(grid, adapter, ell, component):
 def test_mixed_psi_axis_and_coarse_angular_integral(compiled, adapter):
     """Check that physical exports and chart coordinates describe one grid."""
     compiled.set_omp_threads(nthreads=1)
-    model = make_model(compiled=compiled, adapter=adapter)
+    model = u.make_model(compiled=compiled, adapter=adapter)
     settings = mixed_settings(scale=0.02)
-    grid = make_grid(
+    grid = u.make_grid(
         model=model,
         adapter=adapter,
-        parameters=alignment_parameters(),
+        parameters=u.alignment_parameters(),
         settings=settings,
     )
     axes = grid.axes()
@@ -149,7 +167,7 @@ def test_mixed_psi_axis_and_coarse_angular_integral(compiled, adapter):
                 )
             )
             for component in (1, 2):
-                sampled = read_grid(
+                sampled = u.read_grid(
                     grid=grid,
                     adapter=adapter,
                     sides=sides,
@@ -182,7 +200,7 @@ def test_mixed_psi_default_and_reference_bits(
 ):
     """Keep default bits and leave reference grids independent of the scale."""
     compiled.set_omp_threads(nthreads=1)
-    model = make_model(compiled=compiled, adapter=adapter)
+    model = u.make_model(compiled=compiled, adapter=adapter)
     explicit_settings = mixed_settings(scale=0.0, reference_mode=reference_mode)
     omitted_settings = dict(explicit_settings)
     del omitted_settings["psi_scale"]
@@ -196,10 +214,10 @@ def test_mixed_psi_default_and_reference_bits(
     )
     grids = []
     for settings in settings_bank:
-        grids.append(make_grid(
+        grids.append(u.make_grid(
             model=model,
             adapter=adapter,
-            parameters=alignment_parameters(),
+            parameters=u.alignment_parameters(),
             settings=settings,
         ))
     ell = np.asarray([37.0, 190.0, 930.0], dtype=np.float64)
@@ -207,7 +225,7 @@ def test_mixed_psi_default_and_reference_bits(
     for grid in grids[1:]:
         current_axes = grid.axes()
         for name in first_axes:
-            assert_bits(
+            u.assert_bits(
                 actual=current_axes[name],
                 expected=first_axes[name],
                 context=f"Default/reference physical axis changed: {name}",
@@ -219,7 +237,7 @@ def test_mixed_psi_default_and_reference_bits(
             actual = multipoles(
                 grid=grid, adapter=adapter, ell=ell, component=component,
             )
-            assert_bits(
+            u.assert_bits(
                 actual=actual,
                 expected=expected,
                 context=f"Default/reference changed component {component}",
@@ -237,22 +255,22 @@ def test_mixed_psi_retained_query_equal_physical_axes(compiled, adapter):
     A/B/A calls test this actual collision at each requested worker count.
     """
     compiled.set_omp_threads(nthreads=1)
-    model = make_model(compiled=compiled, adapter=adapter)
+    model = u.make_model(compiled=compiled, adapter=adapter)
     grids = []
     references = []
     for scale in (0.0, 0.02):
         settings = mixed_settings(scale=scale)
         settings["npsi"] = 2
         settings["multipole_boost"] = 1
-        grid = make_grid(
+        grid = u.make_grid(
             model=model,
             adapter=adapter,
-            parameters=alignment_parameters(),
+            parameters=u.alignment_parameters(),
             settings=settings,
         )
         grids.append(grid)
-        references.append(old_route(compiled=compiled, grid=grid))
-    assert_bits(
+        references.append(u.old_route(compiled=compiled, grid=grid))
+    u.assert_bits(
         actual=grids[1].axes()["log_psi"],
         expected=grids[0].axes()["log_psi"],
         context="Two-node physical endpoints must coincide in both charts",
@@ -264,27 +282,27 @@ def test_mixed_psi_retained_query_equal_physical_axes(compiled, adapter):
             settings = mixed_settings(scale=0.02)
             settings["npsi"] = 2
             settings["multipole_boost"] = 1
-            threaded = make_grid(
+            threaded = u.make_grid(
                 model=model,
                 adapter=adapter,
-                parameters=alignment_parameters(),
+                parameters=u.alignment_parameters(),
                 settings=settings,
             )
-            plan, _, weights = plan_and_weights(
+            plan, _, weights = u.plan_and_weights(
                 compiled=compiled,
                 workers=workers,
             )
             sequence = (grids[0], threaded, grids[0], grids[1], grids[0])
             expected_indices = (0, 1, 0, 1, 0)
             for grid, index in zip(sequence, expected_indices):
-                actual = retained_route(
+                actual = u.retained_route(
                     compiled=compiled,
                     adapter=adapter,
                     plan=plan,
                     grid=grid,
                     weights=weights,
                 )
-                assert_bits(
+                u.assert_bits(
                     actual=actual,
                     expected=references[index],
                     context=f"Mixed PSI restoration at {workers} workers",

@@ -2,7 +2,7 @@
 
 Run from activated Cocoa (one project at a time):
     python projects/des_3pcf/tests/compare_emulator_camb.py
-    OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+    OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \\
       mpirun -n 2 --bind-to none python -m mpi4py \
       projects/des_3pcf/tests/compare_emulator_camb.py --mpi
 
@@ -31,16 +31,37 @@ separately to assess CAMB Fisher numerical settings.
 """
 
 import argparse
+import importlib.util
 import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
+
 # Set thread ownership before NumPy, TensorFlow or the native library loads.
 os.environ["OMP_NUM_THREADS"] = os.environ.get("OMP_NUM_THREADS", "4")
-os.environ["OPENBLAS_NUM_THREADS"] = "1"
-os.environ["MKL_NUM_THREADS"] = "1"
-os.environ["VECLIB_MAXIMUM_THREADS"] = "1"
+u.serial_blas(os.environ)
 os.environ["TF_NUM_INTRAOP_THREADS"] = os.environ["OMP_NUM_THREADS"]
 os.environ["TF_NUM_INTEROP_THREADS"] = "1"
 os.environ["COBAYA_NOMPI"] = "1"
@@ -53,16 +74,15 @@ sys.path.insert(0, str(core))
 sys.path.insert(0, str(interface))
 sys.path.insert(0, str(root / "cobaya"))
 
-import numpy as np
-import cosmolike_des_3pcf_interface as ci
-from cobaya.yaml import yaml_dump, yaml_load_file
-from cocoa_testing import (
+import cosmolike_des_3pcf_interface as ci  # noqa: E402
+from cobaya.yaml import yaml_dump, yaml_load_file  # noqa: E402
+from cocoa_testing import (  # noqa: E402
     run_matter_emulator_prior_check,
     plot_matter_emulator_fisher,
 )
 
 
-def get_precision():
+def get_precision(covariance=None):
     """Invert the native covariance after the dataset mask and compression.
 
     The shared test applies ci.select_joint_data_vector to every full
@@ -72,6 +92,9 @@ def get_precision():
     covariance estimated from a finite number of simulations) is still
     used to verify each saved mean.
 
+    Arguments:
+      covariance = a joint covariance to invert instead of the native one;
+        None (the default) reads ci.get_joint_covariance().
     Returns:
       precision = inverse of the masked, compressed joint covariance,
         exactly symmetric, square with one row per retained data row.
@@ -79,21 +102,9 @@ def get_precision():
       ValueError if the covariance is asymmetric or has a non-positive
       diagonal entry.
     """
-    from cosmolike_notebook_utils.fisher import symmetric_matrix
-
-    covariance = symmetric_matrix(ci.get_joint_covariance(), name="Joint covariance")
-    # Xi and Map3 carry very different units. Remove those units before
-    # solving; otherwise raw inversion can amplify floating-point asymmetry.
-    diagonal = np.diag(covariance)
-    if np.any(diagonal <= 0.0):
-        raise ValueError("Joint covariance must have positive diagonal entries.")
-    scale = np.sqrt(diagonal)
-    correlation = covariance / np.outer(scale, scale)
-    factor = np.linalg.cholesky(correlation)
-    inverse_factor = np.linalg.solve(factor, np.eye(len(factor)))
-    # If R=L L^T, then R^{-1}=L^{-T} L^{-1}. This Gram product computes
-    # both triangles from the same factors and preserves their symmetry.
-    return (inverse_factor.T @ inverse_factor) / np.outer(scale, scale)
+    if covariance is None:
+        covariance = ci.get_joint_covariance()
+    return u.joint_precision(covariance=covariance)
 
 
 def main(*, fisher=False):
@@ -115,13 +126,16 @@ def main(*, fisher=False):
       project's chains/ folder, and ends the process with exit status 1
       when a comparison failed or was nonfinite, 0 otherwise.
     """
-    description = "Screen the CAMB Fisher FoM with one fixed stencil spacing." if fisher else __doc__
+    description = __doc__
+    if fisher:
+        description = "Screen the CAMB Fisher FoM with one fixed stencil spacing."
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--configuration", default=None)
     parser.add_argument("--models", type=int, default=50)
     parser.add_argument("--seed", type=int, default=137)
     parser.add_argument("--limit", type=float, default=1.0)
-    parser.add_argument("--points", type=Path, help="Named-column parameter table instead of random draws")
+    parser.add_argument("--points", type=Path,
+                        help="Named-column parameter table instead of random draws")
     parser.set_defaults(no_fisher=False, fisher_reference=None, plot_only=None,
                         validate_fisher_steps=False, save_fisher_contours=False)
     if fisher:
@@ -243,7 +257,10 @@ def main(*, fisher=False):
             get_precision=get_precision,
             select_vector=ci.select_joint_data_vector,
             use_emulator_switch=False,
-            candidate_extra_args={"cold_power": "eisenstein_hu", "cold_neutrino_species": 1},
+            candidate_extra_args={
+                "cold_power": "eisenstein_hu",
+                "cold_neutrino_species": 1,
+            },
             n_models=args.models,
             seed=args.seed,
             limit=args.limit,

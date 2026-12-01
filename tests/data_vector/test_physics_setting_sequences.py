@@ -13,14 +13,20 @@ output shape/value assertions establish that each intended path was reached.
 These isolated 3pcf objects have no initial_setup global reset. Their matching
 reset operation is release of the Python owner, which frees its C arrays. The
 fresh-worker comparison remains the same as the existing data-vector tests.
-"""
 
-from theory.bihalofit.variance import reference_physics_model
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s \
+        ./projects/des_3pcf/tests/data_vector/test_physics_setting_sequences.py
+"""
 
 import argparse
 import copy
 import gc
+import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -28,71 +34,40 @@ import sys
 import numpy as np
 import pytest
 
+from theory.bihalofit.variance import reference_physics_model
+
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
+
 
 PROJECT = Path(__file__).resolve().parents[2]
 FAMILIES = ("dimensions", "physical_values", "readers", "alignment", "grids",
             "threads_and_ownership")
 
 
-def base_case():
-    """Small physical grids retain every active calculation used below."""
-    return {
-        "label": "baseline",
-        "physical": {
-            "nk": 32,
-            "nz": 13,
-            "nlos": 7,
-            "nbin": 2,
-            "kernel_nz": 9,
-            "fit_nz": 9,
-            "table_boost": 2,
-            "source_readers": False,
-            "variant": "baseline",
-        },
-        "ia": {
-            "a1": 0.3,
-            "eta1": 0.2,
-            "a2": 0.5,
-            "eta2": -0.3,
-            "bta": 0.4,
-            "ct": 0.2,
-            "fb": 0.0,
-            "power_mode": 1,
-            "ct_mode": 0,
-            "suppress_only": 0,
-        },
-        "grid": {
-            "ell_min": 1.0,
-            "ell_max": 1.0e5,
-            "epmu": 1.0e-7,
-            "nr": 5,
-            "nu": 5,
-            "nv": 5,
-            "np": 5,
-            "nshape": 9,
-            "npu_log": 2,
-            "npu_linear": 4,
-            "nell": 5,
-            "npsi": 7,
-            "npsi_log": 2,
-            "npsi_linear": 5,
-            "nmu_log": 2,
-            "nmu_linear": 5,
-            "lmax": 3,
-            "reference_mode": 0,
-            "table_boost": 2,
-            "multipole_boost": 2,
-            "prepare_multipoles": 1,
-        },
-        "bins": None,
-        "threads": 1,
-        "mutate": False,
-    }
-
-
 def changed_case(label, section, values):
     """Start from an independent configuration and change named settings."""
-    case = base_case()
+    case = u.base_case()
     case["label"] = label
     case[section].update(values)
     return case
@@ -100,7 +75,7 @@ def changed_case(label, section, values):
 
 def sequence_cases(family):
     """Every named transition has a visible numerical or shape reach check."""
-    cases = [base_case()]
+    cases = [u.base_case()]
     if family == "dimensions":
         cases.append(changed_case("grow", "physical", {
             "nk": 48, "nz": 21, "nlos": 13, "nbin": 3,
@@ -128,7 +103,7 @@ def sequence_cases(family):
     elif family == "alignment":
         cases[0]["ia"].update(a2=0.0, bta=0.0, ct=0.0)
         cases[0]["label"] = "pure_nla"
-        cases.append(base_case())
+        cases.append(u.base_case())
         changes = (
             ("a1", 0.6), ("eta1", 0.5), ("a2", 0.9), ("eta2", 0.4),
             ("bta", 0.8), ("ct", 0.5), ("c1rho", 0.015),
@@ -140,7 +115,7 @@ def sequence_cases(family):
         cases.append(changed_case("capped_baryons", "ia", {
             "fb": 0.2, "suppress_only": 1,
         }))
-        reordered = base_case()
+        reordered = u.base_case()
         reordered["label"] = "ordered_bins"
         reordered["bins"] = [1, 0, 0]
         cases.append(reordered)
@@ -162,11 +137,11 @@ def sequence_cases(family):
             }))
     elif family == "threads_and_ownership":
         for count in (2, 1, 3, 1):
-            case = base_case()
+            case = u.base_case()
             case["label"] = f"threads_{count}"
             case["threads"] = count
             cases.append(case)
-        case = base_case()
+        case = u.base_case()
         case["label"] = "mutated_inputs_and_results"
         case["mutate"] = True
         cases.append(case)
@@ -179,79 +154,6 @@ def sequence_cases(family):
     rebuilt["release_all"] = True
     cases.append(rebuilt)
     return cases
-
-
-def physical_inputs(specification):
-    """Return smooth test tables in the model's declared h-based units.
-
-    Individual table perturbations test input identity; they are not a
-    replacement cosmological prediction. Every source still vanishes at
-    z=0, every grid stays ordered, and the background scalars remain flat.
-    """
-    k = np.geomspace(start=1.0e-5, stop=1.0e3, num=specification["nk"])
-    z = np.linspace(start=0.0, stop=2.0, num=specification["nz"])
-    linear = 2.0e4 * k / (1.0 + (k / 0.15)**2)**1.8
-    nonlinear = (linear[None, :] * (1.0 + (k[None, :] / 0.35)**2)**0.22
-                 / (1.0 + z[:, None])**2.4)
-    sources = np.empty(shape=(specification["nbin"], z.size))
-    for source in range(specification["nbin"]):
-        sources[source] = z**2 * np.exp(-(z / (0.55 + 0.3 * source))**1.5)
-    inputs = {
-        "k": k,
-        "p_linear0": linear,
-        "z": z,
-        "p_nonlinear": nonlinear,
-        "chi": 3000.0 * z / (1.0 + 0.35 * z),
-        "dz_dchi": (1.0 + 0.35 * z)**2 / 3000.0,
-        "growth": 1.0 / (1.0 + z),
-        "sources": sources,
-        "omega_m": 0.3,
-        "omega_de": 0.7,
-        "w0": -1.0,
-        "wa": 0.0,
-        "ns": 0.965,
-        "sigma8": 0.8,
-        "los_z": np.linspace(start=0.02, stop=1.9, num=specification["nlos"]),
-        "kernel_nz": specification["kernel_nz"],
-        "fit_nz": specification["fit_nz"],
-        "table_boost": specification["table_boost"],
-        "source_readers": specification["source_readers"],
-    }
-    variant = specification["variant"]
-    if variant == "k":
-        # Cocoa changes the bounds or count of a uniform log-k grid.
-        # Move both endpoints at fixed count to test coordinate invalidation.
-        log10k = np.linspace(
-            start=np.log10(k[0] * 1.03),
-            stop=np.log10(k[-1] * 1.07), num=k.size,
-        )
-        inputs["k"] = 10.0**log10k
-    elif variant == "z":
-        # Vary the spacing on two uniform pieces while preserving zero,
-        # the upper endpoint and the total count, as Cocoa producers do.
-        split = z.size // 2
-        low_z = np.linspace(start=0.0, stop=0.8, num=split + 1)
-        high_z = np.linspace(start=0.8, stop=z[-1], num=z.size - split)
-        inputs["z"] = np.concatenate((low_z, high_z[1:]))
-    elif variant == "linear":
-        inputs["p_linear0"] *= 1.0 + 0.12 * np.tanh(np.log(k / 0.2))
-    elif variant == "nonlinear":
-        inputs["p_nonlinear"] *= 1.0 + 0.1 / (1.0 + (k[None, :] / 0.4)**2)
-    elif variant == "distance":
-        inputs["chi"] *= 1.04
-        inputs["dz_dchi"] /= 1.04
-    elif variant == "jacobian":
-        inputs["dz_dchi"] *= 1.0 + 0.06 * z
-    elif variant == "growth":
-        inputs["growth"] /= (1.0 + z)**0.12
-    elif variant == "sources":
-        inputs["sources"] *= 1.0 + 0.2 * z[None, :]
-    elif variant == "source_order":
-        inputs["sources"] = sources[::-1].copy()
-    elif variant == "cosmology":
-        inputs.update(omega_m=0.31, omega_de=0.69, w0=-0.9, wa=0.1,
-                      ns=0.98, sigma8=0.83)
-    return inputs
 
 
 def notebook_buffers(inputs):
@@ -287,6 +189,10 @@ def evaluate(model, grid, case, adapter):
             z=np.asarray([0.1, 0.6, 1.4]),
             mode=mode,
         )
+    # getattr(model, "matter" + method_suffix) looks the method up by its
+    # computed name, so the same lines drive the production method
+    # ("matter") and the notebook adapter ("matter_notebook"); the same
+    # dispatch is used for every public entry below.
     for component in range(2):
         record[f"matter_{component}"] = getattr(model, "matter" + method_suffix)(
             sides=sides, redshifts=redshift, component=component, fb=ia["fb"]
@@ -375,12 +281,13 @@ def worker(family, adapter, output, index):
         compiled.set_omp_threads(nthreads=case["threads"])
         key = json.dumps(case["physical"], sort_keys=True)
         if key not in models:
-            inputs = physical_inputs(case["physical"])
+            inputs = u.specified_physical_inputs(case["physical"])
             if adapter == "notebook":
                 inputs = notebook_buffers(inputs)
-                model = reference_physics_model(factory=compiled.notebook.PhysicsModel, **inputs)
+                factory = compiled.notebook.PhysicsModel
             else:
-                model = reference_physics_model(factory=compiled.production.PhysicsModel, **inputs)
+                factory = compiled.production.PhysicsModel
+            model = reference_physics_model(factory=factory, **inputs)
             models[key] = (model, inputs)
         model, inputs = models[key]
         last = case["physical"]["nbin"] - 1

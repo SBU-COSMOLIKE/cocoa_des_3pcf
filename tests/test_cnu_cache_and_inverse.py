@@ -10,6 +10,11 @@ known by hand, so the tolerances (1e-13 to 1e-15) allow only rounding.
 A cache record is the small record saved next to a computed result
 (the settings and the checksum of every input file); a notebook reads the
 result only when the current record matches.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_cnu_cache_and_inverse.py
 """
 
 import numpy as np

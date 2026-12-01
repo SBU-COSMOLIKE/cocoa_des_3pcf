@@ -4,17 +4,18 @@ These checks establish what a control changes. They do not claim that a
 larger count has converged a survey calculation. Input table resolution,
 integration limits, estimator bins and angular truncations remain separate
 physical/numerical choices and must never be changed by an implicit boost.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_accuracy.py
 """
-
-
 
 import numpy as np
 import pytest
 
 from cosmolike_des_3pcf_interface import covariance_inputs
 from cobaya.likelihoods.des_3pcf.survey import survey_rows
-
-
 import cosmolike_des_3pcf_interface as ci
 
 
@@ -26,8 +27,9 @@ def test_nested_los_refinement_preserves_nodes_and_baseline():
     second = ci.accuracy_los_nodes(accuracy=controls, baseline=baseline)
     np.testing.assert_array_equal(first, second)
     np.testing.assert_array_equal(first[::2], baseline)
-    np.testing.assert_array_equal(ci.accuracy_los_nodes(accuracy=dict(), baseline=baseline), baseline)
-    assert first.size == 7
+    unrefined = ci.accuracy_los_nodes(accuracy=dict(), baseline=baseline)
+    np.testing.assert_array_equal(unrefined, baseline)
+    assert first.size == 7, f"{first.size} nodes after refining 4"
 
 
 @pytest.mark.parametrize("name", [
@@ -43,21 +45,38 @@ def test_individual_controls_do_not_change_unrelated_counts(name):
     controls = ci.init_3pcf_accuracy(value={name: 2.0})
     for other, value in controls.items():
         if other == name:
-            assert value == 2.0
+            assert value == 2.0, f"{name} = {value}"
         else:
-            assert value == 1.0
-    assert ci.accuracy_count(accuracy=controls, baseline=9, stage=name, endpoints=True) == 17
-    assert ci.accuracy_count(accuracy=controls, baseline=9, stage=name, integration=True) == 18
+            assert value == 1.0, f"{name} changed {other} to {value}"
+    # Doubling 9 endpoint nodes keeps both ends: 2*(9-1)+1 = 17.
+    # A fixed integration rule has no shared nodes and doubles to 18.
+    endpoint_count = ci.accuracy_count(accuracy=controls, baseline=9,
+                                       stage=name, endpoints=True)
+    assert endpoint_count == 17, f"{name}: endpoint doubling gave {endpoint_count}"
+    integration_count = ci.accuracy_count(accuracy=controls, baseline=9,
+                                          stage=name, integration=True)
+    assert integration_count == 18, f"{name}: rule doubling gave {integration_count}"
 
 
 def test_global_integration_and_sampling_have_distinct_effects():
     """Separate interpolation density from fixed-rule node counts."""
     sampling = dict(accuracy_boost=2.0)
     integration = dict(integration_accuracy_boost=3.0)
-    assert ci.accuracy_count(accuracy=sampling, baseline=9, stage="triangle_boost", endpoints=True) == 17
-    assert ci.accuracy_count(accuracy=sampling, baseline=9, stage="angular_boost", integration=True) == 9
-    assert ci.accuracy_count(accuracy=integration, baseline=9, stage="triangle_boost", endpoints=True) == 9
-    assert ci.accuracy_count(accuracy=integration, baseline=9, stage="angular_boost", integration=True) == 27
+    # (controls, stage, counted as endpoint grid, expected count from 9).
+    cases = (
+        (sampling, "triangle_boost", True, 17),
+        (sampling, "angular_boost", False, 9),
+        (integration, "triangle_boost", True, 9),
+        (integration, "angular_boost", False, 27),
+    )
+    for controls, stage, endpoints, expected in cases:
+        if endpoints:
+            count = ci.accuracy_count(accuracy=controls, baseline=9,
+                                      stage=stage, endpoints=True)
+        else:
+            count = ci.accuracy_count(accuracy=controls, baseline=9,
+                                      stage=stage, integration=True)
+        assert count == expected, f"{controls}, {stage}: {count} != {expected}"
     baseline = {"lmax": 3, "ell_min": 20.0, "ell_max": 3000.0}
     resolved = ci.accuracy_projection_settings(accuracy=integration, baseline=baseline)
     assert resolved["lmax"] == 3

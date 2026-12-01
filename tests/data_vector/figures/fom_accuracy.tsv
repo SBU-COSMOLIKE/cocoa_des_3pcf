@@ -1,0 +1,6 @@
+# Same selected stencil columns and full ordinary Fisher at every setting.
+# Unmeasured higher-accuracy contributions are unknown.
+stage	likelihood_accuracyboost	integration_accuracy	nonlimber_accuracyboost	CAMB_AccuracyBoost	k_per_logint	estimated_FoM_over_ordinary	estimated_fractional_change_from_previous	numerical_settings_file
+default_accuracy	1.0	0		1.0	0	1	0	numerical_settings.txt
+refined_accuracy	1.0	0		1.0	0	1.0000038030163383	3.8030163382885007e-06	refined_accuracy/numerical_settings.txt
+confirmation_accuracy	1.0	0		1.0	0	1.00001411247689	1.0309421344834035e-05	confirmation_accuracy/numerical_settings.txt

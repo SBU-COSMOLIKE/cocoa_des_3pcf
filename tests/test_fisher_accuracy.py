@@ -4,6 +4,11 @@ These small polynomial and matrix examples require no physical C extension,
 CAMB run or forecast. The tests import the actual shared core functions;
 they never replace them. Known polynomial cancellations and an independent
 Schur complement supply answers beyond a comparison of two adapter calls.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_fisher_accuracy.py
 """
 
 import numpy as np

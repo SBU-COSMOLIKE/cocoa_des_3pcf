@@ -18,6 +18,11 @@ differences. The 2% bound
 on the sum of component intervals allows for Cobaya's own bookkeeping
 between components. A failure prints the driver's output; its message
 names the check and the thread count.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_benchmark_scaling.py
 """
 
 import json
@@ -41,16 +46,22 @@ def test_summary_rejects_nonfinite_predictions(tmp_path):
     let a NaN vector pass. The hand-made records hold NaN entries, and
     summary() must refuse them by name.
     """
-    import runpy
+    # tests/ is on the import path under pytest, so the driver imports
+    # as a plain module; importing runs only its module-level setup,
+    # never its main().
+    import benchmark_scaling
 
     for threads in (1, 2):
         np.savez(tmp_path / f"threads_{threads}.npz", names=["camb"],
-                 full=[1., 1.], spent=[[0.5], [0.5]], calls=[[1], [1]],
-                 datavector=[[np.nan, 1.], [np.nan, 2.]])
-    summarize = runpy.run_path(str(PROJECT / "tests/benchmark_scaling.py"))["summary"]
+                 full=[1.0, 1.0], spent=[[0.5], [0.5]], calls=[[1], [1]],
+                 datavector=[[np.nan, 1.0], [np.nan, 2.0]])
+    # SimpleNamespace stands in for the parsed command-line arguments:
+    # summary() reads exactly these four attribute names, so this stub
+    # and the driver's argparse definition stay in step.
+    arguments = SimpleNamespace(output=tmp_path, threads=[1, 2], tolerance=1.0e-12,
+                                npoints=2)
     with pytest.raises(ValueError, match="nonfinite data vectors"):
-        summarize(SimpleNamespace(output=tmp_path, threads=[1, 2], tolerance=1.e-12,
-                                  npoints=2))
+        benchmark_scaling.summary(arguments)
 
 
 def test_driver_records_boundaries_recomputation_and_agreement(tmp_path):
@@ -68,7 +79,8 @@ def test_driver_records_boundaries_recomputation_and_agreement(tmp_path):
     assert {"camb", "camb.transfers", "bihalofit"} <= set(summary["components"])
     assert set(summary["boundaries"]) == {"full", "camb", "other"}
     for threads in ("1", "2"):
-        assert summary["max_relative_difference_to_first_thread_count"][threads] <= 1.0e-12
+        difference = summary["max_relative_difference_to_first_thread_count"][threads]
+        assert difference <= 1.0e-12, f"{threads} threads: difference {difference}"
 
         with np.load(tmp_path / f"threads_{threads}.npz") as record:
             assert np.all(1 == record["calls"])

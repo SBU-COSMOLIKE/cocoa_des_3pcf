@@ -4,11 +4,17 @@ The notebooks must use the same likelihood prediction as the numbered examples.
 A small polynomial stand-in supplies that prediction here, so the tests can
 exercise the actual notebook function and the shared derivative operations.
 No CAMB, emulator, native projection or notebook calculation is launched.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_fisher_cobaya_notebooks.py
 """
 
 import ast
-import json
-from pathlib import Path
+import importlib.util
+import os
+import sys
 from types import SimpleNamespace
 
 import numpy as np
@@ -16,35 +22,34 @@ import pytest
 
 from cosmolike_notebook_utils import fisher as cnu
 
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
-PROJECT = Path(__file__).resolve().parents[1]
 # These notebooks teach different physics with the same ordinary prediction call.
 NOTEBOOKS = (
     "notes/intrinsic_alignments/EXAMPLE_FISHER_IA.ipynb",
     "EXAMPLE_FISHER_ACCURACY.ipynb",
     "notes/baryonic_feedback/EXAMPLE_FISHER_BACCO.ipynb",
 )
-
-
-def notebook_cells(filename):
-    """Read code cells, removing only the IPython display directives.
-
-    Arguments:
-      filename = notebook basename in the project directory.
-    Returns:
-      List of executable Python source strings; no cell is evaluated here.
-    """
-    notebook = json.loads((PROJECT / filename).read_text(encoding="utf-8"))
-    cells = []
-    for cell in notebook["cells"]:
-        if cell["cell_type"] != "code":
-            continue
-        lines = []
-        for line in "".join(cell["source"]).splitlines():
-            if not line.startswith("%"):
-                lines.append(line)
-        cells.append("\n".join(lines))
-    return cells
 
 
 @pytest.mark.parametrize("filename", NOTEBOOKS)
@@ -63,7 +68,7 @@ def test_cells_use_the_numbered_cobaya_path(filename):
     Returns:
       Nothing; assertions check the code without initializing any theory.
     """
-    cells = notebook_cells(filename=filename)
+    cells = u.notebook_code_cells(filename=filename)
     source = "\n".join(cells)
     for cell in cells:
         ast.parse(source=cell)
@@ -170,7 +175,7 @@ def test_notebook_prediction_and_absolute_derivatives(filename):
         "sigma8_values": {},
     }
     functions = []
-    for cell in notebook_cells(filename=filename):
+    for cell in u.notebook_code_cells(filename=filename):
         for node in ast.parse(source=cell).body:
             if isinstance(node, ast.FunctionDef) and node.name in ("get_dv", "get_s8"):
                 functions.append(node)

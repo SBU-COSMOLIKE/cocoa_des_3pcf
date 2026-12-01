@@ -5,18 +5,50 @@ cyclic F2 sums with Decimal arithmetic. It does not reproduce the C
 factorizations. Extra precision retains the small differences that double
 arithmetic loses for a triangle with one side a billion times shorter.
 All inputs to the reference are the exact binary doubles supplied to C.
+
+A failure localizes to the unit-vector geometry, one of the 19 E/B
+outputs, or the linear-alignment subtraction named by the assertion.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s ./projects/des_3pcf/tests/data_vector/test_physics_squeezed.py
 """
 
-from theory.bihalofit.variance import reference_physics_model, reference_bihalofit
-
 from decimal import Decimal, localcontext
+import importlib.util
 import json
+import os
 from pathlib import Path
+import sys
 
 import numpy as np
 import pytest
 
-from test_physics_model import physical_inputs
+from theory.bihalofit.variance import reference_physics_model, reference_bihalofit
+
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 def decimal_triangle(sides, power):
@@ -54,10 +86,16 @@ def decimal_alignment(sides, power, c1, c2, ct, bta, remove_alignment):
     The two incoming unit vectors follow from the cosine law and vector
     closure. These are the unrearranged source equations; using them at
     high precision provides a separate check of the stable C evaluation.
+
+    The helpers tensor002, tensor022 and tensor222 name the spins of
+    the three correlated fields: 0 is a density and 2 an intrinsic
+    shape, so 002 holds one shape field, 022 two and 222 three. The
+    index passed for a shape vertex selects one of the three quadratic
+    unit-vector combinations prepared in `vertices` below.
     """
     with localcontext() as context:
         context.prec = 80
-        lengths, spectra, kernels, tree = decimal_triangle(sides, power)
+        lengths, spectra, kernels, tree = decimal_triangle(sides=sides, power=power)
         alignment = Decimal.from_float(float(c1))
         quadratic = Decimal.from_float(float(c2))
         velocity = -2 * Decimal.from_float(float(ct)) / 5
@@ -136,6 +174,13 @@ def decimal_alignment(sides, power, c1, c2, ct, bta, remove_alignment):
             ][second_helicity]
             return linear**2 * value
 
+        # The 19 outputs are ordered: 0-2 one shape, E part (ddE), one
+        # slot per cyclic vertex; 3-5 two shapes, EE (dEE); 6 EEE;
+        # 7-9 one shape, B part (ddB); 10-15 the EB and BE orderings
+        # of the two-shape terms; 16-18 the EEB placements of the
+        # three-shape term. Each tuple maps the cyclic vertex (0, 1, 2)
+        # to its output slot; the permutations differ because the
+        # output convention fixes which leg carries each shape.
         result = [Decimal(0)] * 19
         single_e = (0, 2, 1)
         double_e = (3, 5, 4)
@@ -178,7 +223,7 @@ def decimal_alignment(sides, power, c1, c2, ct, bta, remove_alignment):
 @pytest.fixture(scope="module")
 def squeezed_model(compiled):
     """Use the same smooth physical tables as the source comparison."""
-    return reference_physics_model(factory=compiled.PhysicsModel, **physical_inputs())
+    return reference_physics_model(factory=compiled.PhysicsModel, **u.physical_inputs())
 
 
 def squeezed_triangles():
@@ -231,7 +276,7 @@ def test_squeezed_bihalofit_effective_power_sum(squeezed_model):
     expected = np.asarray(record["high_precision_bh3"], dtype=np.float64)
     ordinary = np.asarray(record["ordinary_source_bh3"], dtype=np.float64)
     assert np.max(np.abs(ordinary / expected - 1.0)) > 0.1
-    theory = reference_bihalofit(inputs=physical_inputs())
+    theory = reference_bihalofit(inputs=u.physical_inputs())
     actual = theory.evaluate(
         k1=sides[:, 0], k2=sides[:, 1], k3=sides[:, 2], z=redshift, component=3,
     )
@@ -257,6 +302,10 @@ def test_squeezed_all_shape_components(squeezed_model, remove_alignment):
         z=np.zeros(shape=sides.size, dtype=np.float64),
         mode=1,
     ).reshape(sides.shape)
+    # C_1 and C_2 at z = 0: c1rho = 0.0134 reproduces fastnc's
+    # hard-coded C_1 rho_crit (ia_bispectra.py; the interface default
+    # is 0.01389), 0.3 is the toy inputs' Omega_m, and 5 is the TATT
+    # C_2 normalization.
     c1 = -parameters["a1"] * 0.0134 * 0.3
     c2 = parameters["a2"] * 5.0 * 0.0134 * 0.3
     expected = []

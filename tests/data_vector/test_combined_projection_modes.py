@@ -1,24 +1,57 @@
 """Check simultaneous signed-baseline and scaled-residual preparation.
 
-Different source triplets have different positive GGG normalization tables.
-Preparing them together must retain each table's association with its source
-labels. The same physical triplet is also moved between SIMD lanes and a
-scalar tail; adding an unrequested output must not change its bits.
+Different source triplets have different positive GGG normalization
+tables (GGG = the pure lensing bispectrum, with no intrinsic-shape
+field). Preparing them together must retain each table's association
+with its source labels. The same physical triplet is also moved
+between SIMD lanes and a scalar tail (SIMD = single instruction,
+multiple data: several float64 values per instruction, with a
+leftover count run one value at a time); adding an unrequested output
+must not change its bits.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s \
+        ./projects/des_3pcf/tests/data_vector/test_combined_projection_modes.py
 """
 
-from theory.bihalofit.variance import reference_physics_model
+import importlib.util
+import os
+import sys
 
 import numpy as np
 import pytest
 
-from test_grid_transform_reuse import assert_bits
-from test_physics_model import compact_grid_settings, physical_inputs
-from test_residual_scaling import alignment_parameters, physical_puv_knots
+from theory.bihalofit.variance import reference_physics_model
+
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 def combined_settings():
     """Keep both optional representations active, including their shared GGG work."""
-    settings = compact_grid_settings(reference_mode=0)
+    settings = u.compact_grid_settings(reference_mode=0)
     settings.update(
         signed_baseline=1,
         residual_scaling=1,
@@ -33,7 +66,7 @@ def combined_settings():
 
 def make_combined_model(compiled, adapter):
     """Use short explicit radial integration, with independent source shapes."""
-    inputs = physical_inputs()
+    inputs = u.physical_inputs()
     inputs["los_z"] = np.asarray([0.15, 0.5, 1.0, 1.8])
     inputs["source_readers"] = False
     if adapter == "notebook":
@@ -73,7 +106,7 @@ def test_combined_modes_keep_source_scales_and_triplet_lanes(compiled, adapter):
     compiled.set_omp_threads(nthreads=1)
     model = make_combined_model(compiled=compiled, adapter=adapter)
     settings = combined_settings()
-    parameters = alignment_parameters()
+    parameters = u.alignment_parameters()
     bins = np.asarray(
         [
             [0, 0, 0],
@@ -92,7 +125,7 @@ def test_combined_modes_keep_source_scales_and_triplet_lanes(compiled, adapter):
             parameters=parameters,
             settings=settings,
         ))
-    sides = physical_puv_knots(grid=singles[0], settings=settings)
+    sides = u.physical_puv_knots(grid=singles[0], settings=settings)
     gravity_parameters = dict(parameters)
     gravity_parameters.update(a1=0.0, a2=0.0, bta=0.0, ct=0.0)
     gravity = []
@@ -132,7 +165,7 @@ def test_combined_modes_keep_source_scales_and_triplet_lanes(compiled, adapter):
         )
         for row_index in range(min(count, 3)):
             for component in (0, 1, 2):
-                assert_bits(
+                u.assert_bits(
                     actual=batched[row_index].projected(
                         sides=queries, component=component,
                     ),
@@ -141,7 +174,7 @@ def test_combined_modes_keep_source_scales_and_triplet_lanes(compiled, adapter):
                     ),
                     context=f"{count} triplets changed row {row_index}, B{component}",
                 )
-                assert_bits(
+                u.assert_bits(
                     actual=batched[row_index].multipoles(ell=ell, component=component),
                     expected=singles[row_index].multipoles(ell=ell, component=component),
                     context=f"{count} triplets changed row {row_index}, bL{component}",

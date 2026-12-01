@@ -6,6 +6,11 @@ unequal radii and unsorted source labels. Their association must survive
 reading: sorting just the labels would change the physical statistic while
 leaving its length unchanged. The ASCII files it writes must reach the
 likelihood's readers (likelihood/survey.py) bit for bit.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_survey.py
 """
 
 import numpy as np
@@ -15,7 +20,9 @@ from astropy.io import fits
 import sys
 from pathlib import Path
 
-from cobaya.likelihoods.des_3pcf.survey import ARCMIN_TO_RADIAN, read_covariance, read_vector
+from cobaya.likelihoods.des_3pcf.survey import (
+    ARCMIN_TO_RADIAN, read_covariance, read_vector,
+)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import convert_desy3_fits as convert  # noqa: E402
@@ -84,8 +91,8 @@ def test_ascii_inputs_round_trip_bitwise(tmp_path):
     # few digits would fail even if it agreed to 1e-15.
     convert.write_vector(tmp_path / "v.datavector", values)
     convert.write_covariance(tmp_path / "c.cov", matrix)
-    np.testing.assert_array_equal(read_vector(tmp_path / "v.datavector", 5).view(np.uint64),
-                                  values.view(np.uint64))
+    vector = read_vector(tmp_path / "v.datavector", 5)
+    np.testing.assert_array_equal(vector.view(np.uint64), values.view(np.uint64))
     read = read_covariance(tmp_path / "c.cov", 5)
     np.testing.assert_array_equal(read.view(np.uint64), matrix.view(np.uint64))
 

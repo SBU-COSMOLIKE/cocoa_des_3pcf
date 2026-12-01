@@ -4,20 +4,47 @@ The analytic nonlinear spectrum has a curved logarithm in redshift and a
 power law in k. Its power-law shape removes wavenumber interpolation error
 from this check. Refining the input redshifts then measures the error of
 the prepared redshift interpolant, including both sides of a grid join.
+A failure means the piecewise preparation read across the join or
+mishandled a segment boundary.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s ./projects/des_3pcf/tests/data_vector/test_piecewise_physics.py
 """
 
-from test_bihalofit_python import retired_matter
-
-
-from theory.bihalofit.variance import reference_physics_model
+import importlib.util
+import os
+import sys
 
 import numpy as np
 import pytest
 
-from test_physics_model import physical_inputs
-from test_bihalofit_python import evaluate, query_triangles
-from theory.bihalofit.model import BiHalofit
-from theory.bihalofit.model import uniform_segments
+from theory.bihalofit.model import BiHalofit, uniform_segments
+from theory.bihalofit.variance import reference_physics_model
+
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 def piecewise_inputs(refinement):
@@ -28,7 +55,7 @@ def piecewise_inputs(refinement):
     Background and source values are resampled from the same functions,
     so changing refinement changes no physical parameter.
     """
-    inputs = physical_inputs()
+    inputs = u.physical_inputs()
     low = np.linspace(start=0.0, stop=0.4, num=20 * refinement + 1)
     high = np.linspace(start=0.4, stop=2.0, num=24 * refinement + 1)
     redshift = np.concatenate((low[:-1], high))
@@ -98,10 +125,10 @@ def test_python_and_native_piecewise_fit(compiled):
     supplied["omega_m_redshift"] = anchors
     supplied["omega_m_z"] = omega
     python = BiHalofit(**supplied, fit_nz=33, table_boost=16)
-    sides, redshift = query_triangles()
+    sides, redshift = u.query_triangles()
     for component in range(4):
-        expected = retired_matter(case="piecewise", component=component)
-        actual = evaluate(model=python, sides=sides, redshift=redshift,
+        expected = u.retired_matter(case="piecewise", component=component)
+        actual = u.evaluate_triangles(model=python, sides=sides, redshift=redshift,
                           component=component)
         np.testing.assert_allclose(actual, expected, rtol=2.0e-11, atol=0.0)
 

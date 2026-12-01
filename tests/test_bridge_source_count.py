@@ -7,33 +7,56 @@ The reset must then forget the old count, so the bridge refuses until a
 matching table is installed instead of trusting a count that belongs to a
 table no longer there. Bridge refusals end the process, so each case runs
 in a child interpreter and the test reads its diagnostic.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_bridge_source_count.py
 """
 
-from pathlib import Path
+import importlib.util
+import os
 import subprocess
 import sys
 
 import pytest
 
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
-TESTS = Path(__file__).resolve().parent
 
 # The child installs the small controlled inputs of test_supplied_baseline
 # at two source bins and builds one model, then runs one case.
 PROGRAM = """
-import sys
-sys.path[:0] = [{tests!r}]
+{harness}
 import numpy as np
 import cosmolike_des_3pcf_interface as compiled
-from test_supplied_baseline import install_bridge, baseline_input
-from data_vector.test_physics_model import physical_inputs
 
 compiled.set_omp_threads(nthreads=1)
-inputs = physical_inputs()
+inputs = u.physical_inputs()
 core = compiled.core
 fraction = np.full(shape=inputs["z"].shape, fill_value=0.3)
-install_bridge(compiled=compiled, inputs=inputs, install_scalars=True)
-core.set_baseline_bispectrum(baseline=baseline_input(varying=False),
+u.install_bridge(compiled=compiled, inputs=inputs, install_scalars=True)
+core.set_baseline_bispectrum(baseline=u.baseline_input(varying=False),
                              omega_m_z=fraction, sigma8=0.8)
 core.model_from_core()
 
@@ -57,7 +80,7 @@ if "after_reset" == {case!r}:
     core.set_resolution(kernel_nz=101, source_readers=1, table_boost=8,
                         fit_nz=33)
     core.set_scalars(ns=0.965, sigma8=0.8, w0=-1.0, wa=0.0)
-    core.set_baseline_bispectrum(baseline=baseline_input(varying=False),
+    core.set_baseline_bispectrum(baseline=u.baseline_input(varying=False),
                                  omega_m_z=fraction, sigma8=0.8)
 else:
     # Declare a third bin without installing a matching table.
@@ -84,13 +107,14 @@ def test_source_count_follows_the_stored_table(case, message):
         is declared without a matching table);
       message = the text the native refusal must contain.
     """
+    program = PROGRAM.format(harness=u.CHILD_HARNESS_IMPORT, case=case)
     result = subprocess.run(
-        args=[sys.executable, "-B", "-c", PROGRAM.format(tests=str(TESTS), case=case)],
+        args=[sys.executable, "-B", "-c", program],
         capture_output=True, text=True, check=False, timeout=120,
     )
     output = result.stdout + result.stderr
     assert 0 != result.returncode, output
-    assert "model built" not in output
+    assert "model built" not in output, output
     assert message in output, output
 
 
@@ -102,8 +126,6 @@ def test_source_count_follows_the_stored_table(case, message):
 # and a 3 -> 2 -> 3 sequence would then read past the allocation. The
 # sequence runs in both orders and must succeed.
 MIXED = """
-import sys
-sys.path[:0] = [{tests!r}]
 import numpy as np
 import cosmolike_des_3pcf_interface as compiled
 
@@ -131,7 +153,7 @@ print("installed")
 def test_mixed_installers_share_the_source_count(case):
     """Alternating the two source installers 3 -> 2 -> 3 must not crash."""
     result = subprocess.run(
-        args=[sys.executable, "-B", "-c", MIXED.format(tests=str(TESTS), case=case)],
+        args=[sys.executable, "-B", "-c", MIXED.format(case=case)],
         capture_output=True, text=True, check=False, timeout=120,
     )
     output = result.stdout + result.stderr

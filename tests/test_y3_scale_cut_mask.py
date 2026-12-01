@@ -12,6 +12,11 @@ The reference is the cut file itself, read with configparser (the reader
 of .ini files: [section] headers and key = value lines). A failure means
 the shipped mask no longer follows the cut file or the released row
 order; look first at which row index differs.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_y3_scale_cut_mask.py
 """
 
 import configparser

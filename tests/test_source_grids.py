@@ -4,10 +4,12 @@ The curves are controlled positive densities, not a DES calibration. Tests
 check the actual C adapters and ordinary-core bridge where available. A
 smooth source reconstruction is an explicit model choice; its successful
 preparation does not certify the later IA-kernel interpolation or a forecast.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_source_grids.py
 """
-
-
-from theory.bihalofit.variance import reference_physics_model
 
 import importlib
 from pathlib import Path
@@ -16,17 +18,19 @@ import sys
 import numpy as np
 import pytest
 
+from theory.bihalofit.variance import reference_physics_model
 from cobaya.likelihoods.des_3pcf.survey import reconstructed_sources
-ARRAY_NAMES = ("k", "p_linear0", "z", "p_nonlinear", "chi", "dz_dchi", "growth", "sources", "los_z")
-SCALAR_NAMES = ("omega_m", "omega_de", "w0", "wa", "ns", "sigma8")
 from theory_inputs import prepared_physics_model as physics_model
 from toy_inputs import toy_tables
-
-
-PADDING = "zero_at_observer_and_background_edge"
-
-
 import cosmolike_des_3pcf_interface as ci
+
+
+# The physics-model constructor arguments that are arrays, then scalars.
+ARRAY_NAMES = (
+    "k", "p_linear0", "z", "p_nonlinear", "chi", "dz_dchi", "growth", "sources", "los_z",
+)
+SCALAR_NAMES = ("omega_m", "omega_de", "w0", "wa", "ns", "sigma8")
+PADDING = "zero_at_observer_and_background_edge"
 
 
 def source_tables(count=65):
@@ -297,7 +301,9 @@ def test_native_edges_survive_the_source_reader(tmp_path):
         row = (native_z[index], *tables["source_native"][:, index])
         lines.append(" ".join(repr(float(value)) for value in row) + "\n")
     path.write_text("".join(lines))
-    z, native, supplied_low, supplied_high = read_sources(path=path, nbin=2, bin_width=0.05)
+    z, native, supplied_low, supplied_high = read_sources(
+        path=path, nbin=2, bin_width=0.05,
+    )
     assert_bits(z, native_z)
     assert_bits(native, tables["source_native"])
     assert_bits(supplied_low, low)

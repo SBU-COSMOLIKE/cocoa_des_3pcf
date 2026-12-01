@@ -29,6 +29,11 @@ would make delta exactly zero (the test requires delta chi2 > 0), and
 the return to the default after each alternative must reproduce the
 first vector bit for bit. The printed values are recorded in
 data_vector/README.md, section "Photo-z convention checks".
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s ./projects/des_3pcf/tests/data_vector/test_photoz_conventions.py
 """
 
 from contextlib import chdir
@@ -93,6 +98,9 @@ def test_photoz_conventions():
         # likelihood must rerun when its native reader changes.
         # set_cache_size(0) turns off the likelihood's own cache of recent
         # results, so every call recomputes; the finally block restores it.
+        # _states is Cobaya's internal deque of recent likelihood states.
+        # Cobaya exposes no public getter for its size, so its maxlen is
+        # read directly here to restore the original size afterwards.
         cache_size = likelihood._states.maxlen
         likelihood.set_cache_size(0)
 

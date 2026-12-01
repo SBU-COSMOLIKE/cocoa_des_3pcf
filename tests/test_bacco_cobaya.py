@@ -2,6 +2,11 @@
 
 Small response grids test units, dependency tracking and state restoration;
 they are not forecast accuracy settings. No notebook or sampler is run.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_bacco_cobaya.py
 """
 
 from copy import deepcopy
@@ -24,7 +29,8 @@ COCOA = PROJECT.parents[1]
 def consume_response(_self):
     """Read the registered result without replacing any provider method."""
     response = _self.provider.get_result("baryon_response")
-    assert np.all(np.isfinite(response["native"]["log_bispectrum"]))
+    assert np.all(np.isfinite(response["native"]["log_bispectrum"])), (
+        "nonfinite ln R_B entries")
     return 0.0
 
 
@@ -42,6 +48,10 @@ def response_configuration():
                 },
             },
             "bacco_bispectrum": {
+                # Small sampling for a fast test: 8 background redshifts,
+                # 64 power wavenumbers, tables reaching z = 3.1, and a
+                # coarse response grid below. These are not forecast
+                # accuracy settings.
                 "background_nz": 8,
                 "power_nk": 64,
                 "zmax": 3.1,
@@ -118,16 +128,19 @@ def test_response_dependencies_and_restoration(response_model, parameter, step):
     saved = deepcopy(first)
     camb_state = model.theory["camb"].current_state
     model.loglike(params_values=point, return_derived=False)
-    assert model.provider.get_result("baryon_response") is first
+    assert model.provider.get_result("baryon_response") is first, (
+        "an unchanged point rebuilt the response")
     changed = dict(point)
     changed[parameter] += step
     model.loglike(params_values=changed, return_derived=False)
     second = model.provider.get_result("baryon_response")
     for name in ("log_power", "log_bispectrum"):
-        assert not np.array_equal(first["native"][name], second["native"][name])
+        assert not np.array_equal(first["native"][name], second["native"][name]), (
+            f"{name} did not follow the parameter change")
         np.testing.assert_array_equal(first["native"][name], saved["native"][name])
     if parameter.endswith("_baccoemu"):
-        assert model.theory["camb"].current_state is camb_state
+        assert model.theory["camb"].current_state is camb_state, (
+            "a baryon-only change recomputed CAMB")
     model.loglike(params_values=point, return_derived=False, cached=False)
     restored = model.provider.get_result("baryon_response")
     for name in ("log_power", "log_bispectrum"):
@@ -167,7 +180,8 @@ def test_response_matches_offline_preparation(response_model):
         "omega_nu_h2": results.Params.omnuh2,
         "sigma8_cb": float(np.asarray(sigma_cb).ravel()[0]),
     }
-    assert metadata["sigma8_cb"] > parameters["sigma8"]
+    assert metadata["sigma8_cb"] > parameters["sigma8"], (
+        metadata["sigma8_cb"], parameters["sigma8"])
     tables = {"k": component.k, "z": component.z}
     for name, field, nonlinear in (
         ("p_nonlinear", "delta_tot", True),
@@ -203,8 +217,9 @@ def test_massless_neutrinos(response_model):
     point["mnu"] = 0.0
     response_model.loglike(params_values=point, return_derived=False)
     response = response_model.provider.get_result("baryon_response")
-    assert response["metadata"]["neutrino_fraction"] == 0.0
-    assert np.all(np.isfinite(response["native"]["log_power"]))
+    assert response["metadata"]["neutrino_fraction"] == 0.0, response["metadata"]
+    assert np.all(np.isfinite(response["native"]["log_power"])), (
+        "nonfinite ln R_P entries")
 
 
 # The dataset of each numbered case. Cases 1 and 2 read the real DES Y3
@@ -250,15 +265,16 @@ def test_numbered_bacco_instructions(number):
                 line = line.replace("# ", "", 1)
             enabled.append(line)
         info = yaml.safe_load("\n".join(enabled))
-        assert set(info["theory"]) == {"camb", "bihalofit", "bacco_bispectrum"}
+        assert set(info["theory"]) == {"camb", "bihalofit", "bacco_bispectrum"}, (
+            f"case {number}: theory blocks {sorted(info['theory'])}")
         likelihood = info["likelihood"]["des_3pcf.joint_shear"]
-        assert likelihood["external_baryon_response"]
-        assert likelihood["data_file"] == DATASETS[number]
-        assert info["params"]["M_c_baccoemu"] == 14.0
+        assert likelihood["external_baryon_response"], f"case {number}"
+        assert likelihood["data_file"] == DATASETS[number], likelihood["data_file"]
+        assert info["params"]["M_c_baccoemu"] == 14.0, info["params"]["M_c_baccoemu"]
         enabled_cases.append(info)
     for case in enabled_cases[1:]:
         for section in ("theory", "likelihood", "params", "prior"):
-            assert case.get(section) == enabled_cases[0].get(section)
+            assert case.get(section) == enabled_cases[0].get(section), section
 
 
 @pytest.mark.parametrize("disabled", [False, True])
@@ -271,6 +287,8 @@ def test_cocoa_registration_and_cleanup(tmp_path, disabled):
     blocks = []
     for name in ("start_cocoa.sh", "stop_cocoa.sh"):
         text = (COCOA / name).read_text(encoding="utf-8")
+        # str.index raises ValueError when the banner is missing, so a
+        # renamed start/stop block fails this test loudly here.
         start = text.index("# --------------------------- BACCO Bispectrum")
         start = text.index("if [[", start)
         end = text.index("\nfi", start) + len("\nfi")

@@ -3,11 +3,18 @@
 These tests use a controlled spectrum, not survey data. They establish
 state ownership, physical input selection and numerical control wiring.
 Full joint means and Fisher derivatives require separate survey checks.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_shared_variance.py
 """
 
-
+import importlib.util
 import json
+import os
 from pathlib import Path
+import sys
 
 import numpy as np
 import pytest
@@ -16,9 +23,35 @@ from theory.bihalofit.variance import (
     SharedVariance, ReferenceVariance, reference_physics_model, reference_bihalofit,
 )
 from toy_inputs import toy_tables
-
-
 import cosmolike_des_3pcf_interface as ci
+
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 def request(engine, tables, parameters, **settings):
@@ -109,9 +142,7 @@ def test_native_model_preserves_supplied_power_amplitude(compiled):
     fit = {}
     for name in ("z", "rnl", "neff", "sigma8"):
         fit[name] = snapshot[name]
-    from test_supplied_baseline import baseline_input
-
-    baseline = baseline_input()
+    baseline = u.baseline_input()
     original = compiled.production.PhysicsModel(**tables, baseline=baseline)
     changed = dict(tables)
     changed["sigma8"] = 1.2
@@ -193,7 +224,8 @@ def test_power_amplitude_and_growth_are_explicit(compiled):
     np.testing.assert_array_equal(same["rnl"], original["rnl"])
     changed["p_linear0"] = 1.21 * tables["p_linear0"]
     amplified, unused = request(engine=engine, tables=changed, parameters=parameters)
-    np.testing.assert_allclose(amplified["sigma8"], 1.1 * original["sigma8"], rtol=1e-12)
+    np.testing.assert_allclose(amplified["sigma8"], 1.1 * original["sigma8"],
+                               rtol=1.0e-12)
     tables["p_linear"] = tables["growth"][:, None]**2 * tables["p_linear0"][None, :]
     evolving, unused = request(
         engine=engine, tables=tables, parameters=parameters, growth_mode="evolving",
@@ -226,7 +258,9 @@ def test_integration_boost_does_not_refine_analytic_smoothing(compiled):
     """The FFTLog smoothing counts are independent of fixed quadrature counts."""
     engine = SharedVariance(compiled=compiled)
     original = ci.accuracy_variance_settings(accuracy=dict(), baseline=engine.baseline)
-    refined = ci.accuracy_variance_settings(accuracy=dict(integration_accuracy_boost=2.0), baseline=engine.baseline)
+    refined = ci.accuracy_variance_settings(
+        accuracy=dict(integration_accuracy_boost=2.0), baseline=engine.baseline,
+    )
     assert original == refined
 
 

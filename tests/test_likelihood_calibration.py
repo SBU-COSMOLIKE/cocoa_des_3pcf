@@ -15,6 +15,11 @@ point from its state cache without calling logp, and last_datavector
 would still hold the previous point's vector.
 The test runs EXAMPLE_EVALUATE3 (CAMB, the bispectrum block and the joint
 xi + Map3 likelihood) at its fiducial point.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -q ./projects/des_3pcf/tests/test_likelihood_calibration.py
 """
 
 from pathlib import Path

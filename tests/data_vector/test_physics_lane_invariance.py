@@ -1,29 +1,57 @@
 """Unrequested outputs must not change a retained physical prediction.
 
 Adding an unused source triplet, ell query, Legendre order or aperture
-filter moves some outputs between scalar tails and SIMD lanes. The
+filter moves some outputs between scalar tails and SIMD lanes (SIMD =
+single instruction, multiple data: the compiled loop processes several
+float64 values per instruction, and a leftover count runs one value at
+a time as the scalar tail). The
 physical inputs and quadrature are unchanged, so the retained values must
 match bitwise. These checks isolate arithmetic grouping from refinement.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s \
+        ./projects/des_3pcf/tests/data_vector/test_physics_lane_invariance.py
 """
 
-from theory.bihalofit.variance import reference_physics_model
+import importlib.util
+import os
+import sys
 
 import numpy as np
 import pytest
 
-from test_physics_model import compact_grid_settings, physical_inputs
+from theory.bihalofit.variance import reference_physics_model
 
-
-def assert_same_bits(actual, expected):
-    """Keep numerical failure diagnostics and also distinguish signed zeros."""
-    np.testing.assert_array_equal(actual, expected)
-    assert np.asarray(actual).tobytes() == np.asarray(expected).tobytes()
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 @pytest.fixture(scope="module")
 def lane_model(compiled):
     """Use the same controlled spectra, with short explicit LOS integration."""
-    inputs = physical_inputs()
+    inputs = u.physical_inputs()
     inputs["los_z"] = np.array([0.15, 0.5, 1.0, 1.8])
     inputs["source_readers"] = False
     return reference_physics_model(factory=compiled.PhysicsModel, **inputs)
@@ -33,7 +61,7 @@ def lane_model(compiled):
 @pytest.mark.parametrize("component", [0, 1, 2])
 def test_unused_source_triplet_preserves_projected_values(lane_model, adapter, component):
     """The residual is checked alone so a large lensing baseline cannot hide it."""
-    settings = compact_grid_settings(reference_mode=0)
+    settings = u.compact_grid_settings(reference_mode=0)
     settings["prepare_multipoles"] = 0
     parameters = {
         "a1": 0.5,
@@ -52,7 +80,8 @@ def test_unused_source_triplet_preserves_projected_values(lane_model, adapter, c
     expected = alone[0].projected(sides=triangles, component=component)
     actual = paired[0].projected(sides=triangles, component=component)
     assert np.any(expected != 0.0)
-    assert_same_bits(actual=actual, expected=expected)
+    u.assert_bits(actual=actual, expected=expected,
+                  context=f"{adapter}: unused source triplet, component {component}")
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
@@ -74,7 +103,8 @@ def test_extra_legendre_order_preserves_direct_multipoles(lane_model, adapter):
     three = evaluate(**arguments, lmax=2)
     four = evaluate(**arguments, lmax=3)
     assert np.any(three != 0.0)
-    assert_same_bits(actual=four[:3], expected=three)
+    u.assert_bits(actual=four[:3], expected=three,
+                  context=f"{adapter}: extra Legendre order")
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
@@ -82,7 +112,7 @@ def test_extra_legendre_order_preserves_direct_multipoles(lane_model, adapter):
 @pytest.mark.parametrize("query", ["one_to_two", "three_to_four", "mixed_extrapolation"])
 def test_unused_ell_preserves_nla_power(compiled, adapter, source_readers, query):
     """A paired extrapolated query must not change its valid companion lane."""
-    inputs = physical_inputs()
+    inputs = u.physical_inputs()
     inputs["source_readers"] = source_readers
     inputs["los_z"] = np.array([0.15, 0.5, 1.0, 1.8])
     model = reference_physics_model(factory=compiled.PhysicsModel, **inputs)
@@ -104,7 +134,8 @@ def test_unused_ell_preserves_nla_power(compiled, adapter, source_readers, query
     extended = evaluate(ell=ell.copy(), **arguments)
     assert np.all(np.isfinite(extended))
     assert np.any(alone != 0.0)
-    assert_same_bits(actual=extended[:count], expected=alone)
+    u.assert_bits(actual=extended[:count], expected=alone,
+                  context=f"{adapter}: unused ell, {query}")
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
@@ -131,4 +162,5 @@ def test_unused_aperture_filter_preserves_full_integral(lane_model, adapter):
     alone = evaluate(filters=filters[:1].copy(), **arguments)
     extended = evaluate(filters=filters.copy(), **arguments)
     assert np.any(alone != 0.0)
-    assert_same_bits(actual=extended[:1], expected=alone)
+    u.assert_bits(actual=extended[:1], expected=alone,
+                  context=f"{adapter}: unused aperture filter")

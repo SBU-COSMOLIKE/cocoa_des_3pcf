@@ -1,16 +1,50 @@
 """Keep an existing multipole unchanged when only its SIMD lane changes.
 
 A new output query or a higher retained Legendre order does not change
-the integrand of any existing coefficient. The compiler must therefore
+the integrand of any existing coefficient. SIMD (single instruction,
+multiple data) lets the compiled loop process several float64 values
+per instruction; a count that is not a multiple of that vector width
+leaves a scalar tail evaluated one value at a time. The compiler must
 use the same rounding for a scalar tail and a vector lane. These checks
 isolate that requirement from physical resolution changes: all triangle
 nodes, angular weights and interpolation cells remain fixed.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s \
+        ./projects/des_3pcf/tests/data_vector/test_multipole_lane_invariance.py
 """
+
+import importlib.util
+import os
+import sys
 
 import numpy as np
 import pytest
 
-from test_physics_model import compact_grid_settings, physical_model
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 def prepared_grid(model, adapter, settings):
@@ -38,14 +72,13 @@ def test_added_query_keeps_existing_multipoles(
     physical_model, adapter, reference_mode
 ):
     """Appending one ell moves the third query from tail to vector lane."""
-    settings = compact_grid_settings(reference_mode=reference_mode)
+    settings = u.compact_grid_settings(reference_mode=reference_mode)
     grid = prepared_grid(model=physical_model, adapter=adapter, settings=settings)
     ell = np.asarray([130.0, 280.0, 610.0, 970.0])
     three = read_multipoles(grid=grid, adapter=adapter, ell=ell[:3].copy())
     four = read_multipoles(grid=grid, adapter=adapter, ell=ell)
-    np.testing.assert_array_equal(
-        three.view(np.uint64), four[:, :3, :3].view(np.uint64)
-    )
+    u.assert_bits(actual=four[:, :3, :3], expected=three,
+                  context=f"{adapter}: added ell query")
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
@@ -54,7 +87,7 @@ def test_added_order_keeps_existing_multipoles(
     physical_model, adapter, reference_mode
 ):
     """Preparing L=3 must not change the L=2 angular integral."""
-    settings = compact_grid_settings(reference_mode=reference_mode)
+    settings = u.compact_grid_settings(reference_mode=reference_mode)
     settings["lmax"] = 2
     low = prepared_grid(model=physical_model, adapter=adapter, settings=settings)
     settings["lmax"] = 3
@@ -64,6 +97,5 @@ def test_added_order_keeps_existing_multipoles(
     ell = np.asarray([130.0, 280.0, 610.0, 970.0])
     low_values = read_multipoles(grid=low, adapter=adapter, ell=ell)
     high_values = read_multipoles(grid=high, adapter=adapter, ell=ell)
-    np.testing.assert_array_equal(
-        low_values.view(np.uint64), high_values[:3].view(np.uint64)
-    )
+    u.assert_bits(actual=high_values[:3], expected=low_values,
+                  context=f"{adapter}: added Legendre order")

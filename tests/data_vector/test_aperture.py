@@ -3,9 +3,16 @@
 A natural component is a complex three-shear correlation with a specified
 triangle-dependent rotation. Aperture skewness is a real linear sum of four
 such components. These checks compare the numerical weights with a pinned
-external kernel, then test complex multiplication, layout, linearity and
-reuse. They do not establish that the supplied natural components model a
-particular galaxy catalogue.
+external kernel (reference_aperture_weights.json, saved from an
+independent Python calculation), then test complex multiplication,
+layout, linearity and reuse. They do not establish that the supplied
+natural components model a particular galaxy catalogue. A failure
+names the weight, contraction or ownership comparison that broke.
+
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s ./projects/des_3pcf/tests/data_vector/test_aperture.py
 """
 
 import json

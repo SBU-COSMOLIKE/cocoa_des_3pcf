@@ -5,21 +5,28 @@ background-density samples in that comparison deliberately reproduce the
 legacy C formula; a separate test varies the supplied background. Thus a
 provider-background change cannot be mistaken for a port error. No survey
 data vector, covariance or mask is read by these equation-level tests.
-"""
 
-from theory.bihalofit.variance import reference_physics_model
-from native_inputs import check_bispectrum
+To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+sourced):
+
+    python -m pytest -s ./projects/des_3pcf/tests/data_vector/test_bihalofit_python.py
+"""
 
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import importlib.util
 import json
+import os
 from pathlib import Path
+import sys
 
 import mpmath
 import numpy as np
 import pytest
 from scipy.integrate import quad, simpson
 
+from native_inputs import check_bispectrum
+from theory.bihalofit.bihalofit import bihalofit
 from theory.bihalofit.model import (
     BiHalofit,
     BiHalofitProducer,
@@ -28,43 +35,29 @@ from theory.bihalofit.model import (
     fit_redshifts,
     input_hashes,
 )
-from theory.bihalofit.bihalofit import bihalofit
-from test_physics_model import physical_inputs
 
-
-def comparison_inputs(source_readers=False, fit_nz=33):
-    """Supply legacy Omega_m samples only for an identified equation test."""
-    native = physical_inputs()
-    native["source_readers"] = source_readers
-    native["fit_nz"] = fit_nz
-    anchor = fit_redshifts(zmax=native["z"][-1], fit_nz=fit_nz,
-                           source_readers=source_readers)
-    # This is a comparison fixture, not the provider implementation. Choosing
-    # identical old background values isolates the numerical equation port.
-    matter = native["omega_m"] * (1.0 + anchor)**3
-    omega = matter / (matter + native["omega_de"])
-    supplied = {}
-    for name in ("k", "p_linear0", "z", "growth", "ns", "sigma8"):
-        supplied[name] = native[name]
-    supplied["omega_m_redshift"] = anchor
-    supplied["omega_m_z"] = omega
-    return native, supplied
-
-
-def query_triangles():
-    """Include unequal, flattened and strongly squeezed physical triangles."""
-    sides = np.asarray([
-        [0.03, 0.04, 0.05],
-        [0.17, 0.11, 0.23],
-        [0.8, 1.3, 1.8],
-        [2.0, 2.3, 4.1],
-        [0.02, 1.0, 1.01],
-        [6.0, 9.0, 11.0],
-        [1.0e-10, 1.0, 1.0],
-        [0.1, 0.2, 0.3],
-    ], dtype=np.float64)
-    redshift = np.asarray([0.0, 0.15, 0.4, 0.8, 1.2, 1.9, 0.6, 2.0])
-    return sides, redshift
+# Load the project harness tests/cocoa_test_utils.py by path, once per
+# process, under a des_3pcf-specific module name.
+#
+# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
+# "import cocoa_test_utils" could return another project's copy when one
+# process runs several projects.
+HARNESS_NAME = "des_3pcf_cocoa_test_utils"
+if HARNESS_NAME not in sys.modules:
+    harness_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "cocoa_test_utils.py",
+    )
+    harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
+    sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
+    # If the harness fails while loading, drop the half-built module so
+    # every later test file reports this error, not a missing name.
+    try:
+        harness_spec.loader.exec_module(sys.modules[HARNESS_NAME])
+    except BaseException:
+        del sys.modules[HARNESS_NAME]
+        raise
+u = sys.modules[HARNESS_NAME]
 
 
 def make_producer(block_size=65536, boost=2):
@@ -75,20 +68,6 @@ def make_producer(block_size=65536, boost=2):
         logu=np.linspace(start=-5.0, stop=0.0, num=4),
         v=np.linspace(start=0.0, stop=1.0, num=4),
         block_size=block_size, boost=boost)
-
-
-def retired_matter(case, component):
-    """Read the independent pre-removal C result and its recorded provenance."""
-    path = Path(__file__).with_name("reference_retired_c_bihalofit.json")
-    archive = json.loads(path.read_text())
-    assert archive["core_commit"] == "ef64fb1"
-    return np.asarray(archive["cases"][case]["matter"][component])
-
-
-def evaluate(model, sides, redshift, component=0):
-    """Map a [n,3] side array to the explicit broadcast query arguments."""
-    return model.evaluate(k1=sides[:, 0], k2=sides[:, 1], k3=sides[:, 2],
-                          z=redshift, component=component)
 
 
 @pytest.mark.parametrize("source_readers", [False, True])
@@ -102,14 +81,14 @@ def test_native_equation_with_pinned_inputs(compiled, tmp_path,
     root tolerance and preparation controls in both languages. Measured
     errors and all input hashes are retained beside each private test result.
     """
-    native, supplied = comparison_inputs(source_readers=source_readers,
+    native, supplied = u.comparison_inputs(source_readers=source_readers,
                                          fit_nz=fit_nz)
     native["table_boost"] = table_boost
     archive = json.loads(Path(__file__).with_name(
         "reference_retired_c_bihalofit.json").read_text())
     key = f"equation_{int(source_readers)}_{fit_nz}_{table_boost}"
     assert input_hashes(arrays=native, settings={}) == archive["cases"][key]["inputs"]
-    sides, redshift = query_triangles()
+    sides, redshift = u.query_triangles()
     arrays = dict(native)
     arrays.update(supplied)
     arrays["query_sides"] = sides
@@ -138,9 +117,9 @@ def test_native_equation_with_pinned_inputs(compiled, tmp_path,
         "relative_errors": {},
     }
     for component in range(4):
-        actual = evaluate(model=model, sides=sides, redshift=redshift,
+        actual = u.evaluate_triangles(model=model, sides=sides, redshift=redshift,
                           component=component)
-        expected = retired_matter(
+        expected = u.retired_matter(
             case=f"equation_{int(source_readers)}_{fit_nz}_{table_boost}",
             component=component,
         )
@@ -152,21 +131,23 @@ def test_native_equation_with_pinned_inputs(compiled, tmp_path,
 
 def test_scalar_permutations_and_component_sum():
     """The full fit sums its pieces and is invariant under side relabeling."""
-    unused, supplied = comparison_inputs()
+    unused, supplied = u.comparison_inputs()
     model = BiHalofit(**supplied)
-    sides, redshift = query_triangles()
-    full = evaluate(model=model, sides=sides, redshift=redshift)
-    one = evaluate(model=model, sides=sides, redshift=redshift, component=2)
-    three = evaluate(model=model, sides=sides, redshift=redshift, component=3)
+    sides, redshift = u.query_triangles()
+    full = u.evaluate_triangles(model=model, sides=sides, redshift=redshift)
+    one = u.evaluate_triangles(model=model, sides=sides, redshift=redshift, component=2)
+    three = u.evaluate_triangles(model=model, sides=sides, redshift=redshift, component=3)
     np.testing.assert_array_equal(full, one + three)
     for permutation in ((1, 2, 0), (2, 0, 1), (2, 1, 0)):
-        permuted = evaluate(model=model, sides=sides[:, permutation],
+        permuted = u.evaluate_triangles(model=model, sides=sides[:, permutation],
                             redshift=redshift)
         np.testing.assert_array_equal(permuted, full)
 
     scalar = model.evaluate(k1=0.8, k2=1.3, k3=1.8, z=0.4)
     np.testing.assert_allclose(scalar, full[2], rtol=0.0, atol=0.0)
     equilateral = model.evaluate(k1=0.1, k2=0.1, k3=0.1, z=0.0, component=1)
+    # model._linear is the private linear-power reader; reading it pins
+    # the exact power the equation consumed.
     power = np.exp(model._linear.read(coordinates=np.log(0.1),
                                       endpoint_power=True))
     np.testing.assert_allclose(equilateral, (12.0 / 7.0) * power**2,
@@ -183,7 +164,7 @@ def test_shared_variance_python_and_c_equations(compiled, source_readers):
     """
     from theory.bihalofit.variance import SharedVariance
 
-    native, supplied = comparison_inputs(source_readers=source_readers)
+    native, supplied = u.comparison_inputs(source_readers=source_readers)
     engine = SharedVariance(compiled=compiled)
     tables = dict(native)
     parameters = {"omega_b": 0.05, "h": 0.7}
@@ -197,11 +178,11 @@ def test_shared_variance_python_and_c_equations(compiled, source_readers):
         variance[name] = snapshot[name]
     native["variance"] = variance
     model = BiHalofit(**supplied, variance=variance, source_readers=source_readers)
-    sides, redshift = query_triangles()
+    sides, redshift = u.query_triangles()
     for component in range(4):
-        actual = evaluate(model=model, sides=sides, redshift=redshift,
+        actual = u.evaluate_triangles(model=model, sides=sides, redshift=redshift,
                           component=component)
-        expected = retired_matter(case=f"shared_{int(source_readers)}",
+        expected = u.retired_matter(case=f"shared_{int(source_readers)}",
                                    component=component)
         np.testing.assert_allclose(actual, expected, rtol=2.0e-11, atol=0.0)
 
@@ -285,7 +266,7 @@ def test_gaussian_tail_at_near_zero_shape(shape):
 
 def test_background_is_an_explicit_input():
     """Changing Omega_m changes d_n without reconstructing a w0-wa universe."""
-    unused, supplied = comparison_inputs()
+    unused, supplied = u.comparison_inputs()
     original = BiHalofit(**supplied)
     supplied["omega_m_z"] = supplied["omega_m_z"] + 0.1
     changed = BiHalofit(**supplied)
@@ -300,7 +281,7 @@ def test_background_is_an_explicit_input():
 
 def test_table_matches_direct_nodes_and_block_sizes():
     """Bounded blocks retain every node and its C-order coordinate mapping."""
-    unused, supplied = comparison_inputs()
+    unused, supplied = u.comparison_inputs()
     small_blocks = make_producer(block_size=7)
     one_block = make_producer(block_size=10000)
     first = small_blocks.prepare(tables=supplied)
@@ -332,7 +313,7 @@ def test_table_matches_direct_nodes_and_block_sizes():
 ])
 def test_cache_keys_and_retained_old_outputs(changed):
     """Every consumed quantity rebuilds; A/B/A remains deterministic."""
-    unused, supplied = comparison_inputs()
+    unused, supplied = u.comparison_inputs()
     producer = make_producer()
     original = producer.prepare(tables=supplied)
     saved = original["native"]["log_bispectrum"].copy()
@@ -377,7 +358,7 @@ def test_cache_keys_and_retained_old_outputs(changed):
 
 def test_failure_preserves_last_valid_cache():
     """An invalid replacement cannot become the cache's claimed input state."""
-    unused, supplied = comparison_inputs()
+    unused, supplied = u.comparison_inputs()
     producer = make_producer()
     original = producer.prepare(tables=supplied)
     bad = dict(supplied)
@@ -389,7 +370,7 @@ def test_failure_preserves_last_valid_cache():
 
 def test_matching_background_preserves_supplied_bytes():
     """The default provider's model/background grids require no resampling."""
-    unused, supplied = comparison_inputs()
+    unused, supplied = u.comparison_inputs()
     supplied["omega_m_redshift"] = supplied["z"].copy()
     supplied["omega_m_z"] = 0.3 + 0.1 * supplied["z"]
     baseline = make_producer().prepare(tables=supplied)
@@ -402,7 +383,7 @@ def test_matching_background_preserves_supplied_bytes():
 
 def test_shared_producer_never_pairs_one_key_with_another_result():
     """Independent Python callers may prepare together without mixed state."""
-    unused, supplied = comparison_inputs()
+    unused, supplied = u.comparison_inputs()
     producer = make_producer()
     inputs = []
     expected = []
@@ -454,7 +435,7 @@ def test_invalid_baseline_is_rejected_before_native_construction(bad):
 
 def test_invalid_physical_queries_are_explicit():
     """The direct equation does not hide invalid triangles or extrapolate z."""
-    unused, supplied = comparison_inputs()
+    unused, supplied = u.comparison_inputs()
     model = BiHalofit(**supplied)
     for sides in ((0.0, 1.0, 1.0), (0.1, 0.2, 1.0), (np.nan, 1.0, 1.0)):
         with pytest.raises(ValueError):
@@ -560,11 +541,16 @@ def test_actual_theory_base_and_provider_contract(variance_source, variance_grow
         # normalized growth stay fixed, so shared smoothing keeps B fixed.
         np.testing.assert_array_equal(changed["native"]["log_bispectrum"],
                                       baseline["native"]["log_bispectrum"])
-        assert theory.current_state["bihalofit_variance_record"]["growth_mode"] == variance_growth
+        record = theory.current_state["bihalofit_variance_record"]
+        assert record["growth_mode"] == variance_growth
     assert provider.pk_requests[0]["extrap_kmax"] > 700.0
     assert provider.pk_requests[0]["var_pair"] == ("delta_tot", "delta_tot")
     # Check the raw input hash as well: sigma8 renormalization could hide a
     # missing h^3 amplitude factor in a comparison of final bispectra alone.
+    # theory._power_k, theory._omega_z, theory._fit_z, theory._producer
+    # and theory._variance_engine are private attributes; the test reads
+    # them on purpose to rebuild the same inputs outside the Theory
+    # class and pin its internals.
     raw_power = provider.get_Pk_interpolator(
         nonlinear=False).P(z=0.0, k=provider.little_h * theory._power_k)
     raw_power *= provider.little_h**3
