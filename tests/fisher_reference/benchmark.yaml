@@ -4,6 +4,7 @@ stop_at_error: true
 likelihood:
   des_3pcf.joint_shear:
     path: null
+    growth_k: 0.05
     data_file: des_y3_joint1.dataset
     external_baryon_response: false
     external_baryon_suppression: false
@@ -502,12 +503,29 @@ theory:
     speed: 0.3
     stop_at_error: true
     extra_args:
-      halofit_version: takahashi
+      halofit_version: mead2020
       dark_energy_model: ppf
       num_massive_neutrinos: 1
       kmax: 5.0
       k_per_logint: 0
       WantCls: false
+      AccuracyBoost: 1.0
+      standard_neutrino_neff: 3.046
+      accurate_massive_neutrino_transfers: false
+      neutrino_hierarchy: degenerate
+      MassiveNuMethod: Nu_best
+      meffsterile: 0.0
+      TCMB: 2.7255
+      bbn_predictor: PRIMAT_Yp_DH_ErrorMC_2021.dat
+      Alens: 1.0
+      omk: 0.0
+      recombination_model: Recfast
+      reionization_model: TanhReionization
+      non_linear_model: Halofit
+      initial_power_model: InitialPowerLaw
+      lSampleBoost: 1.0
+      lAccuracyBoost: 1.0
+      DoLateRadTruncation: true
     ignore_obsolete: false
     use_renames: true
     external_primordial_pk: false
@@ -555,6 +573,8 @@ theory:
     speed: -1
     stop_at_error: false
     version: null
+    use_emulator: 0
+    growth_k: 0.05
 sampler:
   evaluate:
     override:

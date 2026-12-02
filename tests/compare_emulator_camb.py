@@ -119,7 +119,10 @@ def main(*, fisher=False, ladders=None):
     Without fisher, the run compares emulator and CAMB predictions at the
     saved broad (prior_50.txt) and focused (focused_25.txt) tables of
     tests/fisher_reference/w0wa/. With fisher (check_fom_convergence.py),
-    it builds the CAMB Fisher matrix and estimates the FoM change at Map3
+    it builds the CAMB Fisher matrix of the same benchmark (and, with
+    --save-fisher-contours, saves its reference with the same broad table
+    and a focused table drawn from the new Fisher matrix)
+    and estimates the FoM change at Map3
     triangle_boost 1.25 and 1.5, then at Highest+1 (triangle_boost 1.75
     with the shared CosmoLike and CAMB floors), or along a ladder of
     check_fom_convergence.py with --ladder. The standard configuration with 50 models
@@ -183,14 +186,14 @@ def main(*, fisher=False, ladders=None):
     args = parser.parse_args()
     if args.ladder and args.validate_fisher_steps:
         parser.error("--ladder belongs to the cheap screen, not --validate-fisher-steps.")
-    benchmark = project / "tests/fisher_reference"
-    if not fisher:
-        benchmark /= "w0wa"
+    # Both modes use the CPL benchmark (CAMB supplies the cold field for
+    # evolving dark energy directly), so a Fisher run that saves a
+    # reference reuses its saved broad table and draws a new focused table
+    # from the new Fisher matrix.
+    benchmark = project / "tests/fisher_reference/w0wa"
     benchmark_yaml = benchmark / "benchmark.yaml"
     if args.configuration is None:
-        # CAMB supplies the cold field for evolving dark energy directly.
-        source = benchmark / "w0wa/benchmark.yaml" if fisher else benchmark_yaml
-        args.configuration = str(source)
+        args.configuration = str(benchmark_yaml)
     standard_configuration = (project / args.configuration).resolve() == benchmark_yaml
     # Each rank owns its Cobaya model and native state. The shared test
     # distributes different jobs and lets rank zero write combined results.
@@ -227,9 +230,13 @@ def main(*, fisher=False, ladders=None):
         fisher_reference = fisher_reference.resolve()
     if official and (not fisher or args.save_fisher_contours):
         points_file = benchmark / "prior_50.txt"
-        if local_points is None:
+        required_tables = [points_file]
+        # A saved reference keeps the broad table (it depends only on the
+        # prior box) and draws its focused table from the new Fisher matrix.
+        if not fisher and local_points is None:
             local_points = benchmark / "focused_25.txt"
-        for required_table in (points_file, local_points):
+            required_tables.append(local_points)
+        for required_table in required_tables:
             if not required_table.is_file():
                 parser.error(f"Required benchmark table is missing: {required_table}")
     if standard_configuration and fisher_reference is None:
