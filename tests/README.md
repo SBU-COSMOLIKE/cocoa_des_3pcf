@@ -21,11 +21,15 @@ The tests are organized by the quantity being checked.
   that reproduces them.
 - Two slower numerical checks have their own sections in the data-vector
   guide: the
-  [matter-spectrum emulator accuracy test](data_vector/README.md#matter-spectrum-emulator-accuracy-test)
-  and [FoM convergence](data_vector/README.md#fom-convergence), which
-  gives the candidate Fisher setting from a `--ladder` run and a quick
-  screen of four settings that passes when the estimated Fisher figure
-  of merit changes by less than 1% between the last two.
+  [matter-spectrum emulator accuracy test](data_vector/README.md#matter-spectrum-emulator-accuracy-test),
+  which refuses the saved reference until it is
+  [regenerated](data_vector/README.md#fisher_reference_regeneration)
+  at the examples' physics, and
+  [FoM convergence](data_vector/README.md#fom-convergence), which gives
+  the candidate Fisher setting from a `--ladder` run and a quick screen:
+  the example settings as an MCMC runs them, then four settings,
+  passing when each of the three estimated Fisher figures of merit
+  changes by less than 1% between the last two.
 
 Most checks assert exact conditions: analytic or pinned references,
 refusals with named diagnostics, and bitwise restoration of a revisited

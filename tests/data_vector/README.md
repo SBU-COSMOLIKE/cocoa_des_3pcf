@@ -22,6 +22,7 @@ pass limit; every other check asserts its stated condition.
 6. [Photo-z convention checks](#photoz-conventions)
 7. [Comparison with the original codes](#code_comparison)
 8. [Matter-spectrum emulator accuracy test](#matter-spectrum-emulator-accuracy-test)
+    1. [Regenerating the saved reference](#fisher_reference_regeneration)
 9. [FoM convergence](#fom-convergence)
 10. [Appendix](#appendix)
     1. [FAQ: How do the setting-sequence tests compare a notebook with a fresh process?](#state)
@@ -303,9 +304,11 @@ reports large finite $`\Delta\chi^2`$ values and failed evaluations
 separately. Missing CAMB reference predictions or no valid comparisons
 still cause a test failure.
 
-**Mechanism.** Replace the matter power spectra with emulator predictions
-at the same saved cosmologies and nuisance values. Both routes use CAMB
-for the expansion and redshift-dependent density and growth inputs.
+**Mechanism.** Evaluate CAMB and the EMUL2 candidate at the same saved
+cosmologies and nuisance values. The candidate supplies its own
+expansion, $`\sigma_8`$ and matter power (the full EMUL2 route);
+`--matter-power-only` runs a diagnostic, never a pass/fail, that
+emulates the matter power alone and keeps CAMB for the background.
 Score the prediction differences with $`\Delta\chi^2`$, using the
 benchmark mask and covariance.
 
@@ -326,7 +329,22 @@ $`k=0.05\,\mathrm{Mpc}^{-1}`$.
 | Dark energy at early times | $`w_0 + w_a < -0.4`$ |
 | Physical baryon density | $`\Omega_b (H_0/100)^2 < 0.035`$ |
 
-The fixed model tables intersect these limits with the project priors.
+The CPL benchmark also carries the support caps of the EMUL2 examples, and
+the test folds them into the same box:
+
+    emulator_ns_cap:     ns <= 1.0625
+    emulator_w_cap:      w0 >= -1.35
+    emulator_w0pwa_cap:  w0 + wa <= -0.7
+
+The Fisher matrix, its bounded samples, the contours and the focused
+points therefore stay inside the emulator range. Other sampled
+coordinates retain the project priors. A supplied point table with a row
+outside the box, caps included, is refused. Rows outside the other EMUL2
+support cuts, or with CAMB $`\sigma_8`$ outside $`[0.6, 1.0]`$, are
+listed as not scored; random and focused draws outside them are drawn
+again.
+
+The saved model tables intersect these limits with the project priors.
 Three of the 50 broad points, and none of the 25 focused points, have
 spectral-index values beyond the range recorded by the installed
 emulators' training-data scaling files; these are extrapolation checks.
@@ -341,6 +359,10 @@ symbols. Solid and dashed curves enclose 68% and 95% of the saved bounded,
 nuisance-marginalized Fisher distribution.
 
 ![DES 3PCF - Joint 2PCF + Map³](figures/emulator_precision_w0wa.png)
+
+Pending (regeneration): the figure, the counts and the maxima below come
+from a run on the saved tables at Halofit `takahashi`, the CAMB block the
+CPL benchmark carried for that run.
 
 The counts below give, for each saved table, how many points fall under
 each $`\Delta\chi^2`$ threshold; every comparison gave a finite value.
@@ -364,6 +386,21 @@ The [frozen CPL inputs](../fisher_reference/w0wa/) record both tables,
 numerical settings, mask, priors and ordinary CAMB Fisher geometry. The
 run directory keeps the input settings and both model vectors under the
 untracked `chains/`.
+
+**Physics guard.** The benchmark carries the CAMB block of its example:
+plain `mead2020` with `nnu: 3.046` and `standard_neutrino_neff: 3.046`.
+Before any model is built, E5, the [FoM screen](#fom-convergence) and the
+[regeneration](#fisher_reference_regeneration) refuse the benchmark if its
+CAMB block differs. E5 also refuses a saved reference, or a focused
+table taken from one, whose recorded physics differs or is missing. The
+error names the file, each difference and the regeneration command.
+
+> [!NOTE]
+> The saved reference in `tests/fisher_reference/w0wa/` records no
+> physics, and its broad table holds points with $`n_s > 1.0625`$.
+> E5 refuses it, with or without `--no-fisher`, until it is
+> regenerated; see
+> [Regenerating the saved reference](#fisher_reference_regeneration).
 
 The pytest entry is test E5 of `test_emul2.py` (E5 is the name the Cocoa
 projects share for this hybrid-emulator study). It treats large prediction
@@ -412,7 +449,42 @@ Use `--plot-only /path/to/run` to redraw a completed result. The
 [focused](figures/emulator_accuracy_focused.txt) summaries (verbatim
 from the 25 November 2026 ΛCDM benchmark run) and
 [its benchmark inputs](../fisher_reference/) record the same comparison
-for a ΛCDM benchmark.
+for a ΛCDM benchmark. No test or driver reads that folder:
+`compare_emulator_camb.py` and `check_fom_convergence.py` use the CPL
+benchmark in `tests/fisher_reference/w0wa/`.
+
+### Regenerating the saved reference <a name="fisher_reference_regeneration"></a>
+
+`check_fom_convergence.py --save-fisher-contours` rebuilds the saved
+reference of the CPL benchmark. It runs the [quick FoM screen](#fom-convergence)
+and then draws both point tables anew:
+
+| Table | How the run draws it |
+| --- | --- |
+| `prior_50.txt` | 50 uniform draws, seed 137, inside the test box (support caps included), with $`\Omega_b h^2 < 0.035`$, inside the EMUL2 support cuts and with CAMB $`\sigma_8`$ in $`[0.6, 1.0]`$ |
+| `focused_25.txt` | 25 draws from the bounded samples of the new Fisher matrix, seed 10137 |
+
+`reference.json` records the physics of the run and how both tables were
+drawn. The run refuses `--ladder` and does not use a `--points` or
+`--local-points` table. E5 comparisons read the saved tables; only this
+run replaces them.
+
+Use the activated `Cocoa/` directory and the thread settings of
+[FoM convergence](#fom-convergence). The command below uses the macOS
+launcher; on Linux, use the `mpirun` options of that section.
+
+**Step :one:** Compute a candidate reference.
+
+      mpirun -n 2 --bind-to none python -m mpi4py \
+        projects/des_3pcf/tests/check_fom_convergence.py --mpi \
+        --save-fisher-contours \
+        --output projects/des_3pcf/chains/fisher_reference_candidate/w0wa
+
+The run writes the candidate to `reference/` inside the output folder;
+`tests/fisher_reference/` is not changed.
+
+**Step :two:** Review the candidate's tables and contours, then replace
+the files of `tests/fisher_reference/w0wa/` with them.
 
 ## FoM convergence <a name="fom-convergence"></a>
 
@@ -541,11 +613,16 @@ every CAMB, two-point and CosmoLike setting is held at the values of
 [the saved CPL benchmark](../fisher_reference/w0wa/benchmark.yaml), and
 CAMB supplies the cold-matter spectrum for that benchmark. The benchmark
 sets `k_per_logint: 0`, which asks CAMB for its own optimized, irregular
-k spacing, sets no `AccuracyBoost`, so CAMB runs at its default of 1,
-and uses CAMB `kmax` 5 Mpc⁻¹. Highest+1 raises the triangle boost again
-and also sets the CosmoLike and CAMB controls to the floors of the
+k spacing, `AccuracyBoost: 1.0` and CAMB `kmax` 5 Mpc⁻¹. Highest+1
+raises the triangle boost again and also sets the CosmoLike and CAMB controls to the floors of the
 shared screen. The screen passes when the estimated FoM change between
-the last two settings (Highest → Highest+1) is below 1%.
+the last two settings (Highest → Highest+1) is below 1% for each of the
+three targets of the Result block.
+
+Right after Default, the screen (and every `--ladder` run) reports
+"MCMC (as run)": the full Fisher matrix at the example settings as an
+MCMC runs them. This interface has no non-Limber early exit, so the row
+is the Default calculation, not recomputed, and the row says so.
 
 | Control | Default | Higher | Highest | Highest+1 |
 | --- | ---: | ---: | ---: | ---: |
@@ -561,6 +638,9 @@ settings, quoted from the committed
 `fisher/fom_accuracy.tsv` from the 25 November 2026 joint run, whose
 stages `default_accuracy`, `refined_accuracy` and
 `confirmation_accuracy` are this table's default, higher and highest.
+
+Pending (regeneration): the run below used the CPL benchmark at Halofit
+`takahashi`.
 
 | Likelihood | Default → higher | Higher → highest |
 | --- | ---: | ---: |
