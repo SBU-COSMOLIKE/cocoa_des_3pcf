@@ -3,20 +3,16 @@
 E5 is the name the Cocoa projects share for the hybrid matter-emulator
 study (lsst_y1 numbers its emulated-pipeline checks E1-E4 and this study
 E5). An emulator is a trained network that approximates a Boltzmann-code
-output, here the matter power spectra. The study replaces CAMB's matter
-power spectra by emulator predictions at 50 broad and 25 focused saved
-cosmologies (tests/fisher_reference/w0wa/), keeps CAMB for distances,
-growth and the other background inputs, and scores each prediction
-difference with the joint data covariance:
+output. The study evaluates the full EMUL2 route of the project's EMUL2
+example (use_emulator: 2: emulated H(z), distances, sigma8(z) and matter
+power, the nonlinear power from the mead2020 (HMcode) emulator; no CAMB)
+and a separate CAMB-only evaluation at mead2020, at 50 broad and 25
+focused saved cosmologies (tests/fisher_reference/w0wa/), and scores each
+prediction difference with the joint data covariance:
 E = (d_emul - d_CAMB)^T C^-1 (d_emul - d_CAMB).
-
-This study is not the EMUL2 sampling route. The EMUL2 examples (under
-mcmc/, min/, prof/ and post/) set use_emulator: 2 and replace CAMB
-everywhere: emulated H(z), distances, sigma8(z) and matter power, with
-the nonlinear power from the mead2020 (HMcode) emulator, matched by
-a mead2020 CAMB baseline in the examples. Here CAMB keeps the
-background, and only the matter spectra are swapped, at saved
-cosmologies rather than sampled points.
+The --matter-power-only diagnostic of compare_emulator_camb.py swaps only
+the matter spectra into a CAMB background, to separate the matter-power
+emulator's error from the other emulators'; it is never the verdict.
 
 The sweep runs compare_emulator_camb.py in a separate Python process, so
 the compiled likelihood state of this pytest process is never touched. A
