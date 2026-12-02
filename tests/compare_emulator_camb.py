@@ -113,20 +113,23 @@ def get_precision(covariance=None):
 SIGMA8_WINDOW = (0.6, 1.0)
 
 
-def main(*, fisher=False):
+def main(*, fisher=False, ladders=None):
     """Parse the command line and run the emulator comparison or the FoM check.
 
     Without fisher, the run compares emulator and CAMB predictions at the
     saved broad (prior_50.txt) and focused (focused_25.txt) tables of
     tests/fisher_reference/w0wa/. With fisher (check_fom_convergence.py),
     it builds the CAMB Fisher matrix and estimates the FoM change at Map3
-    triangle_boost 1.25 and 1.5. The standard configuration with 50 models
+    triangle_boost 1.25 and 1.5, then at Highest+1 (triangle_boost 1.75
+    with the shared CosmoLike and CAMB floors), or along a ladder of
+    check_fom_convergence.py with --ladder. The standard configuration with 50 models
     and seed 137 is the "official" benchmark: the vector comparison then
     reads the saved tables instead of new random draws.
 
     Arguments:
       fisher = True for the FoM convergence check, False for the vector
         comparison.
+      ladders = {name: ladder} offered as --ladder in the FoM check.
     Side effects:
       changes the working directory to Cocoa/, writes results under the
       project's chains/ folder, and ends the process with exit status 1
@@ -173,7 +176,13 @@ def main(*, fisher=False):
                         help="Replace the default bounded-Fisher local points")
     parser.add_argument("--mpi", action="store_true",
                         help="Distribute points and Fisher columns across MPI ranks")
+    parser.set_defaults(ladder=None)
+    if fisher and ladders:
+        parser.add_argument("--ladder", choices=ladders,
+                            help="Run this accuracy ladder of check_fom_convergence.py")
     args = parser.parse_args()
+    if args.ladder and args.validate_fisher_steps:
+        parser.error("--ladder belongs to the cheap screen, not --validate-fisher-steps.")
     benchmark = project / "tests/fisher_reference"
     if not fisher:
         benchmark /= "w0wa"
@@ -237,7 +246,13 @@ def main(*, fisher=False):
     native = settings["likelihood"]["des_3pcf.joint_shear"]
     native["omp_threads"] = threads
     fisher_accuracy = {}
-    if fisher and not args.validate_fisher_steps:
+    if fisher and args.ladder:
+        # Each rung's Map3 controls update the configuration's own ones.
+        controls = dict(native.get("threepcf_accuracy") or {})
+        fisher_accuracy["fisher_accuracy_ladder"] = [
+            ({**rung, "threepcf_accuracy": controls | rung["threepcf_accuracy"]}, camb)
+            for rung, camb in ladders[args.ladder]]
+    elif fisher and not args.validate_fisher_steps:
         # The joint-vector Fisher study identified triangle interpolation as
         # a sensitive axis. Refine that grid while holding the other settings.
         controls = dict(native.get("threepcf_accuracy") or {})
@@ -255,6 +270,13 @@ def main(*, fisher=False):
             },
             "fisher_confirmation_settings": (
                 {"threepcf_accuracy": controls | {"triangle_boost": 1.5 * triangle}}, {},
+            ),
+            # Highest+1: the next triangle step with the shared CosmoLike
+            # and CAMB floors of the fourth setting
+            "fisher_top_settings": (
+                {"accuracyboost": 4.0, "integration_accuracy": 3,
+                 "threepcf_accuracy": controls | {"triangle_boost": 1.75 * triangle}},
+                {"AccuracyBoost": 4.0, "k_per_logint": 100},
             ),
         }
     os.chdir(root)
