@@ -6,8 +6,7 @@ stop_at_error: true
 
 likelihood:
   des_3pcf.joint_shear:
-    # path: the folder with this project's data (the .dataset file and the files it names)
-    path: null
+    # every option not listed here takes the value of likelihood/joint_shear.yaml (see its comments)
     # data_file: the .dataset file naming the data vector, covariance, n(z) files and mask
     data_file: des_y3_joint5_sim.dataset
 
@@ -16,123 +15,6 @@ likelihood:
     # baryonic responses R_P and R_B (feedback over gravity-only) from a theory block
     # (before setting it true, uncomment the BACCO theory block and its five parameters)
     external_baryon_response: false
-    # external_baryon_suppression: true = apply the power-only bfmt suppression R_P to
-    # the xi rows; every Map3 row must then be masked
-    external_baryon_suppression: false
-
-    # theory route and run options
-    # use_emulator: theory route: 0 = CAMB, 2 = emulators of P(k), H(z) and chi(z)
-    # in place of CAMB (EMUL2)
-    use_emulator: 0
-    # print_datavector: this likelihood prints nothing; the shared EMUL2 driver
-    # (cocoa_hybrid_sampling) sets it to false
-    print_datavector: false
-    # omp_threads: OpenMP thread count of CosmoLike's parallel loops
-    omp_threads: 1
-
-    # numerical accuracy
-    # accuracyboost: the global CosmoLike accuracy knob. It multiplies the density of
-    # CosmoLike's internal lookup tables (redshift, wavenumber and multipole grids).
-    # Larger = more accurate, slower. The quadrature node counts (integration_accuracy)
-    # and the sizes of the P(k, z) tables sent to CosmoLike (power_nz, power_nk) are
-    # set separately
-    accuracyboost: 1.0
-    # integration_accuracy: how many quadrature nodes the line-of-sight integrals use.
-    # Each C_ell is an integral over comoving distance, computed as a weighted sum of the
-    # integrand at fixed Gauss-Legendre nodes. This integer is a level on a ladder of
-    # base node counts; every probe uses the same level, on its own ladder (cosmic
-    # shear: 0 -> 96, 1 -> 128, 2 -> 256, 3 -> 512, ...; galaxy-galaxy lensing: 0 -> 64,
-    # then the same). More nodes = more accurate, slower. accuracyboost, the global
-    # knob for CosmoLike's tables, does not change these node counts
-    integration_accuracy: 0
-    # integration_accuracy_ss: the multiplier for cosmic shear: the node count is the
-    # ladder count times it, rounded up, nodes = base(integration_accuracy) x
-    # integration_accuracy_ss (1.0 = the ladder count; 2.0 at level 0 gives 192 nodes)
-    integration_accuracy_ss: 1.0
-    # fpt_internal_boost: boost of the CFAST-PT convolution grid and its output grid
-    # (0.5 = the core default)
-    fpt_internal_boost: 0.5
-    # ell_internal: node count of the internal multipole grid of the Limber C_l tables
-    # (192 = the core default)
-    ell_internal: 192
-    # interpolation_type: n(z) interpolation: 0 = cubic spline, 1 = linear,
-    # 2+ = Steffen (monotone)
-    interpolation_type: 1
-    # threepcf_accuracy: named accuracy preset of the three-point stages (null = the
-    # default preset); init_3pcf_accuracy resolves it into the per-stage boosts
-    threepcf_accuracy: null
-
-    # table limits
-    # zmax: largest redshift of every grid this likelihood builds
-    zmax: 3.1
-    # power_nz, power_nk: z and k node counts of the P(k, z) tables sent to CosmoLike
-    power_nz: 125
-    power_nk: 256
-    # log10k_min, log10k_max: log10 k range [h/Mpc] of the P(k, z) tables
-    log10k_min: -5.0
-    log10k_max: 3.0
-    # kmax_boltzmann: largest wavenumber [1/Mpc] of the P(k, z) asked of CAMB (or the
-    # emulator); Cobaya's interpolator extrapolates P(k) above it, up to the end of
-    # the P(k, z) tables (log10k_max). It raises the camb block's kmax when larger
-    kmax_boltzmann: 5.0
-    # growth_k: wavenumber [1/Mpc] at which the growth factor is read, as
-    # D(z)/D(0) = sqrt(P_lin(z, k)/P_lin(0, k)). With massive neutrinos and dark-energy
-    # perturbations the growth depends slightly on k; 0.05/Mpc is a sub-horizon scale.
-    # Keep it equal to bihalofit's growth_k
-    growth_k: 0.05
-
-    # source n(z) and Map3 grids
-    # source_nz: node count of the common source n(z) grid
-    source_nz: 9601
-    # kernel_nz: node count of the Map3 lensing-kernel tables
-    kernel_nz: 401
-    # los_zmin, los_nz: start and node count of the line-of-sight integration grid of
-    # the Map3 projection
-    los_zmin: 0.005
-    los_nz: 129
-    # table_boost: refinement of the Map3 physics tables
-    table_boost: 8
-    # fit_nz: node count of the Map3 model's fitted n(z) representation
-    fit_nz: 33
-    # source_interpolation: the n(z) reconstruction method of the source bins
-    source_interpolation: pchip_midpoint
-    # source_padding: behavior of the reconstructed n(z) outside the measured
-    # redshift range
-    source_padding: zero_at_measured_edges
-
-    # Map3 angular binning and aperture transform
-    # sas_theta_min_arcmin, sas_theta_max_arcmin, sas_ntheta: the log-spaced side bins of
-    # the side-angle-side three-point function behind the Map3 rows (DES Y3: 20 bins
-    # from 0.5 to 80 arcmin)
-    sas_theta_min_arcmin: 0.5
-    sas_theta_max_arcmin: 80.0
-    sas_ntheta: 20
-    # sas_theta_lower_cut_arcmin: the measurement's scale cut: only side bins whose lower
-    # edge is at least this value enter the Map3 rows (DES Y3: 8 arcmin keeps 9 bins)
-    sas_theta_lower_cut_arcmin: 8.0
-    # phi_bins: azimuthal node count of the aperture transform
-    phi_bins: 63
-    # map_ell_min, map_ell_max: multipole range of the aperture transform
-    map_ell_min: 0.01
-    map_ell_max: 100000
-    # minimum_fft_size: smallest FFT length the aperture-transform plan may choose
-    minimum_fft_size: 512
-    # map_lmax, map_mmax, map_nmu: multipole, azimuthal and angular node caps of the
-    # bispectrum projection
-    map_lmax: 20
-    map_mmax: 20
-    map_nmu: 64
-    # projection_batch_size: triangle batch size of the aperture-transform projection
-    projection_batch_size: 20
-
-    # xi quadrature
-    # xi_theta_count: angular nodes per theta bin of the xi bin average
-    xi_theta_count: 32
-
-    # intrinsic alignments
-    # power_mode: the power spectrum of the Map3 intrinsic-alignment terms: 0 = linear P
-    # times D(z)^2, 1 = the z = 0 nonlinear P times D(z)^2, 2 = the nonlinear P(k, z)
-    power_mode: 2
 
 prior:
   emulator_omegabh2_cap: "lambda omegab, H0: 0.0 if omegab*(H0/100)**2 < 0.035 else -np.inf"
