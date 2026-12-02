@@ -1,6 +1,8 @@
 # Table of contents
 
 1. [Input files and their sources](#inputs)
+    1. [Downloading the inputs](#downloading_inputs)
+    2. [The released covariance and simulations](#released_covariance)
 2. [The ASCII likelihood inputs](#ascii)
 3. [Generated calculations](#generated)
 4. [Demonstration source processing](#sources)
@@ -25,6 +27,8 @@ the examples. Every input names its origin:
 The manifests record the source commit, the Git blob hash and the byte
 length of every copied file, and the upstream INI files document the
 source analysis; they are not scripts that this project executes.
+
+## Downloading the inputs <a name="downloading_inputs"></a>
 
 [scripts/download_y3_data.sh](../scripts/download_y3_data.sh) names all
 24 DES Y3 files: it downloads each from the pinned commit and checks its
@@ -60,6 +64,8 @@ bash scripts/download_rafael_sims.sh datavector_2pt3pt
 The script checks every file against the committed manifests named in the
 table and keeps it only when its SHA-256 matches, so an interrupted
 download can be restarted.
+
+## The released covariance and simulations <a name="released_covariance"></a>
 
 The released joint covariance in `upstream_y3/` came from these
 simulations. Every covariance there used 796 mocks, the four cutouts of

@@ -137,14 +137,14 @@ Python process, so the required diagnostic and exit status are observed
 rather than assumed; it also runs the supplied-bispectrum refusal cases
 of `test_supplied_baseline.py` (`refusal_worker.py supplied <case>`).
 
-**Input and configuration contracts**
+### Input and configuration contracts <a name="python_cli_inputs"></a>
 
 | File | Mechanism |
 |---|---|
 | `test_input_contracts.py` | Stop invalid scientific inputs with a named diagnostic before any calculation. |
 | `test_bacco_configuration.py` | Refuse invalid BACCO targets before a forecast or sampler starts. |
 
-**Likelihood on the Cobaya route**
+### Likelihood on the Cobaya route <a name="python_cli_likelihood"></a>
 
 | File | Mechanism |
 |---|---|
@@ -159,7 +159,7 @@ model, so the supplied bispectrum table and the background always share
 their redshifts and $`\Omega_{\rm m}(z)`$; no separate cross-file check
 is needed.
 
-**Sources and survey rows**
+### Sources and survey rows <a name="python_cli_sources"></a>
 
 | File | Mechanism |
 |---|---|
@@ -169,7 +169,7 @@ is needed.
 | `test_estimator_geometry.py` | Keep radial binning, representative sides and triangle cuts distinct, against an explicit retained-triangle sum independent of the transform. |
 | `test_core_two_point_sequences.py` | Restore the DES Y3 two-point bridge after raw notebook calls, compared with independently initialized processes. |
 
-**Forecast arithmetic**
+### Forecast arithmetic <a name="python_cli_forecast"></a>
 
 | File | Mechanism |
 |---|---|
@@ -188,7 +188,7 @@ is needed.
 | `test_fisher_cobaya_notebooks.py` | The direct Cobaya notebook path, which must use the same likelihood prediction as the numbered examples. |
 | `test_fisher_accuracy.py` | The thin adapters and the stated limits of the shared accuracy diagnostic, on small polynomial and matrix examples. |
 
-**Study arithmetic and reuse**
+### Study arithmetic and reuse <a name="python_cli_studies"></a>
 
 | File | Mechanism |
 |---|---|
@@ -199,7 +199,7 @@ is needed.
 The scientific calculations behind these are visible in
 `EXAMPLE_FISHER_ACCURACY.ipynb`.
 
-**Model state and the core bridge**
+### Model state and the core bridge <a name="python_cli_bridge"></a>
 
 | File | Mechanism |
 |---|---|
@@ -212,7 +212,7 @@ The scientific calculations behind these are visible in
 | `test_bridge_source_count.py` | A reset forgets the source-bin count of the old n(z) table. |
 | `test_nz_table_bin_count.py` | The n(z) readers refuse a table whose bin count differs from the declared one. |
 
-**Joint data and inputs**
+### Joint data and inputs <a name="python_cli_joint_data"></a>
 
 | File | Mechanism |
 |---|---|
@@ -222,7 +222,7 @@ The scientific calculations behind these are visible in
 | `test_y3_scale_cut_mask.py` | Rebuild `data/des_y3_xi_scale_cut.mask` from the DES Y3 cosmic-shear scale cuts of the CosmoSIS standard library and the released rows (227 xi rows kept, every Map3 row kept). |
 | `test_cnu_cache_and_inverse.py` | Shared `cosmolike_notebook_utils` functions: `stable_inverse` keeps the constrained directions when a parameter carries no information, `cache_record` keeps the checksum of every input when two share a file name, and `get_FoM` refuses a Fisher matrix that is not positive definite. |
 
-**Checks on the Cobaya model of an example**
+### Checks on the Cobaya model of an example <a name="python_cli_examples"></a>
 
 | File | Mechanism |
 |---|---|
@@ -232,7 +232,7 @@ The scientific calculations behind these are visible in
 A nonzero $`\chi^2`$ in the synthetic-vector check means the vectors are
 out of date and `scripts/make_synthetic_datavectors.py` must be rerun.
 
-**Timing controls**
+### Timing controls <a name="python_cli_timing"></a>
 
 | File | Mechanism |
 |---|---|

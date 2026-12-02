@@ -8,6 +8,10 @@
 6. [Appendix](#appendix)
    1. [FAQ: Why is a Map3 covariance refused?](#map3_refusal)
    2. [FAQ: What would a finite-SAS covariance require?](#finite_sas)
+      1. [Contraction instead of storage](#finite_sas_contraction)
+      2. [Shape noise](#finite_sas_shape_noise)
+      3. [Validation sequence](#finite_sas_validation)
+      4. [Hybrid covariance](#finite_sas_hybrid)
    3. [FAQ: How is the shape noise computed?](#shape_noise)
    4. [FAQ: What does the driver not compute?](#retired)
 
@@ -258,7 +262,9 @@ the binned natural components; if selection or normalization itself
 responds to the long mode, that is an additional response assumption
 to specify.
 
-**Contraction instead of storage.** The wanted answer is a covariance
+### Contraction instead of storage <a name="finite_sas_contraction"></a>
+
+The wanted answer is a covariance
 of aperture rows, not a stored covariance of every intermediate
 triangle bin. Let $`g`$ collect the real and imaginary parts of the
 binned natural components in a fixed order (this real representation
@@ -324,7 +330,9 @@ the fixed-matrix formula is conditional on that geometry; the
 calculation states whether positions and weights are held fixed rather
 than interchanging conditional and unconditional estimators.
 
-**Shape noise.** The continuous-annulus expression of the
+### Shape noise <a name="finite_sas_shape_noise"></a>
+
+The continuous-annulus expression of the
 [shape-noise FAQ](#shape_noise) does not carry over to a finite-SAS
 triangle bin. A weighted correlation bin has the schematic form
 
@@ -352,7 +360,9 @@ defensible levels of implementation exist:
   fixed catalogue; when maps replace galaxies, the map pixel weights
   and noise convention.
 
-**Validation sequence.** Before an expensive full run:
+### Validation sequence <a name="finite_sas_validation"></a>
+
+Before an expensive full run:
 
 1. Projection identity: feed synthetic binned natural components into
    the shared mean projection and covariance projection, and compare
@@ -392,7 +402,9 @@ the measured aperture vectors of the
 [comparison note](../notes/covariance_comparison/covariance_comparison.pdf)
 are coarse squared and cubed aperture moments, not finite-SAS Map3.
 
-**Hybrid covariance.** Until the analytic finite-SAS covariance
+### Hybrid covariance <a name="finite_sas_hybrid"></a>
+
+Until the analytic finite-SAS covariance
 exists, a simulation covariance measured with the same finite-SAS
 estimator is a valid route, subject to its finite-simulation
 uncertainty and physical assumptions, and a full-filter mean paired

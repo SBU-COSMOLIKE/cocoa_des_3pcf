@@ -22,8 +22,17 @@ pass limit; every other check asserts its stated condition.
 6. [Photo-z convention checks](#photoz-conventions)
 7. [Comparison with the original codes](#code_comparison)
 8. [Matter-spectrum emulator accuracy test](#matter-spectrum-emulator-accuracy-test)
-    1. [Regenerating the saved reference](#fisher_reference_regeneration)
+    1. [Emulator training range](#emulator_training_range)
+    2. [Saved comparison figures](#emulator_figures)
+    3. [Benchmarks and the physics guard](#emulator_benchmarks)
+    4. [Running the comparison](#emulator_running)
+    5. [Regenerating the saved reference](#fisher_reference_regeneration)
 9. [FoM convergence](#fom-convergence)
+    1. [Measured FoM changes along the ladder](#fom_ladder_results)
+    2. [What the FoM measures](#fom_definition)
+    3. [Why one full Fisher calculation is enough for this estimate](#fom_noise_model)
+    4. [Quick screen](#fom_quick_screen)
+    5. [Running the FoM checks](#fom_running)
 10. [Appendix](#appendix)
     1. [FAQ: How do the setting-sequence tests compare a notebook with a fresh process?](#state)
     2. [FAQ: Why do grouped SIMD outputs keep identical bits?](#simd)
@@ -318,7 +327,7 @@ candidate rescales Eisenstein–Hu growth by the square root of the ratio
 of linear power in the CPL cosmology to its matched ΛCDM cosmology at
 $`k=0.05\,\mathrm{Mpc}^{-1}`$.
 
-**Emulator training range**
+### Emulator training range <a name="emulator_training_range"></a>
 
 | Parameter | Range |
 | --- | --- |
@@ -344,6 +353,8 @@ support cuts, or with CAMB $`\sigma_8`$ outside $`[0.6, 1.0]`$, are
 listed as not scored; random and focused draws outside them are drawn
 again.
 
+### Saved comparison figures <a name="emulator_figures"></a>
+
 The saved model tables intersect these limits with the project priors.
 Three of the 50 broad points, and none of the 25 focused points, have
 spectral-index values beyond the range recorded by the installed
@@ -360,9 +371,10 @@ nuisance-marginalized Fisher distribution.
 
 ![DES 3PCF - Joint 2PCF + Map³](figures/emulator_precision_w0wa.png)
 
-Pending (regeneration): the figure, the counts and the maxima below come
-from a run on the saved tables at Halofit `takahashi`, the CAMB block the
-CPL benchmark carried for that run.
+> [!NOTE]
+> Pending (regeneration): the figure, the counts and the maxima below come
+> from a run on the saved tables at Halofit `takahashi`, the CAMB block the
+> CPL benchmark carried for that run.
 
 The counts below give, for each saved table, how many points fall under
 each $`\Delta\chi^2`$ threshold; every comparison gave a finite value.
@@ -381,6 +393,8 @@ The broad maximum was $`\Delta\chi^2=27417.0086`$ at draw 43 of
 [the broad table](../fisher_reference/w0wa/prior_50.txt)
 ($`w_0=-0.975`$, $`w_a=-1.114`$, $`\Omega_m=0.420`$). The largest
 focused distance was $`\Delta\chi^2=0.0107364756`$.
+
+### Benchmarks and the physics guard <a name="emulator_benchmarks"></a>
 
 The [frozen CPL inputs](../fisher_reference/w0wa/) record both tables,
 numerical settings, mask, priors and ordinary CAMB Fisher geometry. The
@@ -401,6 +415,8 @@ error names the file, each difference and the regeneration command.
 > E5 refuses it, with or without `--no-fisher`, until it is
 > regenerated; see
 > [Regenerating the saved reference](#fisher_reference_regeneration).
+
+### Running the comparison <a name="emulator_running"></a>
 
 The pytest entry is test E5 of `test_emul2.py` (E5 is the name the Cocoa
 projects share for this hybrid-emulator study). It treats large prediction
@@ -505,6 +521,8 @@ raises the CosmoLike controls, the Map3 triangle grid and CAMB together
 50). This likelihood is Limber only, so it has no non-Limber early exit
 to turn off.
 
+### Measured FoM changes along the ladder <a name="fom_ladder_results"></a>
+
 The ladder gives three FoM targets from one Fisher matrix:
 $`(w_0,w_a)`$; $`(10^9 A_s,\Omega_m)`$ with $`w_0,w_a`$ marginalized;
 and $`(10^9 A_s,\Omega_m)`$ in ΛCDM, with $`w_0=-1`$, $`w_a=0`$ fixed.
@@ -516,9 +534,13 @@ pass (below 1%).
 
 | Probe | FoM pair | MCMC settings as run → Fisher setting | Examples → Fisher setting | Fisher setting → next rung | Last step |
 | --- | --- | ---: | ---: | ---: | ---: |
-| shear + Map3 | $`(w_0,w_a)`$ | pending | pending | pending | pending |
-| shear + Map3 | $`(10^9 A_s,\Omega_m)`$, $`w_0,w_a`$ free | pending | pending | pending | pending |
-| shear + Map3 | $`(10^9 A_s,\Omega_m)`$, ΛCDM | pending | pending | pending | pending |
+| shear + Map3 | $`(w_0,w_a)`$ | | | | |
+| shear + Map3 | $`(10^9 A_s,\Omega_m)`$, $`w_0,w_a`$ free | | | | |
+| shear + Map3 | $`(10^9 A_s,\Omega_m)`$, ΛCDM | | | | |
+
+> [!NOTE]
+> Every value cell of this table awaits the ladder run on the HMCode2020
+> benchmark.
 
 Fisher matrices never use the MCMC example settings as they are: the
 accuracy controls, CAMB included, are raised to the Fisher setting. The
@@ -528,7 +550,7 @@ The [Fisher accuracy study](../studies/fisher_accuracy_validation.md)
 has not yet accepted any setting as numerically converged: its
 derivative steps and triangle grid still move the forecast.
 
-The rest of this section explains the estimate and the commands.
+### What the FoM measures <a name="fom_definition"></a>
 
 The figure of merit (FoM) measures how tightly the forecast constrains
 $`w_0`$ and $`w_a`$ after the nuisance parameters are allowed to vary.
@@ -551,9 +573,10 @@ contribute most to the numerical noise in the forecast. Use their
 measured noise to estimate the fractional change in FoM at each
 refinement.
 
-**Why one full Fisher calculation is enough for this estimate.** Numerical
-noise in a data-vector derivative can look like extra information and
-artificially tighten a forecast. Let $`D`$ contain the derivatives of the
+### Why one full Fisher calculation is enough for this estimate <a name="fom_noise_model"></a>
+
+Numerical noise in a data-vector derivative can look like extra
+information and artificially tighten a forecast. Let $`D`$ contain the derivatives of the
 predicted data vector with respect to all cosmological and nuisance
 parameters. With data covariance $`C`$ and Gaussian-prior precision
 $`P`$, the baseline calculation gives
@@ -608,7 +631,9 @@ estimate for those columns was $`+1.7\times10^{-3}`$%: smooth derivative
 changes can move the FoM even when the numerical jitter estimate is
 small.
 
-**Quick screen.** Higher and Highest raise only the Map3 triangle boost;
+### Quick screen <a name="fom_quick_screen"></a>
+
+Higher and Highest raise only the Map3 triangle boost;
 every CAMB, two-point and CosmoLike setting is held at the values of
 [the saved CPL benchmark](../fisher_reference/w0wa/benchmark.yaml), and
 CAMB supplies the cold-matter spectrum for that benchmark. The benchmark
@@ -639,8 +664,9 @@ settings, quoted from the committed
 stages `default_accuracy`, `refined_accuracy` and
 `confirmation_accuracy` are this table's default, higher and highest.
 
-Pending (regeneration): the run below used the CPL benchmark at Halofit
-`takahashi`.
+> [!NOTE]
+> Pending (regeneration): the run below used the CPL benchmark at Halofit
+> `takahashi`.
 
 | Likelihood | Default → higher | Higher → highest |
 | --- | ---: | ---: |
@@ -648,6 +674,8 @@ Pending (regeneration): the run below used the CPL benchmark at Halofit
 
 The record has no Highest+1 setting; it shows that raising the triangle
 boost alone changes the estimated FoM by much less than 1%.
+
+### Running the FoM checks <a name="fom_running"></a>
 
 Run from the main `Cocoa/` directory with the Cocoa environment
 activated and the [four-thread settings](#four_threads), applied per MPI

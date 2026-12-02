@@ -5,7 +5,11 @@
 3. [The six cases](#examples)
 4. [Reading path through the examples](#reading_path)
 5. [Sampling: the EMUL2 examples](#sampling)
+    1. [Running the EMUL2 examples](#emul2_running)
+    2. [Nautilus proposal options](#nautilus_proposals)
+    3. [Launcher options and outputs](#emul2_launcher_options)
 6. [Running on an HPC cluster](#hpc)
+    1. [Slurm submission file](#hpc_slurm)
 7. [Rerunning the published DES Y3 analysis](#published_rerun)
 8. [Baryonic feedback](#feedback)
 9. [Running Fisher](#fisher)
@@ -19,6 +23,9 @@
     2. [FAQ: What do "fixed Gaussian" and "Percival" mean?](#percival)
     3. [FAQ: What does optional compression change?](#compression)
     4. [FAQ: Should a Fisher forecast carry the Hartlap and Dodelson-Schneider factors?](#covariance_factors)
+        1. [The factors and their formulas](#covariance_factors_formulas)
+        2. [The factors for the DES Y3 data vectors](#covariance_factors_values)
+        3. [Which factor the published analysis and these forecasts use](#covariance_factors_usage)
     5. [FAQ: How does the theory interface supply the bispectrum?](#theory)
     6. [FAQ: Which accuracy settings are available?](#accuracy)
     7. [FAQ: How do the included Y3 products relate to the published analysis?](#estimator)
@@ -220,6 +227,8 @@ project, the case number and the mode (`--help` lists the options).
 `post/EXAMPLE_POST<n>.yaml` reweights a finished EMUL2 chain to the
 CAMB baseline of `EXAMPLE_EVALUATE<n>.yaml`.
 
+## Running the EMUL2 examples <a name="emul2_running"></a>
+
 We assume this project is compiled
 ([running the first example](#running_cosmolike_projects)), the Cocoa
 Conda environment is active after `source start_cocoa.sh`, the shell is
@@ -291,6 +300,8 @@ command is one alternative; copy only the chosen block.
 
   Replace `--check` with the production options each `--help` lists.
 
+## Nautilus proposal options <a name="nautilus_proposals"></a>
+
 > [!Warning]
 > A Nautilus proposal is a candidate parameter point. Nautilus can reject
 > proposals before evaluating the likelihood. These rejections can dominate
@@ -312,6 +323,8 @@ command is one alternative; copy only the chosen block.
 > restores saved bounds. The split threshold applies to newly built bounds.
 > Both options control proposal generation. Nautilus checks that the
 > likelihood and priors match the saved input on resume.
+
+## Launcher options and outputs <a name="emul2_launcher_options"></a>
 
 The rank counts are example allocations, matching the main README's
 MCMC and Nautilus examples; size them to the machine. Launcher options,
@@ -366,6 +379,8 @@ likelihood evaluation.
 >    `SLURM_CPUS_PER_TASK` and use `--map-by numa:pe=${OMP_NUM_THREADS}`.
 >    The minimization, profile and Nautilus pool reserves one MPI rank as
 >    coordinator; the remaining ranks evaluate the model.
+
+## Slurm submission file <a name="hpc_slurm"></a>
 
 The submission file below holds the Slurm directives, the Cocoa
 activation and the launch in one place, following the project's
@@ -802,6 +817,8 @@ covariances serve as references:
   $`S`$, with no Hartlap correction. It changes from one simulation set
   to the next.
 
+### The factors and their formulas <a name="covariance_factors_formulas"></a>
+
 Every variance factor below is a multiple of $`F_\Sigma^{-1}`$, averaged
 over the simulation noise (and over the data, where it enters), so the
 factors can be compared directly.
@@ -856,6 +873,8 @@ Gaussian data and a Wishart sample covariance, and prints the table below.
     and simulations matches the Dodelson-Schneider factor: the exponent
     $`m`$ is chosen to make that so.
 
+### The factors for the DES Y3 data vectors <a name="covariance_factors_values"></a>
+
 For $`N_s = 796`$ and $`n_p = 15`$ (the NLA case), the factors are
 below. Every column except Hartlap $`\alpha`$ and the mean
 $`\chi^2_{\mathrm{min}}`$ is a multiple of $`F_\Sigma^{-1}`$. The noisy
@@ -893,6 +912,8 @@ Fisher variance (the mean-inverse-Fisher column divided by
 $`\alpha`$) — and the noisy Percival widths reach 1.980 and 2.485. The
 factors differ between $`\xi`$ and the joint vector, so they change the
 joint/$`\xi`$ comparison and not only the overall widths.
+
+### Which factor the published analysis and these forecasts use <a name="covariance_factors_usage"></a>
 
 The published analysis quotes every constraint and every FoM gain (83%
 on the simulated vector, 111% on the data) from MultiNest chains with
