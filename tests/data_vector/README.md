@@ -286,22 +286,14 @@ difference, not a percentage or a forecast error budget.
 
 The notebook keeps these cells with their outputs, including all five
 figures. The measurements above were produced by live execution of the
-original codes; the current notebook compares against saved JSON
-references in this folder that record the source revisions, and the
-project no longer imports or runs those codes.
+original codes; the notebook compares against saved JSON references
+in this folder that record the source revisions, and the project does
+not import or run those codes.
 
 The fastnc implementations are credited to Sunao Sugiyama and Rafael
 Heringer Gomes. The `fast_map3.py` in 3pcf_integrator credits Mike
-Jarvis and TreeCorr and carries its redistribution notice. The retired
-live-execution route imported those files from local checkouts and
-distributed no modified copies; it is kept in Git history.
-
-The retired `tests/test_code_comparison.py`, kept in Git history,
-checked source-hash refusal, missing-source reporting, thread settings
-and real execution of the available original files, with equal-filter
-agreement and a required unequal-filter difference. It retired with the
-live-execution route; the comparison with saved reference files lives
-in the notebook.
+Jarvis and TreeCorr and carries its redistribution notice. The project
+distributes no modified copies of those files.
 
 ## Matter-spectrum emulator accuracy test <a name="matter-spectrum-emulator-accuracy-test"></a>
 

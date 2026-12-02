@@ -1,5 +1,11 @@
 # Three-point OpenMP timings on Apple M2 Pro
 
+# Table of contents
+
+1. [Measured results](#results)
+2. [What was timed](#interval)
+3. [LSST control and saved records](#records)
+
 ## Measured results <a name="results"></a>
 
 Each number is the median elapsed time over ten different parameter points.

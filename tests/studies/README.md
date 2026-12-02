@@ -116,9 +116,8 @@ after the signed-residual and shape-chart corrections. It also records
 why the first TATT demonstration Fisher was rejected. The measurements
 are in [the interpolation record](interpolation_validation.md).
 
-The two producing drivers were retired with the private prediction route
-and remain in Git history, so these tables can no longer be regenerated;
-the saved records are the preserved evidence:
+No driver in this repository regenerates these tables; the saved
+records are the evidence:
 [results/projection_stretched_diagnostic.npz](results/projection_stretched_diagnostic.npz),
 [results/residual_mean_diagnostic.npz](results/residual_mean_diagnostic.npz),
 [results/multipole_mixed_diagnostic.npz](results/multipole_mixed_diagnostic.npz)
@@ -133,9 +132,7 @@ derivative in the joint covariance metric. It supplies the source
 baseline that the demonstration Fisher configurations declare. The
 measurements are in [the source record](source_policy_validation.md).
 
-Its producing driver was retired with the private prediction route and
-remains in Git history, so the six cases can no longer be rerun. The
-preserved evidence is
+No driver in this repository reruns the six cases. The evidence is
 [results/source_policy_convergence/](results/source_policy_convergence)
 and [results/source_combined_convergence/](results/source_combined_convergence).
 

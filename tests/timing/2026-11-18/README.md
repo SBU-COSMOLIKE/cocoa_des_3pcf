@@ -1,5 +1,11 @@
 # Per-point rebuild versus prepared-geometry reuse
 
+# Table of contents
+
+1. [Mean prediction](#mean)
+2. [Covariance workload](#covariance)
+3. [Numerical checks and saved inputs](#checks)
+
 ## Mean prediction <a name="mean"></a>
 
 The table gives the median elapsed time for ten distinct parameter points

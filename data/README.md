@@ -94,11 +94,11 @@ measurement's author retains only these first 400 vectors.
 
 The released simulated vectors and the observed measurements are
 different scientific inputs. They belong in `data/`; predictions saved
-to detect a change in our calculation belong in `tests/`.
+to detect a change in the calculation belong in `tests/`.
 
 Neither input establishes that this port matches the published
 estimator, cuts or likelihood. See
-[the five cases](../README.md#examples) for the examples' choices and
+[the six cases](../README.md#examples) for the examples' choices and
 [the paper comparison](../README.md#estimator) for the remaining
 differences. The full simulation realizations are not included, and the
 released covariance does not replace the simulations needed to
