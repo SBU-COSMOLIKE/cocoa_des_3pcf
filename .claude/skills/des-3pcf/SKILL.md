@@ -11,6 +11,11 @@ description: >-
 Check every change against the Cocoa
 [golden rules](../../../../../../.claude/skills/cocoa-maintenance/SKILL.md#golden-rules-check-every-change-against-these).
 
+Before any expensive test run (FoM ladder, Fisher reference, E5, N-models,
+refreeze), check every configuration it reads twice against the current
+standard (golden rule 13): HMCode2020, N_eff 3.046, the pinned CAMB set, MCMC
+accuracy for route comparisons, Fisher settings only for derivatives.
+
 ## Where things live
 
 | topic | where |
