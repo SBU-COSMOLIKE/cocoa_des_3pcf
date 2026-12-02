@@ -381,11 +381,11 @@ theory:
       device: cpu
       file:
       - null
-      - external_modules/data/emultrf/BAO_SN_RES/emul_lcdm_H.pt
+      - external_modules/data/emultrf/BAO_SN_RES/w0wa/emul_w0wa_H.pt
       extra:
       - null
-      - external_modules/data/emultrf/BAO_SN_RES/extra_lcdm_H.npy
-      ord: [null, [omegam, H0]]
+      - external_modules/data/emultrf/BAO_SN_RES/w0wa/extra_w0wa_H.npy
+      ord: [null, [omegam, H0, w, wa]]
       extrapar:
       - MLA: INT
         ZMIN: 0.0001
@@ -393,10 +393,10 @@ theory:
         NZ: 600
       - MLA: ResMLP
         offset: 0.0
-        INTDIM: 1
-        NLAYER: 1
-        TMAT: external_modules/data/emultrf/BAO_SN_RES/PCA_lcdm_H.npy
-        ZLIN: external_modules/data/emultrf/BAO_SN_RES/z_lin_lcdm.npy
+        INTDIM: 4
+        NLAYER: 6
+        TMAT: external_modules/data/emultrf/BAO_SN_RES/w0wa/PCA_w0wa_H.npy
+        ZLIN: external_modules/data/emultrf/BAO_SN_RES/w0wa/z_lin_w0wa.npy
   # emulmps: neural emulators of the linear P(k) and the nonlinear boost
   emulmps:
     path: ./cobaya/cobaya/theories/
