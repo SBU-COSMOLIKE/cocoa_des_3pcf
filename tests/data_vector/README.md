@@ -427,22 +427,34 @@ setting is the first joint rung of the `--ladder` run:
 | CAMB `AccuracyBoost` | 1 | 2 |
 | CAMB `k_per_logint` | 0 (CAMB's own spacing) | 50 |
 
+**How it differs from the examples.** The candidate Fisher setting
+raises the CosmoLike controls, the Map3 triangle grid and CAMB together
+(CAMB `AccuracyBoost` 1 → 2 and `k_per_logint` 0, CAMB's own spacing, →
+50). This likelihood is Limber only, so it has no non-Limber early exit
+to turn off.
+
 The ladder gives three FoM targets from one Fisher matrix:
 $`(w_0,w_a)`$; $`(10^9 A_s,\Omega_m)`$ with $`w_0,w_a`$ marginalized;
 and $`(10^9 A_s,\Omega_m)`$ in ΛCDM, with $`w_0=-1`$, $`w_a=0`$ fixed.
-The last step, between the two highest rungs, decides the pass (below
-1%).
+The column "MCMC settings as run → Fisher setting" compares the full
+Fisher matrix at the MCMC settings exactly as an MCMC uses them with the
+Fisher setting: it is the test of whether the MCMC settings are enough
+for Fisher. The last step, between the two highest rungs, decides the
+pass (below 1%).
 
-| Probe | FoM pair | Examples → Fisher setting | Fisher setting → next rung | Last step |
-| --- | --- | ---: | ---: | ---: |
-| shear + Map3 | $`(w_0,w_a)`$ | pending | pending | pending |
-| shear + Map3 | $`(10^9 A_s,\Omega_m)`$, $`w_0,w_a`$ free | pending | pending | pending |
-| shear + Map3 | $`(10^9 A_s,\Omega_m)`$, ΛCDM | pending | pending | pending |
+| Probe | FoM pair | MCMC settings as run → Fisher setting | Examples → Fisher setting | Fisher setting → next rung | Last step |
+| --- | --- | ---: | ---: | ---: | ---: |
+| shear + Map3 | $`(w_0,w_a)`$ | pending | pending | pending | pending |
+| shear + Map3 | $`(10^9 A_s,\Omega_m)`$, $`w_0,w_a`$ free | pending | pending | pending | pending |
+| shear + Map3 | $`(10^9 A_s,\Omega_m)`$, ΛCDM | pending | pending | pending | pending |
 
-The ladder run is pending, so no row is measured yet. The [Fisher
-accuracy study](../studies/fisher_accuracy_validation.md) has not yet
-accepted any setting as numerically converged: its derivative steps and
-triangle grid still move the forecast.
+Fisher matrices never use the MCMC example settings as they are: the
+accuracy controls, CAMB included, are raised to the Fisher setting. The
+ladder raises CAMB and CosmoLike together, so it will not separate
+CAMB's own share. The ladder run is pending, so no row is measured yet.
+The [Fisher accuracy study](../studies/fisher_accuracy_validation.md)
+has not yet accepted any setting as numerically converged: its
+derivative steps and triangle grid still move the forecast.
 
 The rest of this section explains the estimate and the commands.
 
