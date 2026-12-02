@@ -107,6 +107,12 @@ def get_precision(covariance=None):
     return u.joint_precision(covariance=covariance)
 
 
+# E5 compares only points whose CAMB sigma8 lies in this window, the
+# fiducial region the samplers reach: random and focused points outside
+# it are drawn again; rows of a --points table outside it are not scored.
+SIGMA8_WINDOW = (0.6, 1.0)
+
+
 def main(*, fisher=False):
     """Parse the command line and run the emulator comparison or the FoM check.
 
@@ -256,6 +262,7 @@ def main(*, fisher=False):
         configuration = Path(scratch) / source.name
         configuration.write_text(yaml_dump(settings))
         failed = run_matter_emulator_prior_check(
+            sigma8_window=SIGMA8_WINDOW,
             project=project,
             mpi_comm=mpi_comm,
             configuration=configuration,

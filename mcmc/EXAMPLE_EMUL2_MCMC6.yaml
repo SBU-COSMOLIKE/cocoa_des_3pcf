@@ -30,12 +30,23 @@ likelihood:
     omp_threads: 1
 
     # numerical accuracy
-    # accuracyboost: multiplies CosmoLike's internal sampling grids (1.0 = the default)
+    # accuracyboost: the global CosmoLike accuracy knob. It multiplies the density of
+    # CosmoLike's internal lookup tables (redshift, wavenumber and multipole grids).
+    # Larger = more accurate, slower. The quadrature node counts (integration_accuracy)
+    # and the sizes of the P(k, z) tables sent to CosmoLike (power_nz, power_nk) are
+    # set separately
     accuracyboost: 1.0
-    # integration_accuracy: base level of the radial quadrature node counts (integer,
-    # 0 = default; higher = more nodes)
+    # integration_accuracy: how many quadrature nodes the line-of-sight integrals use.
+    # Each C_ell is an integral over comoving distance, computed as a weighted sum of the
+    # integrand at fixed Gauss-Legendre nodes. This integer is a level on a ladder of
+    # base node counts; every probe uses the same level, on its own ladder (cosmic
+    # shear: 0 -> 96, 1 -> 128, 2 -> 256, 3 -> 512, ...; galaxy-galaxy lensing: 0 -> 64,
+    # then the same). More nodes = more accurate, slower. accuracyboost, the global
+    # knob for CosmoLike's tables, does not change these node counts
     integration_accuracy: 0
-    # integration_accuracy_ss: multiplier on the cosmic-shear radial quadrature nodes
+    # integration_accuracy_ss: the multiplier for cosmic shear: the node count is the
+    # ladder count times it, rounded up, nodes = base(integration_accuracy) x
+    # integration_accuracy_ss (1.0 = the ladder count; 2.0 at level 0 gives 192 nodes)
     integration_accuracy_ss: 1.0
     # fpt_internal_boost: boost of the CFAST-PT convolution grid and its output grid
     # (0.5 = the core default)
@@ -59,10 +70,14 @@ likelihood:
     # log10k_min, log10k_max: log10 k range [h/Mpc] of the P(k, z) tables
     log10k_min: -5.0
     log10k_max: 3.0
-    # kmax_boltzmann: k_max [1/Mpc] requested from the Boltzmann code's P(k) interpolator
+    # kmax_boltzmann: largest wavenumber [1/Mpc] of the P(k, z) asked of CAMB (or the
+    # emulator); Cobaya's interpolator extrapolates P(k) above it, up to the end of
+    # the P(k, z) tables (log10k_max). It raises the camb block's kmax when larger
     kmax_boltzmann: 5.0
-    # growth_k: wavenumber [1/Mpc] where the growth D(z) = sqrt(P(z, k)/P(0, k)) is read;
-    # keep it equal to bihalofit's growth_k
+    # growth_k: wavenumber [1/Mpc] at which the growth factor is read, as
+    # D(z)/D(0) = sqrt(P_lin(z, k)/P_lin(0, k)). With massive neutrinos and dark-energy
+    # perturbations the growth depends slightly on k; 0.05/Mpc is a sub-horizon scale.
+    # Keep it equal to bihalofit's growth_k
     growth_k: 0.05
 
     # source n(z) and Map3 grids
@@ -435,8 +450,12 @@ theory:
       # cold_neutrino_species: equal-mass neutrino species (1, 2 or 3) assumed in that
       # cold/total ratio; 1 matches this training set
       cold_neutrino_species: 1
-      # use_syren: debug switch: true bypasses both networks for the pure syren
-      # approximations (keep false)
+      # use_syren: debug switch, keep false. syren is a set of short analytic formulas for
+      # the linear P(k) (Bartlett et al. 2023, arXiv:2311.15865) and the halofit nonlinear
+      # boost (syren-halofit, Bartlett et al. 2024, arXiv:2402.17492). The emulator uses
+      # them as a baseline: each neural network learns only the small correction to syren
+      # (P = syren x exp(network output)), which is easier to learn than P(k) itself.
+      # true = skip the networks and return the bare syren formulas (debugging only)
       use_syren: false
       # param_order: the cosmological parameters the emulator reads from cobaya, in
       # training order
