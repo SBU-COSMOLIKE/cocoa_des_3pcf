@@ -416,6 +416,36 @@ for a ΛCDM benchmark.
 
 ## FoM convergence <a name="fom-convergence"></a>
 
+**Result: which setting Fisher forecasts use.** The candidate Fisher
+setting is the first joint rung of the `--ladder` run:
+
+| Control | Examples (MCMC) | Fisher |
+| --- | ---: | ---: |
+| CosmoLike `accuracyboost` | 1 | 2 |
+| CosmoLike `integration_accuracy` | 0 | 1 |
+| Map3 `triangle_boost` | 1 | 1.25 |
+| CAMB `AccuracyBoost` | 1 | 2 |
+| CAMB `k_per_logint` | 0 (CAMB's own spacing) | 50 |
+
+The ladder gives three FoM targets from one Fisher matrix:
+$`(w_0,w_a)`$; $`(10^9 A_s,\Omega_m)`$ with $`w_0,w_a`$ marginalized;
+and $`(10^9 A_s,\Omega_m)`$ in ΛCDM, with $`w_0=-1`$, $`w_a=0`$ fixed.
+The last step, between the two highest rungs, decides the pass (below
+1%).
+
+| Probe | FoM pair | Examples → Fisher setting | Fisher setting → next rung | Last step |
+| --- | --- | ---: | ---: | ---: |
+| shear + Map3 | $`(w_0,w_a)`$ | pending | pending | pending |
+| shear + Map3 | $`(10^9 A_s,\Omega_m)`$, $`w_0,w_a`$ free | pending | pending | pending |
+| shear + Map3 | $`(10^9 A_s,\Omega_m)`$, ΛCDM | pending | pending | pending |
+
+The ladder run is pending, so no row is measured yet. The [Fisher
+accuracy study](../studies/fisher_accuracy_validation.md) has not yet
+accepted any setting as numerically converged: its derivative steps and
+triangle grid still move the forecast.
+
+The rest of this section explains the estimate and the commands.
+
 The figure of merit (FoM) measures how tightly the forecast constrains
 $`w_0`$ and $`w_a`$ after the nuisance parameters are allowed to vary.
 It is the inverse area scale $`1/\sqrt{\det S_{ww}}`$ of the
@@ -494,17 +524,24 @@ estimate for those columns was $`+1.7\times10^{-3}`$%: smooth derivative
 changes can move the FoM even when the numerical jitter estimate is
 small.
 
-The trials raise only the Map3 triangle boost; every CAMB, two-point and
-CosmoLike setting is held at the values of
+**Quick screen.** Higher and Highest raise only the Map3 triangle boost;
+every CAMB, two-point and CosmoLike setting is held at the values of
 [the saved CPL benchmark](../fisher_reference/w0wa/benchmark.yaml), and
 CAMB supplies the cold-matter spectrum for that benchmark. The benchmark
 sets `k_per_logint: 0`, which asks CAMB for its own optimized, irregular
 k spacing, sets no `AccuracyBoost`, so CAMB runs at its default of 1,
-and uses CAMB `kmax` 5 Mpc⁻¹.
+and uses CAMB `kmax` 5 Mpc⁻¹. Highest+1 raises the triangle boost again
+and also sets the CosmoLike and CAMB controls to the floors of the
+shared screen. The screen passes when the estimated FoM change between
+the last two settings (Highest → Highest+1) is below 1%.
 
-| Control | Default | Higher | Highest |
-| --- | ---: | ---: | ---: |
-| Map3 `triangle_boost` | 1 | 1.25 | 1.5 |
+| Control | Default | Higher | Highest | Highest+1 |
+| --- | ---: | ---: | ---: | ---: |
+| Map3 `triangle_boost` | 1 | 1.25 | 1.5 | 1.75 |
+| CosmoLike `accuracyboost` | 1 | 1 | 1 | 4 |
+| CosmoLike `integration_accuracy` | 0 | 0 | 0 | 3 |
+| CAMB `AccuracyBoost` | 1 | 1 | 1 | 4 |
+| CAMB `k_per_logint` | 0 | 0 | 0 | 100 |
 
 The entries below are estimated FoM changes between successive
 settings, quoted from the committed
@@ -517,15 +554,8 @@ stages `default_accuracy`, `refined_accuracy` and
 | --- | ---: | ---: |
 | Joint cosmic shear and Map3 | $`+3.8\times10^{-4}`$% | $`+1.0\times10^{-3}`$% |
 
-The convergence check requires an estimated FoM change below 1% from
-higher to highest accuracy; the first column shows the response to the
-initial refinement. Both successive changes are below 1% when raising the
-triangle boost, so the default Map3 settings meet the check for this
-estimate.
-
-**Selected columns in both higher settings**
-
-- Joint cosmic shear and Map3 — `H0`, `omegam`, `omegab`, `w`, `w0pwa`.
+The record has no Highest+1 setting; it shows that raising the triangle
+boost alone changes the estimated FoM by much less than 1%.
 
 Run from the main `Cocoa/` directory with the Cocoa environment
 activated and the [four-thread settings](#four_threads), applied per MPI
@@ -547,6 +577,18 @@ rank.
 
 The run directory contains `fisher/fom_accuracy.tsv`, the effective
 settings, and the measured and omitted columns.
+
+**Step :two:** Run the ladders behind the Result block, one per probe,
+with fresh `--output` folders. Each run writes its rung table to
+`fisher/fom_accuracy.tsv`. The commands below use the macOS launcher; on
+Linux, use the `mpirun` options of Step :one:.
+
+- shear + Map3
+
+      mpirun -n 2 --bind-to none python -m mpi4py \
+        projects/des_3pcf/tests/check_fom_convergence.py --mpi \
+        --ladder joint \
+        --output projects/des_3pcf/chains/fom_ladder/joint
 
 ## Appendix <a name="appendix"></a>
 

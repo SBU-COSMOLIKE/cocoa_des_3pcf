@@ -23,9 +23,9 @@ The tests are organized by the quantity being checked.
   guide: the
   [matter-spectrum emulator accuracy test](data_vector/README.md#matter-spectrum-emulator-accuracy-test)
   and [FoM convergence](data_vector/README.md#fom-convergence), which
-  checks that the estimated Fisher figure of merit of $`w_0`$ and $`w_a`$
-  changes by less than 1% between the two highest Map3 triangle-boost
-  settings.
+  gives the candidate Fisher setting from a `--ladder` run and a quick
+  screen of four settings that passes when the estimated Fisher figure
+  of merit changes by less than 1% between the last two.
 
 Most checks assert exact conditions: analytic or pinned references,
 refusals with named diagnostics, and bitwise restoration of a revisited
