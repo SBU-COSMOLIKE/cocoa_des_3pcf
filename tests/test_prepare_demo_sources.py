@@ -31,7 +31,8 @@ from astropy.io import fits
 HARNESS_NAME = "des_3pcf_cocoa_test_utils"
 if HARNESS_NAME not in sys.modules:
     harness_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+        os.path.dirname(os.path.abspath(__file__)),
+        "cocoa_test_utils.py",
     )
     harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
     sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
@@ -49,7 +50,10 @@ PROJECT = Path(__file__).resolve().parents[1]
 NOTEBOOK = PROJECT / "EXAMPLE_EVALUATE3.ipynb"
 
 
-def run_cell(identity, namespace):
+def run_cell(
+    identity,  # persistent cell ID in the notebook
+    namespace,  # test inputs and prior cell results
+):
     """Execute one identified teaching cell with explicitly supplied arrays.
 
     Arguments:
@@ -59,7 +63,11 @@ def run_cell(identity, namespace):
       nothing; results remain in namespace as in a notebook kernel.
     """
     source = u.notebook_cell(filename=NOTEBOOK.name, identifier=identity)
-    exec(compile(source, str(NOTEBOOK) + ":" + identity, "exec"), namespace)
+    exec(compile(
+        source,
+        str(NOTEBOOK) + ":" + identity,
+        "exec",
+    ), namespace)
 
 
 def toy_inputs():
@@ -70,8 +78,18 @@ def toy_inputs():
     """
     return {
         "np": np,
-        "redshift": np.array([0.0, 0.5, 1.5, 3.0]),
-        "densities": np.array([[-0.2, 1.0, 0.5, 0.0]]),
+        "redshift": np.array([
+            0.0,
+            0.5,
+            1.5,
+            3.0,
+        ]),
+        "densities": np.array([[
+            -0.2,
+            1.0,
+            0.5,
+            0.0,
+        ]]),
     }
 
 
@@ -83,14 +101,28 @@ def test_notebook_clipping_accounting_and_input_preservation():
     np.testing.assert_allclose(state["signed_area"], [1.325])
     np.testing.assert_allclose(state["positive_area"], [1.375])
     np.testing.assert_allclose(state["negative_area"], [0.05])
-    np.testing.assert_allclose(state["normalized"], [[0.0, 1.0/1.375, 0.5/1.375, 0.0]])
+    np.testing.assert_allclose(state["normalized"], [[
+        0.0,
+        1.0/1.375,
+        0.5/1.375,
+        0.0,
+    ]])
     np.testing.assert_array_equal(state["densities"], original)
 
 
-@pytest.mark.parametrize("problem", [
-    "nonfinite_z", "negative_z", "repeated_z", "reversed_z",
-    "nonfinite_density", "zero_area", "negative_area", "wrong_shape",
-])
+@pytest.mark.parametrize(
+    "problem",
+    [
+        "nonfinite_z",
+        "negative_z",
+        "repeated_z",
+        "reversed_z",
+        "nonfinite_density",
+        "zero_area",
+        "negative_area",
+        "wrong_shape",
+    ],
+)
 def test_notebook_refuses_invalid_source_inputs(problem):
     """Clipping must not conceal invalid coordinates or unusable curves."""
     state = toy_inputs()
@@ -116,7 +148,11 @@ def test_notebook_refuses_invalid_source_inputs(problem):
 
 def test_notebook_reproduces_bundled_source_samples():
     """Run the read, calculation and comparison cells on the included FITS."""
-    state = {"np": np, "fits": fits, "project": PROJECT}
+    state = {
+        "np": np,
+        "fits": fits,
+        "project": PROJECT,
+    }
     run_cell(identity="source-read", namespace=state)
     original = state["source_path"].read_bytes()
     run_cell(identity="source-normalize", namespace=state)

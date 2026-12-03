@@ -27,16 +27,29 @@ def owned_tables(tables):
     result = {}
     for name, value in tables.items():
         if isinstance(value, np.ndarray):
-            result[name] = np.array(value, dtype=np.float64, order="C",
-                                    copy=True)
-        elif isinstance(value, (int, float, np.integer, np.floating)):
+            result[name] = np.array(
+                value,
+                dtype=np.float64,
+                order="C",
+                copy=True,
+            )
+        elif isinstance(value, (
+            int,
+            float,
+            np.integer,
+            np.floating,
+        )):
             result[name] = float(value)
         else:
             result[name] = value
     return result
 
 
-def prepared_physics_model(compiled, tables, **settings):
+def prepared_physics_model(
+    compiled,  # this project's imported extension module
+    tables,  # input power, background and source tables for the model
+    **settings,  # numerical settings used to prepare this calculation
+):
     """Prepare theory inputs explicitly before invoking the native factory.
 
     The steps are the ones a theory producer performs before the C model
@@ -64,31 +77,43 @@ def prepared_physics_model(compiled, tables, **settings):
     tables = owned_tables(tables=tables)
     if "omega_m_z" not in tables:
         tables["omega_m_z"] = reference_matter_fraction(
-            tables=tables, redshift=tables["z"],
+            tables=tables,
+            redshift=tables["z"],
         )
-    axes = bispectrum_axes(zmax=tables["z"][-1], counts=(4, 6, 5, 4))
+    axes = bispectrum_axes(zmax=tables["z"][-1], counts=(
+        4,
+        6,
+        5,
+        4,
+    ))
     prepared, baseline = prepare_reference_bispectrum(
-        tables=tables, axes=axes, fit_nz=resolved["fit_nz"],
+        tables=tables,
+        axes=axes,
+        fit_nz=resolved["fit_nz"],
         table_boost=resolved["table_boost"],
         source_readers=settings.get("source_readers", False),
     )
-    return physics_model(compiled=compiled, tables=prepared,
-                         baseline=baseline["native"], **settings)
+    return physics_model(
+        compiled=compiled,
+        tables=prepared,
+        baseline=baseline["native"],
+        **settings,
+    )
 
 
 def physics_model(
-    compiled,
-    tables,
-    kernel_nz=101,
-    source_readers=False,
-    table_boost=8,
-    fit_nz=33,
-    accuracy=None,
-    adapter="production",
-    feedback=None,
-    pixel_window=None,
-    baseline=None,
-    variance=None,
+    compiled,  # this project's imported extension module
+    tables,  # power, background and source arrays in h-based units
+    kernel_nz=101,  # source-window interpolation node count used by fastnc's baseline
+    source_readers=False,  # explicit upstream spline readers for reference comparisons
+    table_boost=8,  # dense uniform-table refinement for production linear readers
+    fit_nz=33,  # number of redshift nodes for the BiHalofit fit
+    accuracy=None,  # dictionary of global and stage-specific multipliers
+    adapter="production",  # production or notebook; both own the resolved input copies
+    feedback=None,  # paired total-matter feedback responses, when supplied
+    pixel_window=None,  # optional W(ell) at consecutive integers starting at zero
+    baseline=None,  # bispectrum arrays and interpolation settings for the baseline
+    variance=None,  # accepted for caller compatibility and unused by this constructor
 ):
     """Construct the owned C model after validating its physical input arrays.
 
@@ -121,28 +146,31 @@ def physics_model(
     checked = owned_tables(tables=tables)
     if checked["k"].size < 4 or checked["z"].size < 4:
         raise ValueError(
-            "Physical-model spline preparation requires at least four k/z nodes."
+            "Physical-model spline preparation requires at least four k/z nodes.",
         )
     if checked.get("source_z", checked["z"]).size < 4:
         raise ValueError(
-            "Physical-model source preparation requires at least four nodes."
+            "Physical-model source preparation requires at least four nodes.",
         )
     if int(kernel_nz) != kernel_nz or kernel_nz < 4:
         raise ValueError("kernel_nz must be an integer of at least four.")
     if abs(checked["omega_m"] + checked["omega_de"] - 1.0) > 1.0e-8:
         raise ValueError(
-            "The projected physical model requires a spatially flat background."
+            "The projected physical model requires a spatially flat background.",
         )
     controls = compiled.init_3pcf_accuracy(value=accuracy)
-    settings = compiled.accuracy_model_settings(accuracy=controls,
-        kernel_nz=kernel_nz, table_boost=table_boost, fit_nz=fit_nz,
+    settings = compiled.accuracy_model_settings(
+        accuracy=controls,
+        kernel_nz=kernel_nz,
+        table_boost=table_boost,
+        fit_nz=fit_nz,
     )
     if adapter not in ("production", "notebook"):
         raise ValueError("Physical adapter must be production or notebook.")
     if baseline is None:
         raise ValueError(
             "A theory-supplied baseline bispectrum is required. Prepare it with "
-            "a matter-bispectrum theory producer before constructing the C model."
+            "a matter-bispectrum theory producer before constructing the C model.",
         )
     response = {}
     if feedback is not None:
@@ -153,8 +181,12 @@ def physics_model(
             stage="feedback_table_boost",
         )
     if pixel_window is not None:
-        pixel_window = np.array(pixel_window, dtype=np.float64, order="C",
-                                copy=True)
+        pixel_window = np.array(
+            pixel_window,
+            dtype=np.float64,
+            order="C",
+            copy=True,
+        )
     binding = getattr(compiled, adapter)
     return binding.PhysicsModelWithBispectrum(
         k=checked["k"],

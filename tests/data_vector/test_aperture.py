@@ -37,7 +37,12 @@ def reference_inputs():
     """
     record = json.loads(REFERENCE.read_text())
     arguments = {}
-    for name in ("d2", "d3", "phi", "filters"):
+    for name in (
+        "d2",
+        "d3",
+        "phi",
+        "filters",
+    ):
         arguments[name] = np.asarray(record[name], dtype=np.float64)
     arguments["dlnd"] = record["dlnd"]
     arguments["dphi"] = record["dphi"]
@@ -55,12 +60,23 @@ def test_weights_against_external_reference(compiled):
         actual = adapter.aperture_weights(**arguments)
         for part in range(2):
             np.testing.assert_allclose(
-                actual[part], expected[part], rtol=WEIGHT_RTOL, atol=WEIGHT_ATOL
+                actual[part],
+                expected[part],
+                rtol=WEIGHT_RTOL,
+                atol=WEIGHT_ATOL,
             )
 
 
-@pytest.mark.parametrize("nfilter", [1, 2, 3, 4])
-def test_complex_contraction_and_owned_outputs(compiled, nfilter):
+@pytest.mark.parametrize("nfilter", [
+    1,
+    2,
+    3,
+    4,
+])
+def test_complex_contraction_and_owned_outputs(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    nfilter,  # number of aperture filters in the contraction
+):
     """Check all four components and both complex parts with five samples.
 
     Real(w gamma) = Re(w) Re(gamma) - Im(w) Im(gamma). A complex
@@ -77,19 +93,35 @@ def test_complex_contraction_and_owned_outputs(compiled, nfilter):
     weights_imag = weights_imag[:nfilter]
     ntriangle = weights_real.shape[2]
     rng = np.random.default_rng(seed=4703)
-    gamma_real = rng.normal(size=(5, 4, ntriangle))
-    gamma_imag = rng.normal(size=(5, 4, ntriangle))
+    gamma_real = rng.normal(size=(
+        5,
+        4,
+        ntriangle,
+    ))
+    gamma_imag = rng.normal(size=(
+        5,
+        4,
+        ntriangle,
+    ))
     complex_weights = weights_real + 1j * weights_imag
     complex_gamma = gamma_real + 1j * gamma_imag
     reference = np.real(
-        complex_gamma.reshape(5, -1) @ complex_weights.reshape(nfilter, -1).T
+        complex_gamma.reshape(5, -1) @ complex_weights.reshape(nfilter, -1).T,
     )
 
     for adapter in (compiled.production, compiled.notebook):
         actual = adapter.aperture_apply(
-            wr=weights_real, wi=weights_imag, gr=gamma_real, gi=gamma_imag
+            wr=weights_real,
+            wi=weights_imag,
+            gr=gamma_real,
+            gi=gamma_imag,
         )
-        np.testing.assert_allclose(actual, reference, rtol=2.0e-12, atol=1.0e-14)
+        np.testing.assert_allclose(
+            actual,
+            reference,
+            rtol=2.0e-12,
+            atol=1.0e-14,
+        )
         saved = actual.copy()
         adapter.aperture_weights(**arguments)
         np.testing.assert_array_equal(actual, saved)
@@ -119,10 +151,19 @@ def test_common_angular_rescaling(compiled):
     arguments, _ = reference_inputs()
     original = compiled.production.aperture_weights(**arguments)
     scaled = dict(arguments)
-    for name in ("d2", "d3", "filters"):
+    for name in (
+        "d2",
+        "d3",
+        "filters",
+    ):
         scaled[name] = arguments[name] * 2.0
     actual = compiled.production.aperture_weights(**scaled)
-    np.testing.assert_allclose(actual, original, rtol=2.0e-12, atol=2.0e-15)
+    np.testing.assert_allclose(
+        actual,
+        original,
+        rtol=2.0e-12,
+        atol=2.0e-15,
+    )
 
 
 def test_production_rejects_implicit_copy(compiled):
@@ -141,7 +182,12 @@ def test_notebook_accepts_noncontiguous_inputs(compiled):
     arguments["d2"] = padded[::2]
     assert not arguments["d2"].flags.c_contiguous
     actual = compiled.notebook.aperture_weights(**arguments)
-    np.testing.assert_allclose(actual, expected, rtol=WEIGHT_RTOL, atol=WEIGHT_ATOL)
+    np.testing.assert_allclose(
+        actual,
+        expected,
+        rtol=WEIGHT_RTOL,
+        atol=WEIGHT_ATOL,
+    )
 
 
 def test_notebook_accepts_unaligned_readonly_inputs(compiled):
@@ -150,14 +196,22 @@ def test_notebook_accepts_unaligned_readonly_inputs(compiled):
     original = arguments["d2"]
     storage = bytearray(original.nbytes + 1)
     unaligned = np.ndarray(
-        shape=original.shape, dtype=np.float64, buffer=storage, offset=1
+        shape=original.shape,
+        dtype=np.float64,
+        buffer=storage,
+        offset=1,
     )
     unaligned[:] = original
     unaligned.setflags(write=False)
     assert not unaligned.flags.aligned
     arguments["d2"] = unaligned
     actual = compiled.notebook.aperture_weights(**arguments)
-    np.testing.assert_allclose(actual, expected, rtol=WEIGHT_RTOL, atol=WEIGHT_ATOL)
+    np.testing.assert_allclose(
+        actual,
+        expected,
+        rtol=WEIGHT_RTOL,
+        atol=WEIGHT_ATOL,
+    )
     np.testing.assert_array_equal(unaligned, original)
 
 
@@ -167,17 +221,36 @@ def test_thread_count_and_repeated_call(compiled):
     baseline = compiled.production.aperture_weights(**arguments)
     ntriangle = baseline[0].shape[2]
     rng = np.random.default_rng(seed=4704)
-    gamma_real = rng.normal(size=(5, 4, ntriangle))
-    gamma_imag = rng.normal(size=(5, 4, ntriangle))
+    gamma_real = rng.normal(size=(
+        5,
+        4,
+        ntriangle,
+    ))
+    gamma_imag = rng.normal(size=(
+        5,
+        4,
+        ntriangle,
+    ))
     reference = compiled.production.aperture_apply(
-        wr=baseline[0], wi=baseline[1], gr=gamma_real, gi=gamma_imag
+        wr=baseline[0],
+        wi=baseline[1],
+        gr=gamma_real,
+        gi=gamma_imag,
     )
-    for nthreads in (2, 3, 4, 1):
+    for nthreads in (
+        2,
+        3,
+        4,
+        1,
+    ):
         compiled.set_omp_threads(nthreads=nthreads)
         for repeat in range(2):
             weights = compiled.production.aperture_weights(**arguments)
             actual = compiled.production.aperture_apply(
-                wr=weights[0], wi=weights[1], gr=gamma_real, gi=gamma_imag
+                wr=weights[0],
+                wi=weights[1],
+                gr=gamma_real,
+                gi=gamma_imag,
             )
             np.testing.assert_array_equal(weights, baseline)
             np.testing.assert_array_equal(actual, reference)

@@ -32,7 +32,8 @@ from scipy.linalg import solve_triangular
 HARNESS_NAME = "des_3pcf_cocoa_test_utils"
 if HARNESS_NAME not in sys.modules:
     harness_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+        os.path.dirname(os.path.abspath(__file__)),
+        "cocoa_test_utils.py",
     )
     harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
     sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
@@ -59,18 +60,27 @@ def test_s8_error_keeps_cross_covariance_and_fom_ratio():
         "fiducial": {"omegam": 0.3, "sigma8": 0.8},
         "s8_gradient": np.array([0.8 / (2.0 * 0.3), 1.0]),
         "errors": {},
-        "information": {"fisher_two_point": np.linalg.inv(covariance),
-                        "fisher_joint": np.linalg.inv(0.25 * covariance)},
+        "information": {
+            "fisher_two_point": np.linalg.inv(covariance),
+            "fisher_joint": np.linalg.inv(0.25 * covariance),
+        },
     }
     result = u.amplitude_reports(forecast)
     # Var(S8)=.0016+.01-.0064=.0052. Dropping the cross term gives .0116.
-    np.testing.assert_allclose(result[False, "two_point"]["sigma_s8"],
-                               np.sqrt(0.0052), rtol=2.0e-14)
+    np.testing.assert_allclose(
+        result[False, "two_point"]["sigma_s8"],
+        np.sqrt(0.0052),
+        rtol=2.0e-14,
+    )
     # The joint covariance is 0.25 times the two-point one, so the 2x2
     # determinant shrinks by 0.25^2 and FoM = 1/sqrt(det) grows by 4.
     ratio = result[False, "joint"]["omega_m_s8_fom"]
     ratio /= result[False, "two_point"]["omega_m_s8_fom"]
-    np.testing.assert_allclose(ratio, 4.0, rtol=2.0e-14)
+    np.testing.assert_allclose(
+        ratio,
+        4.0,
+        rtol=2.0e-14,
+    )
 
 
 def test_derivative_change_preserves_small_aperture_units():
@@ -92,19 +102,37 @@ def test_derivative_change_preserves_small_aperture_units():
     for node in ast.walk(tree):
         if isinstance(node, (ast.Assign, ast.AugAssign)):
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            if any(isinstance(target, ast.Name) and target.id in
-                   ("factor", "whitened_change", "whitened_ref", "change")
-                   for target in targets):
+            if any(
+                isinstance(target, ast.Name) and target.id in
+                   (
+                       "factor",
+                       "whitened_change",
+                       "whitened_ref",
+                       "change",
+                   )
+                for target in targets
+            ):
                 statements.append(node)
     statements.sort(key=lambda node: node.lineno)
-    code = compile(ast.Module(body=statements, type_ignores=[]), "notebook", "exec")
+    code = compile(
+        ast.Module(body=statements, type_ignores=[]),
+        "notebook",
+        "exec",
+    )
     for aperture_unit in (1.0e-8, 1.0):
-        namespace = dict(np=np, solve_triangular=solve_triangular,
-                         covariance=np.diag([1.0, aperture_unit**2]),
-                         dh=np.array([[1.0], [aperture_unit]]),
-                         dh2=np.array([[1.0], [2*aperture_unit]]))
+        namespace = dict(
+            np=np,
+            solve_triangular=solve_triangular,
+            covariance=np.diag([1.0, aperture_unit**2]),
+            dh=np.array([[1.0], [aperture_unit]]),
+            dh2=np.array([[1.0], [2*aperture_unit]]),
+        )
         # exec runs the selected assignments with namespace as their
         # globals, as a notebook kernel would; the assigned "change"
         # stays in namespace for the check below.
         exec(code, namespace)
-        np.testing.assert_allclose(namespace["change"], [1/np.sqrt(5.0)], rtol=2.0e-14)
+        np.testing.assert_allclose(
+            namespace["change"],
+            [1/np.sqrt(5.0)],
+            rtol=2.0e-14,
+        )

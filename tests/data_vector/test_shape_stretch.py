@@ -54,7 +54,10 @@ u = sys.modules[HARNESS_NAME]
 CANDIDATE_STRETCH = 10.106
 
 
-def shape_settings(stretch, multipoles=False):
+def shape_settings(
+    stretch,  # stretch of the bounded triangle-shape interpolation coordinate
+    multipoles=False,  # whether to prepare the projected bispectrum multipoles
+):
     """Use a small table spanning the same Fourier bounds as the diagnosis."""
     settings = u.settings_for_test(
         reference_mode=0,
@@ -72,7 +75,10 @@ def shape_settings(stretch, multipoles=False):
     return settings
 
 
-def interior_knots(grid, settings):
+def interior_knots(
+    grid,  # prepared bispectrum projection grid used for interpolation
+    settings,  # numerical settings used to prepare this calculation
+):
     """Choose physical original knots with a bounded inverse-chart derivative.
 
     Each selected ratio has |dt/du|<5 in this chart. A represented ratio's
@@ -97,7 +103,11 @@ def interior_knots(grid, settings):
     triangles = []
     for first, second in indices:
         fractions = np.asarray(
-            [shape[first], shape[second], 1.0 - shape[first] - shape[second]]
+            [
+                shape[first],
+                shape[second],
+                1.0 - shape[first] - shape[second],
+            ],
         )
         assert np.all(fractions > 0.01)
         assert np.all(fractions < 0.49)
@@ -111,7 +121,10 @@ def interior_knots(grid, settings):
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
-def test_candidate_shape_axes_and_interior_physical_knots(compiled, adapter):
+def test_candidate_shape_axes_and_interior_physical_knots(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+):
     """The stretched axis is ordered and its interior knots retain physical values.
 
     The absolute error is scaled by positive GGG, which remains
@@ -143,7 +156,12 @@ def test_candidate_shape_axes_and_interior_physical_knots(compiled, adapter):
         parameters=parameters,
         component=2,
     )
-    actual = u.read_grid(grid=grid, adapter=adapter, sides=sides, component=2)
+    actual = u.read_grid(
+        grid=grid,
+        adapter=adapter,
+        sides=sides,
+        component=2,
+    )
     scale = u.gravity_scale(model=model, sides=sides)
     assert np.any(expected != 0.0), "The interior TATT residual was not reached"
     np.testing.assert_allclose(
@@ -155,7 +173,10 @@ def test_candidate_shape_axes_and_interior_physical_knots(compiled, adapter):
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
-def test_omitted_shape_stretch_matches_explicit_default(compiled, adapter):
+def test_omitted_shape_stretch_matches_explicit_default(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+):
     """Omitting the new keyword selects exactly the current stretch-three path.
 
     This compares two current constructor choices. It does not assert that
@@ -168,12 +189,14 @@ def test_omitted_shape_stretch_matches_explicit_default(compiled, adapter):
     grids = []
     for stretch in (None, 3.0):
         settings = shape_settings(stretch=stretch, multipoles=True)
-        grids.append(u.make_grid(
-            model=model,
-            adapter=adapter,
-            parameters=parameters,
-            settings=settings,
-        ))
+        grids.append(
+            u.make_grid(
+                model=model,
+                adapter=adapter,
+                parameters=parameters,
+                settings=settings,
+            ),
+        )
     first_axes = grids[0].axes()
     second_axes = grids[1].axes()
     for name in first_axes:
@@ -184,17 +207,35 @@ def test_omitted_shape_stretch_matches_explicit_default(compiled, adapter):
         )
     sides = np.asarray(
         [
-            [190.0, 280.0, 360.0],
-            [430.0, 170.0, 310.0],
+            [
+                190.0,
+                280.0,
+                360.0,
+            ],
+            [
+                430.0,
+                170.0,
+                310.0,
+            ],
         ]
     )
-    for component in (0, 1, 2):
+    for component in (
+        0,
+        1,
+        2,
+    ):
         u.assert_bits(
             actual=u.read_grid(
-                grid=grids[0], adapter=adapter, sides=sides, component=component,
+                grid=grids[0],
+                adapter=adapter,
+                sides=sides,
+                component=component,
             ),
             expected=u.read_grid(
-                grid=grids[1], adapter=adapter, sides=sides, component=component,
+                grid=grids[1],
+                adapter=adapter,
+                sides=sides,
+                component=component,
             ),
             context=f"Omitted stretch changed projected component {component}",
         )
@@ -206,7 +247,10 @@ def test_omitted_shape_stretch_matches_explicit_default(compiled, adapter):
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
-def test_shape_stretch_workers_and_retained_query(compiled, adapter):
+def test_shape_stretch_workers_and_retained_query(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+):
     """A reused multipole query must read each changed shape table's values.
 
     The multipole interpolation axes stay fixed when only shape_stretch
@@ -231,7 +275,11 @@ def test_shape_stretch_workers_and_retained_query(compiled, adapter):
         references.append(u.old_route(compiled=compiled, grid=grid))
     assert not np.array_equal(references[0], references[1])
     try:
-        for workers in (1, 2, 4):
+        for workers in (
+            1,
+            2,
+            4,
+        ):
             compiled.set_omp_threads(nthreads=workers)
             settings = shape_settings(stretch=CANDIDATE_STRETCH, multipoles=True)
             threaded = u.make_grid(
@@ -240,9 +288,25 @@ def test_shape_stretch_workers_and_retained_query(compiled, adapter):
                 parameters=parameters,
                 settings=settings,
             )
-            plan, _, weights = u.plan_and_weights(compiled=compiled, workers=workers)
-            sequence = (grids[0], threaded, grids[0], grids[1], grids[0])
-            reference_indices = (0, 1, 0, 1, 0)
+            (
+                plan,
+                _,
+                weights,
+            ) = u.plan_and_weights(compiled=compiled, workers=workers)
+            sequence = (
+                grids[0],
+                threaded,
+                grids[0],
+                grids[1],
+                grids[0],
+            )
+            reference_indices = (
+                0,
+                1,
+                0,
+                1,
+                0,
+            )
             for grid, index in zip(sequence, reference_indices):
                 actual = u.retained_route(
                     compiled=compiled,

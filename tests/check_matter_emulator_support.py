@@ -40,7 +40,8 @@ import sys
 HARNESS_NAME = "des_3pcf_cocoa_test_utils"
 if HARNESS_NAME not in sys.modules:
     harness_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+        os.path.dirname(os.path.abspath(__file__)),
+        "cocoa_test_utils.py",
     )
     harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
     sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
@@ -62,10 +63,12 @@ os.environ["COBAYA_NOMPI"] = "1"
 
 project = u.PROJECT_DIR
 root = u.ROOT_DIR
-code = Path(os.environ.get(
-    "EMULATOR_CODE_DIR",
-    root / "external_modules/code/emulators/emultrf",
-))
+code = Path(
+    os.environ.get(
+        "EMULATOR_CODE_DIR",
+        root / "external_modules/code/emulators/emultrf",
+    ),
+)
 data = Path(os.environ.get(
     "EMULATOR_DATA_DIR",
     root / "external_modules/data/emultrf",
@@ -87,18 +90,19 @@ if __name__ == "__main__":
     # A minimal Cobaya model: the emulator theory block and the dummy
     # likelihood "one" (a constant), so nothing but the power spectra is
     # computed. The parameter values are a Planck-like flat LCDM point.
-    model = get_model(info_or_yaml_or_file={
-        "params": {
-            "As_1e9": 2.1,
-            "ns": 0.96,
-            "H0": 67.0,
-            "omegab": 0.049,
-            "omegam": 0.319,
-            "w": -1.0,
-            "wa": 0.0,
-        },
-        "likelihood": {"one": None},
-        "theory": {
+    model = get_model(
+        info_or_yaml_or_file={
+            "params": {
+                "As_1e9": 2.1,
+                "ns": 0.96,
+                "H0": 67.0,
+                "omegab": 0.049,
+                "omegam": 0.319,
+                "w": -1.0,
+                "wa": 0.0,
+            },
+            "likelihood": {"one": None},
+            "theory": {
             "emulmps": {
                 "external": emulmps,
                 "stop_at_error": True,
@@ -108,7 +112,13 @@ if __name__ == "__main__":
                     "nl_model_file": str(nonlinear / "emulator_mead2020.keras"),
                     "nl_metadata_file": str(nonlinear / "metadata.joblib"),
                     "param_order": [
-                        "As_1e9", "ns", "H0", "omegab", "omegam", "w", "wa",
+                        "As_1e9",
+                        "ns",
+                        "H0",
+                        "omegab",
+                        "omegam",
+                        "w",
+                        "wa",
                     ],
                     "fixed_params": {"mnu": 0.06},
                     "cold_power": "eisenstein_hu",
@@ -116,13 +126,20 @@ if __name__ == "__main__":
                 },
             },
         },
-    })
+        },
+    )
     # These are the two field pairs requested by the production 3PCF
     # likelihood. No halo or bispectrum calculation is needed to test
     # whether the power provider implements this prerequisite.
-    model.add_requirements(requirements={
+    model.add_requirements(
+        requirements={
         "Pk_interpolator": {
-            "z": [0.0, 0.5, 1.0, 2.0],
+            "z": [
+                0.0,
+                0.5,
+                1.0,
+                2.0,
+            ],
             "k_max": 5.0,
             "nonlinear": False,
             "vars_pairs": [
@@ -130,7 +147,8 @@ if __name__ == "__main__":
                 ("delta_nonu", "delta_nonu"),
             ],
         },
-    })
+    },
+    )
     posterior = model.logposterior(params_values={}, cached=False)
     if not np.isfinite(posterior.loglike):
         raise RuntimeError("Candidate failed at the support-check cosmology.")

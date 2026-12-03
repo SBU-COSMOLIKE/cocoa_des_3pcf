@@ -60,7 +60,11 @@ artist = ax.imshow(
     vmax=1.,
     interpolation="nearest",
 )
-fig.colorbar(mappable=artist, ax=ax, label="Correlation coefficient")
+fig.colorbar(
+    mappable=artist,
+    ax=ax,
+    label="Correlation coefficient",
+)
 # With origin='lower', row 0 is at the bottom, so an entry with
 # row > column appears above and left of the diagonal on the displayed
 # image: the first matrix fills the upper-left half and the second the
@@ -68,12 +72,32 @@ fig.colorbar(mappable=artist, ax=ax, label="Correlation coefficient")
 # matrix-index halves.
 ax.set_title(label="Upper-left: Measured maps\nLower-right: Released DES", fontsize=12)
 ax.set_xticks(
-    ticks=[0, 1, 2, 3],
-    labels=['44.8', '56.4', '71.0', '89.4'],
+    ticks=[
+        0,
+        1,
+        2,
+        3,
+    ],
+    labels=[
+        '44.8',
+        '56.4',
+        '71.0',
+        '89.4',
+    ],
     rotation=35,
     ha="right",
 )
-ax.set_yticks(ticks=[0, 1, 2, 3], labels=['44.8', '56.4', '71.0', '89.4'])
+ax.set_yticks(ticks=[
+    0,
+    1,
+    2,
+    3,
+], labels=[
+    '44.8',
+    '56.4',
+    '71.0',
+    '89.4',
+])
 ax.set_xlabel("Pair separation [arcmin]", fontsize=12)
 ax.set_ylabel("Pair separation [arcmin]", fontsize=12)
 ax.tick_params(axis="both", labelsize=11)

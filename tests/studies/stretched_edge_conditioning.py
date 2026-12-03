@@ -47,15 +47,37 @@ u = sys.modules[HARNESS_NAME]
 STRETCH = 10.106
 # Ordered (u, v) indices on the coarse shape axis; negative ones count
 # backward from the last node.
-SHAPE_INDICES = ((0, -1), (1, -2), (-2, 1), (-1, 0), (2, -2), (-2, 2))
+SHAPE_INDICES = (
+    (0, -1),
+    (1, -2),
+    (-2, 1),
+    (-1, 0),
+    (2, -2),
+    (-2, 2),
+)
 # Unequal ordered source bins, as in tests/data_vector/test_residual_scaling.py.
-SOURCE_BINS = (0, 1, 0)
+SOURCE_BINS = (
+    0,
+    1,
+    0,
+)
 # Intrinsic-alignment coefficients of test_residual_scaling.py.
-ALIGNMENT = {"a1": 0.4, "eta1": 0.2, "a2": 0.7, "eta2": -0.3, "bta": 0.6,
-             "ct": 0.2, "power_mode": 2}
+ALIGNMENT = {
+    "a1": 0.4,
+    "eta1": 0.2,
+    "a2": 0.7,
+    "eta2": -0.3,
+    "bta": 0.6,
+    "ct": 0.2,
+    "power_mode": 2,
+}
 
 
-def chart_coordinate(ratio, minimum, stretch):
+def chart_coordinate(
+    ratio,  # physical triangle side ratio to map onto the shape coordinate
+    minimum,  # smallest ratio in the bounded triangle-shape domain
+    stretch,  # stretch of the bounded triangle-shape interpolation coordinate
+):
     """The core's bounded-tanh chart, physics_grid_3pcf.c shape_to_coordinate."""
     import numpy as np
 
@@ -69,8 +91,12 @@ def chart_coordinate(ratio, minimum, stretch):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, required=True,
-                        help="new JSON record; an existing file is refused")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        required=True,
+        help="new JSON record; an existing file is refused",
+    )
     options = parser.parse_args()
     if options.output.exists():
         raise FileExistsError(f"{options.output} exists; choose a new file.")
@@ -86,11 +112,22 @@ def main():
     factory = compiled.production.PhysicsModel
     model = reference_physics_model(factory=factory, **u.physical_inputs())
     settings = u.compact_grid_settings(reference_mode=0)
-    settings.update(residual_scaling=1, prepare_multipoles=0, lmax=3,
-                    ell_min=0.001, ell_max=3.0e5, np=7, nshape=17,
-                    shape_stretch=STRETCH)
+    settings.update(
+        residual_scaling=1,
+        prepare_multipoles=0,
+        lmax=3,
+        ell_min=0.001,
+        ell_max=3.0e5,
+        np=7,
+        nshape=17,
+        shape_stretch=STRETCH,
+    )
     bins = np.asarray(SOURCE_BINS, dtype=np.int32)
-    grid = model.projection_grid(bins=bins, parameters=ALIGNMENT, settings=settings)
+    grid = model.projection_grid(
+        bins=bins,
+        parameters=ALIGNMENT,
+        settings=settings,
+    )
 
     # Original (coarse) knots: the dense table keeps every table_boost-th node.
     axes = grid.axes()
@@ -100,38 +137,80 @@ def main():
     middle_perimeter = perimeter[perimeter.size // 2]
     sides = []
     for first, second in SHAPE_INDICES:
-        fractions = [shape[first], shape[second], 1.0 - shape[first] - shape[second]]
+        fractions = [
+            shape[first],
+            shape[second],
+            1.0 - shape[first] - shape[second],
+        ]
         sides.append(middle_perimeter * np.asarray(fractions))
     sides = np.asarray(sides, dtype=np.float64)
 
-    def direct(triangles, parameters, component):
-        return model.projected(sides=triangles, bins=bins, parameters=parameters,
-                               component=component)
+    def direct(
+        triangles,  # triangle side lengths supplied to the direct projection
+        parameters,  # physical parameters supplied to the projected model
+        component,  # bispectrum or projected component to query
+    ):
+        return model.projected(
+            sides=triangles,
+            bins=bins,
+            parameters=parameters,
+            component=component,
+        )
 
-    gravity = dict(ALIGNMENT, a1=0.0, a2=0.0, bta=0.0, ct=0.0)
-    ggg = direct(sides, gravity, component=1)
+    gravity = dict(
+        ALIGNMENT,
+        a1=0.0,
+        a2=0.0,
+        bta=0.0,
+        ct=0.0,
+    )
+    ggg = direct(
+        sides,
+        gravity,
+        component=1,
+    )
     if not np.all(ggg > 0.0):
         raise ValueError(f"GGG must be positive at every triangle; got {ggg}.")
     prepared = grid.projected(sides=sides, component=2) / ggg
-    direct_residual = direct(sides, ALIGNMENT, component=2) / ggg
+    direct_residual = direct(
+        sides,
+        ALIGNMENT,
+        component=2,
+    ) / ggg
 
     # Chart roundoff: the coordinate of each reconstructed ratio against the
     # uniform coordinate of the knot it was built from.
-    uniform = np.linspace(-1.0, 1.0, shape.size)
+    uniform = np.linspace(
+        -1.0,
+        1.0,
+        shape.size,
+    )
     minimum = shape[0]
     first_ratio = sides[0, 1] / np.sum(sides[0])
-    first_offset = chart_coordinate(first_ratio, minimum, STRETCH) - uniform[-1]
+    first_offset = chart_coordinate(
+        first_ratio,
+        minimum,
+        STRETCH,
+    ) - uniform[-1]
     third_offsets = []
     for position, index in ((0, SHAPE_INDICES[2][0]), (1, SHAPE_INDICES[2][1])):
         ratio = sides[2, position] / np.sum(sides[2])
-        third_offsets.append(chart_coordinate(ratio, minimum, STRETCH) - uniform[index])
+        third_offsets.append(chart_coordinate(
+            ratio,
+            minimum,
+            STRETCH,
+        ) - uniform[index])
 
     # Move the first side of each triangle by one ulp.
     ulp_changes = []
     for row in range(len(sides)):
         moved = sides[row:row + 1].copy()
         moved[0, 0] = np.nextafter(moved[0, 0], np.inf)
-        change = direct(moved, ALIGNMENT, component=2)[0] / ggg[row]
+        change = direct(
+            moved,
+            ALIGNMENT,
+            component=2,
+        )[0] / ggg[row]
         ulp_changes.append(abs(change - direct_residual[row]))
 
     record = {
@@ -149,7 +228,11 @@ def main():
         "extension_sha256": hashlib.sha256(
             Path(compiled.__file__).read_bytes()).hexdigest(),
     }
-    options.output.write_text(json.dumps(record, indent=1, allow_nan=False) + "\n")
+    options.output.write_text(json.dumps(
+        record,
+        indent=1,
+        allow_nan=False,
+    ) + "\n")
     print(json.dumps(record, indent=1))
 
 

@@ -47,7 +47,10 @@ def zero_loglike(_self):
     return 0.0
 
 
-def synthetic_likelihood(h, rows):
+def synthetic_likelihood(
+    h,  # dimensionless Hubble parameter of the point
+    rows,  # {z: R_P array over the request grid}, the bfmt result format
+):
     """Build a likelihood object holding only what the R_P read uses.
 
     The object is created without Cobaya's initialization (object.__new__
@@ -66,14 +69,25 @@ def synthetic_likelihood(h, rows):
     )
 
     likelihood = object.__new__(_cosmolike_prototype_base)
-    likelihood.z_interp_2D = np.linspace(start=0.0, stop=3.1, num=5)
-    likelihood.log10k_interp_2D = np.linspace(start=-5.0, stop=3.0, num=256)
+    likelihood.z_interp_2D = np.linspace(
+        start=0.0,
+        stop=3.1,
+        num=5,
+    )
+    likelihood.log10k_interp_2D = np.linspace(
+        start=-5.0,
+        stop=3.0,
+        num=256,
+    )
     likelihood.h = h
     likelihood.provider = FixedResult(rows=rows)
     return likelihood
 
 
-def synthetic_rows(z, log10k):
+def synthetic_rows(
+    z,  # redshift values at which the field is requested
+    log10k,  # base-ten logarithms of the sampled matter wavenumbers
+):
     """Return a smooth suppression with a feature near k = 1/Mpc per redshift.
 
     Arguments:
@@ -88,7 +102,12 @@ def synthetic_rows(z, log10k):
     return rows
 
 
-@pytest.mark.parametrize("h", [0.55, 0.722, 0.91, 1.0])
+@pytest.mark.parametrize("h", [
+    0.55,
+    0.722,
+    0.91,
+    1.0,
+])
 def test_shifted_read_matches_numpy_interpolation(h):
     """The index-arithmetic read equals np.interp of ln R_P at log10(h k).
 
@@ -102,8 +121,16 @@ def test_shifted_read_matches_numpy_interpolation(h):
     Arguments:
       h = dimensionless Hubble parameter H0 / (100 km/s/Mpc).
     """
-    z = np.linspace(start=0.0, stop=3.1, num=5)
-    log10k = np.linspace(start=-5.0, stop=3.0, num=256)
+    z = np.linspace(
+        start=0.0,
+        stop=3.1,
+        num=5,
+    )
+    log10k = np.linspace(
+        start=-5.0,
+        stop=3.0,
+        num=256,
+    )
     rows = synthetic_rows(z=z, log10k=log10k)
     likelihood = synthetic_likelihood(h=h, rows=rows)
     actual = likelihood.baryon_suppression_table()
@@ -112,14 +139,30 @@ def test_shifted_read_matches_numpy_interpolation(h):
     # documented behaviour of the read on the largest scales.
     target = log10k + np.log10(h)
     for index in range(z.size):
-        expected = np.exp(np.interp(target, log10k, np.log(rows[z[index]])))
-        np.testing.assert_allclose(actual[index], expected, rtol=1.0e-13)
+        expected = np.exp(np.interp(
+            target,
+            log10k,
+            np.log(rows[z[index]]),
+        ))
+        np.testing.assert_allclose(
+            actual[index],
+            expected,
+            rtol=1.0e-13,
+        )
 
 
 def test_read_refuses_bad_bfmt_results():
     """Missing redshifts, wrong lengths, non-positive ratios and h > 1 stop."""
-    z = np.linspace(start=0.0, stop=3.1, num=5)
-    log10k = np.linspace(start=-5.0, stop=3.0, num=256)
+    z = np.linspace(
+        start=0.0,
+        stop=3.1,
+        num=5,
+    )
+    log10k = np.linspace(
+        start=-5.0,
+        stop=3.0,
+        num=256,
+    )
 
     rows = synthetic_rows(z=z, log10k=log10k)
     rows.pop(z[2])
@@ -147,22 +190,28 @@ def test_map3_rows_and_combined_feedback_are_refused():
     from cobaya.likelihoods.des_3pcf.joint_shear import joint_shear
 
     with pytest.raises(ValueError, match="80 Map3 rows"):
-        joint_shear(info={
-            "data_file": "des_y3_joint3_sim.dataset",
-            "external_baryon_suppression": True,
-        })
+        joint_shear(
+            info={
+                "data_file": "des_y3_joint3_sim.dataset",
+                "external_baryon_suppression": True,
+            },
+        )
     with pytest.raises(ValueError, match="both True"):
-        joint_shear(info={
-            "data_file": "des_y3_xi3_sim.dataset",
-            "external_baryon_suppression": True,
-            "external_baryon_response": True,
-        })
+        joint_shear(
+            info={
+                "data_file": "des_y3_xi3_sim.dataset",
+                "external_baryon_suppression": True,
+                "external_baryon_response": True,
+            },
+        )
 
     # The xi-only dataset keeps the 400 xi rows and cuts all 80 Map3 rows.
-    likelihood = joint_shear(info={
-        "data_file": "des_y3_xi3_sim.dataset",
-        "external_baryon_suppression": True,
-    })
+    likelihood = joint_shear(
+        info={
+            "data_file": "des_y3_xi3_sim.dataset",
+            "external_baryon_suppression": True,
+        },
+    )
     assert likelihood.map_indices.size == 80
 
 
@@ -230,7 +279,13 @@ def test_cobaya_read_agrees_with_direct_bfmt_request():
     direct["theory"].pop("bihalofit")
     cosmology = {}
     for name, value in point.items():
-        if name in ("omegam", "omegab", "H0", "ns", "As_1e9"):
+        if name in (
+            "omegam",
+            "omegab",
+            "H0",
+            "ns",
+            "As_1e9",
+        ):
             cosmology[name] = value
     for name in list(direct["params"]):
         if name.startswith("DES_"):

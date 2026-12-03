@@ -47,11 +47,23 @@ if HARNESS_NAME not in sys.modules:
 u = sys.modules[HARNESS_NAME]
 
 
-def prepared_grid(model, adapter, settings):
+def prepared_grid(
+    model,  # prepared physical model supplying the requested predictions
+    adapter,  # public interface to exercise (production or notebook)
+    settings,  # numerical settings used to prepare this calculation
+):
     """Prepare the same ordered TATT source triplet through either adapter."""
     arguments = {
-        "bins": np.asarray([0, 1, 0], dtype=np.int32),
-        "parameters": {"a1": 0.4, "a2": 0.7, "bta": 0.3},
+        "bins": np.asarray([
+            0,
+            1,
+            0,
+        ], dtype=np.int32),
+        "parameters": {
+            "a1": 0.4,
+            "a2": 0.7,
+            "bta": 0.3,
+        },
         "settings": settings,
     }
     if adapter == "notebook":
@@ -59,7 +71,11 @@ def prepared_grid(model, adapter, settings):
     return model.projection_grid(**arguments)
 
 
-def read_multipoles(grid, adapter, ell):
+def read_multipoles(
+    grid,  # prepared bispectrum projection grid used for interpolation
+    adapter,  # public interface to exercise (production or notebook)
+    ell,  # angular multipole values used by the calculation
+):
     """Read coefficients without changing the retained projection grid."""
     if adapter == "notebook":
         return grid.multipoles_notebook(ell=ell)
@@ -69,33 +85,81 @@ def read_multipoles(grid, adapter, ell):
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
 @pytest.mark.parametrize("reference_mode", [0, 1])
 def test_added_query_keeps_existing_multipoles(
-    physical_model, adapter, reference_mode
+    physical_model,  # owned model supplying power and the projected bispectrum
+    adapter,  # public interface to exercise (production or notebook)
+    reference_mode,  # selector for the reference interpolation used in the comparison
 ):
     """Appending one ell moves the third query from tail to vector lane."""
     settings = u.compact_grid_settings(reference_mode=reference_mode)
-    grid = prepared_grid(model=physical_model, adapter=adapter, settings=settings)
-    ell = np.asarray([130.0, 280.0, 610.0, 970.0])
-    three = read_multipoles(grid=grid, adapter=adapter, ell=ell[:3].copy())
-    four = read_multipoles(grid=grid, adapter=adapter, ell=ell)
-    u.assert_bits(actual=four[:, :3, :3], expected=three,
-                  context=f"{adapter}: added ell query")
+    grid = prepared_grid(
+        model=physical_model,
+        adapter=adapter,
+        settings=settings,
+    )
+    ell = np.asarray([
+        130.0,
+        280.0,
+        610.0,
+        970.0,
+    ])
+    three = read_multipoles(
+        grid=grid,
+        adapter=adapter,
+        ell=ell[:3].copy(),
+    )
+    four = read_multipoles(
+        grid=grid,
+        adapter=adapter,
+        ell=ell,
+    )
+    u.assert_bits(
+        actual=four[:, :3, :3],
+        expected=three,
+        context=f"{adapter}: added ell query",
+    )
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
 @pytest.mark.parametrize("reference_mode", [0, 1])
 def test_added_order_keeps_existing_multipoles(
-    physical_model, adapter, reference_mode
+    physical_model,  # owned model supplying power and the projected bispectrum
+    adapter,  # public interface to exercise (production or notebook)
+    reference_mode,  # selector for the reference interpolation used in the comparison
 ):
     """Preparing L=3 must not change the L=2 angular integral."""
     settings = u.compact_grid_settings(reference_mode=reference_mode)
     settings["lmax"] = 2
-    low = prepared_grid(model=physical_model, adapter=adapter, settings=settings)
+    low = prepared_grid(
+        model=physical_model,
+        adapter=adapter,
+        settings=settings,
+    )
     settings["lmax"] = 3
-    high = prepared_grid(model=physical_model, adapter=adapter, settings=settings)
+    high = prepared_grid(
+        model=physical_model,
+        adapter=adapter,
+        settings=settings,
+    )
     # Four requested nodes keep the interpolation reader entirely in SIMD,
     # isolating the scalar tail in the earlier Legendre preparation.
-    ell = np.asarray([130.0, 280.0, 610.0, 970.0])
-    low_values = read_multipoles(grid=low, adapter=adapter, ell=ell)
-    high_values = read_multipoles(grid=high, adapter=adapter, ell=ell)
-    u.assert_bits(actual=high_values[:3], expected=low_values,
-                  context=f"{adapter}: added Legendre order")
+    ell = np.asarray([
+        130.0,
+        280.0,
+        610.0,
+        970.0,
+    ])
+    low_values = read_multipoles(
+        grid=low,
+        adapter=adapter,
+        ell=ell,
+    )
+    high_values = read_multipoles(
+        grid=high,
+        adapter=adapter,
+        ell=ell,
+    )
+    u.assert_bits(
+        actual=high_values[:3],
+        expected=low_values,
+        context=f"{adapter}: added Legendre order",
+    )

@@ -37,7 +37,12 @@ ASYMMETRIC = np.array([[2.0, 1.5], [0.1, 2.0]])
 SYMMETRIC = np.array([[2.0, 0.8], [0.8, 2.0]])
 
 
-def init(compiled, data, covariance, compression=None):
+def init(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    data,  # measurement vector in joint survey row order
+    covariance,  # joint covariance in the same row order as the data
+    compression=None,  # optional linear map from survey rows to retained modes
+):
     """Install one small joint dataset with every row selected.
 
     Arguments:
@@ -57,11 +62,19 @@ def init(compiled, data, covariance, compression=None):
 
 @pytest.mark.parametrize("scale", [1.0, 1.0e-20])
 @pytest.mark.parametrize("transpose", [False, True])
-def test_asymmetric_covariance_is_refused_at_every_scale(compiled, scale, transpose):
+def test_asymmetric_covariance_is_refused_at_every_scale(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    scale,  # overall scaling applied to the trial covariance
+    transpose,  # whether to transpose the asymmetric test covariance
+):
     """Both orientations are refused, whatever the overall units."""
     matrix = scale * (ASYMMETRIC.T if transpose else ASYMMETRIC)
     with pytest.raises(ValueError, match="not symmetric"):
-        init(compiled, data=np.zeros(2), covariance=matrix)
+        init(
+            compiled,
+            data=np.zeros(2),
+            covariance=matrix,
+        )
 
 
 def test_asymmetric_small_block_is_refused(compiled):
@@ -69,14 +82,22 @@ def test_asymmetric_small_block_is_refused(compiled):
     matrix = np.eye(3)
     matrix[1:, 1:] = 1.0e-20 * ASYMMETRIC
     with pytest.raises(ValueError, match="not symmetric"):
-        init(compiled, data=np.zeros(3), covariance=matrix)
+        init(
+            compiled,
+            data=np.zeros(3),
+            covariance=matrix,
+        )
 
 
 def test_nonpositive_diagonal_is_refused(compiled):
     """A zero variance leaves the correlation scale undefined."""
     matrix = np.diag([1.0, 0.0])
     with pytest.raises(ValueError, match="positive diagonal"):
-        init(compiled, data=np.zeros(2), covariance=matrix)
+        init(
+            compiled,
+            data=np.zeros(2),
+            covariance=matrix,
+        )
 
 
 def test_chi2_is_unchanged_by_the_units_of_each_row(compiled):
@@ -92,13 +113,26 @@ def test_chi2_is_unchanged_by_the_units_of_each_row(compiled):
     covariance = 0.5 * (covariance + covariance.T)
     data = rng.standard_normal(4)
     prediction = rng.standard_normal(4)
-    init(compiled, data=data, covariance=covariance)
+    init(
+        compiled,
+        data=data,
+        covariance=covariance,
+    )
     reference = compiled.compute_joint_chi2(prediction=prediction)
 
     # Step 2: the same quantities in other units, row by row.
-    scales = np.array([1.0, 1.0e-6, 1.0e-12, 1.0e-20])
+    scales = np.array([
+        1.0,
+        1.0e-6,
+        1.0e-12,
+        1.0e-20,
+    ])
     scaled = scales[:, None] * covariance * scales[None, :]
-    init(compiled, data=scales * data, covariance=scaled)
+    init(
+        compiled,
+        data=scales * data,
+        covariance=scaled,
+    )
     value = compiled.compute_joint_chi2(prediction=scales * prediction)
     assert value == pytest.approx(reference, rel=1.0e-12)
 
@@ -106,11 +140,32 @@ def test_chi2_is_unchanged_by_the_units_of_each_row(compiled):
 def test_compressed_covariance_is_checked_and_used(compiled):
     """A compression with small rows works; a degenerate one is refused."""
     # Step 1: a symmetric covariance with one small row, and a compression.
-    covariance = np.diag([1.0, 1.0, 1.0e-20])
+    covariance = np.diag([
+        1.0,
+        1.0,
+        1.0e-20,
+    ])
     covariance[:2, :2] = SYMMETRIC
-    data = np.array([0.3, -0.2, 2.0e-10])
-    transform = np.array([[1.0, 0.5, 0.0], [0.0, 0.0, 1.0e10]])
-    init(compiled, data=data, covariance=covariance, compression=transform)
+    data = np.array([
+        0.3,
+        -0.2,
+        2.0e-10,
+    ])
+    transform = np.array([[
+        1.0,
+        0.5,
+        0.0,
+    ], [
+        0.0,
+        0.0,
+        1.0e10,
+    ]])
+    init(
+        compiled,
+        data=data,
+        covariance=covariance,
+        compression=transform,
+    )
 
     # Step 2: chi2 of the compressed vector, computed directly.
     prediction = np.zeros(3)
@@ -121,12 +176,29 @@ def test_compressed_covariance_is_checked_and_used(compiled):
     assert chi2 == pytest.approx(expected, rel=1.0e-12)
 
     # Step 3: a compression row of zeros leaves a zero variance.
-    degenerate = np.array([[1.0, 0.5, 0.0], [0.0, 0.0, 0.0]])
+    degenerate = np.array([[
+        1.0,
+        0.5,
+        0.0,
+    ], [
+        0.0,
+        0.0,
+        0.0,
+    ]])
     with pytest.raises(ValueError, match="positive diagonal"):
-        init(compiled, data=data, covariance=covariance, compression=degenerate)
+        init(
+            compiled,
+            data=data,
+            covariance=covariance,
+            compression=degenerate,
+        )
 
 
-def dataset_copy(directory, compression_file, mock_count):
+def dataset_copy(
+    directory,  # pytest tmp_path
+    compression_file,  # absolute path or "" for no compression
+    mock_count,  # finite-simulation count; 0 selects the Gaussian likelihood
+):
     """Write case 5's dataset with absolute input paths into directory.
 
     Arguments:
@@ -136,7 +208,11 @@ def dataset_copy(directory, compression_file, mock_count):
     Returns:
       the file name of the written dataset.
     """
-    absolute = ("data_file", "cov_file", "nz_source_file")
+    absolute = (
+        "data_file",
+        "cov_file",
+        "nz_source_file",
+    )
     lines = []
     for line in (PROJECT / "data/des_y3_joint5_sim.dataset").read_text().splitlines():
         key = line.split("=")[0].strip()
@@ -159,8 +235,16 @@ def test_production_likelihood_refuses_mock_trained_compression(tmp_path):
     # Step 1: the selected row labels, from the uncompressed dataset (with
     # the Gaussian likelihood: 480 rows and 796 mocks admit no normalized
     # finite-simulation density without compression).
-    plain = joint_shear(info={"path": str(tmp_path),
-                              "data_file": dataset_copy(tmp_path, "", 0)})
+    plain = joint_shear(
+        info={
+            "path": str(tmp_path),
+            "data_file": dataset_copy(
+                tmp_path,
+                "",
+                0,
+            ),
+        },
+    )
     labels = np.array(plain.rows.labels, copy=True)
     assert labels.size == 480
 
@@ -168,20 +252,47 @@ def test_production_likelihood_refuses_mock_trained_compression(tmp_path):
     archives = {}
     for independent in (True, False):
         path = tmp_path / f"compression_{str(independent).lower()}.npz"
-        np.savez(path, matrix=np.eye(480)[:80], input_labels=labels,
-                 output_labels=np.array([f"mode_{i}" for i in range(80)]),
-                 metadata=np.asarray(json.dumps(
-                     {"covariance_training_independent": independent})))
+        np.savez(
+            path,
+            matrix=np.eye(480)[:80],
+            input_labels=labels,
+            output_labels=np.array([f"mode_{i}" for i in range(80)]),
+            metadata=np.asarray(
+                json.dumps(
+                    {"covariance_training_independent": independent},
+                ),
+            ),
+        )
         archives[independent] = path
 
     # Step 3: an independent training is accepted; one on the mocks is refused.
-    accepted = joint_shear(info={
-        "path": str(tmp_path), "data_file": dataset_copy(tmp_path, archives[True], 796)})
+    accepted = joint_shear(
+        info={
+            "path": str(tmp_path),
+            "data_file": dataset_copy(
+                tmp_path,
+                archives[True],
+                796,
+            ),
+        },
+    )
     assert accepted.rows.values.size == 480
     with pytest.raises(ValueError, match="trained on the simulations"):
-        refused_file = dataset_copy(tmp_path, archives[False], 796)
+        refused_file = dataset_copy(
+            tmp_path,
+            archives[False],
+            796,
+        )
         joint_shear(info={"path": str(tmp_path), "data_file": refused_file})
 
     # Step 4: the Gaussian likelihood (mock_count = 0) makes no such assumption.
-    joint_shear(info={
-        "path": str(tmp_path), "data_file": dataset_copy(tmp_path, archives[False], 0)})
+    joint_shear(
+        info={
+            "path": str(tmp_path),
+            "data_file": dataset_copy(
+                tmp_path,
+                archives[False],
+                0,
+            ),
+        },
+    )

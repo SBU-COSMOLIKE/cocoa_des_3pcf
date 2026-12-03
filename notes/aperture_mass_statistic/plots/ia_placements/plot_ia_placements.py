@@ -42,7 +42,11 @@ matplotlib.rcParams['savefig.format'] = 'pdf'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-def assert_legend_clear(fig, ax, legend):
+def assert_legend_clear(
+    fig,  # Matplotlib figure containing the plotted panel
+    ax,  # plotted axes whose data must remain visible
+    legend,  # legend whose position is checked against the plotted data
+):
     """Stop if the legend box overlaps any drawn line or marker.
 
     The figure rules require this check in code: a legend must never
@@ -61,14 +65,23 @@ def assert_legend_clear(fig, ax, legend):
         if bool(np.any(inside)):
             raise RuntimeError(
                 'the legend overlaps a drawn curve; move the legend or '
-                'widen the axis range in this script')
+                'widen the axis range in this script',
+            )
 
 
 
 # One style per operator: Okabe-Ito colors with distinct markers, so
 # the categories separate without color.
-COLORS = ['#0072B2', '#E69F00', '#CC79A7']
-MARKERS = ['o', 's', 'D']
+COLORS = [
+    '#0072B2',
+    '#E69F00',
+    '#CC79A7',
+]
+MARKERS = [
+    'o',
+    's',
+    'D',
+]
 
 with open(os.path.join(HERE, 'data.json')) as stream:
     data = json.load(stream)
@@ -78,7 +91,11 @@ names = data['operator_names']                   # drawn operators
 values = np.asarray(data['ratio_to_gravity'])    # [noperator, 8], signed
 
 positions = np.arange(len(placements), dtype=float)
-offsets = np.linspace(-0.22, 0.22, len(names))
+offsets = np.linspace(
+    -0.22,
+    0.22,
+    len(names),
+)
 
 fig, ax = plt.subplots(figsize=(6.4, 4.0))
 for i, name in enumerate(names):
@@ -87,22 +104,42 @@ for i, name in enumerate(names):
         if value == 0.0:
             continue
         filled = value > 0.0
-        ax.plot([positions[j] + offsets[i]], [abs(value)],
-                marker=MARKERS[i], markersize=7, linestyle='none',
-                color=COLORS[i],
-                markerfacecolor=COLORS[i] if filled else 'none',
-                markeredgecolor=COLORS[i])
+        ax.plot(
+            [positions[j] + offsets[i]],
+            [abs(value)],
+            marker=MARKERS[i],
+            markersize=7,
+            linestyle='none',
+            color=COLORS[i],
+            markerfacecolor=COLORS[i] if filled else 'none',
+            markeredgecolor=COLORS[i],
+        )
     # One legend handle per operator, with the drawn (filled) marker.
-    ax.plot([], [], marker=MARKERS[i], markersize=7, linestyle='none',
-            color=COLORS[i], label=name)
+    ax.plot(
+        [],
+        [],
+        marker=MARKERS[i],
+        markersize=7,
+        linestyle='none',
+        color=COLORS[i],
+        label=name,
+    )
 ax.set_yscale('log')
 ax.set_xticks(positions)
 ax.set_xticklabels(placements)
 ax.set_xlabel('placement of the intrinsic legs')
 ax.set_ylabel(r'$|$operator$| \; / \;$ gravity-only')
-legend = ax.legend(frameon=False, fontsize=11, loc='upper right')
+legend = ax.legend(
+    frameon=False,
+    fontsize=11,
+    loc='upper right',
+)
 
-assert_legend_clear(fig, ax, legend)
+assert_legend_clear(
+    fig,
+    ax,
+    legend,
+)
 
 for extension in ('pdf', 'png'):
     fig.savefig(os.path.join(HERE, f'ia_placements.{extension}'),

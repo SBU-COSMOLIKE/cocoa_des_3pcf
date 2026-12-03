@@ -129,11 +129,18 @@ def test_matrix_is_symmetric_finite_and_positive(result):
     np.linalg.cholesky(covariance)
     smallest = np.linalg.eigvalsh(covariance)[0]
     assert smallest > 0.0, f"minimum eigenvalue {smallest}"
-    assert result["terms"].shape == (6, 400, 400)
+    assert result["terms"].shape == (
+        6,
+        400,
+        400,
+    )
     assert np.array_equal(np.sum(result["terms"], axis=0), covariance)
 
 
-def test_two_calls_are_byte_identical(evaluated, result):
+def test_two_calls_are_byte_identical(
+    evaluated,  # initialized likelihood and numerical settings of the first calculation
+    result,  # mean, covariance and terms saved from the first calculation
+):
     """A second call on the same likelihood returns the same bytes."""
     ci.set_omp_threads(n=THREADS)
     again = survey.compute(
@@ -142,7 +149,11 @@ def test_two_calls_are_byte_identical(evaluated, result):
         settings=evaluated["settings"],
         indices=xi_indices(likelihood=evaluated["likelihood"]),
     )
-    for name in ("covariance", "terms", "mean"):
+    for name in (
+        "covariance",
+        "terms",
+        "mean",
+    ):
         assert again[name].tobytes() == result[name].tobytes(), name
 
 
@@ -168,11 +179,31 @@ def test_xi_shape_noise_matches_the_white_noise_formula(evaluated):
     # same annulus of the cross pair (1,2), and a xi_- annulus of (4,4).
     # np.flatnonzero returns the indices where the condition holds.
     chosen = []
-    for kind, first, second in (("xip", 0, 0), ("xip", 0, 1), ("xim", 3, 3)):
+    for (
+        kind,
+        first,
+        second,
+    ) in (
+        (
+            "xip",
+            0,
+            0,
+        ),
+        (
+            "xip",
+            0,
+            1,
+        ),
+        (
+            "xim",
+            3,
+            3,
+        ),
+    ):
         match = np.flatnonzero(
             (rows.kind == kind)
             & (rows.bins[:, 0] == first)
-            & (rows.bins[:, 1] == second)
+            & (rows.bins[:, 1] == second),
         )
         chosen.append(int(match[0]))
     indices = np.asarray(chosen, dtype=np.int64)
@@ -180,12 +211,20 @@ def test_xi_shape_noise_matches_the_white_noise_formula(evaluated):
     # Gaussian diagonal at the three noise scalings.
     diagonal = {}
     ci.set_omp_threads(n=THREADS)
-    for scale in (1.0, 2.0, 4.0):
+    for scale in (
+        1.0,
+        2.0,
+        4.0,
+    ):
         settings = dict(evaluated["settings"])
         sigma = np.asarray(settings["sigma_e_component"]) * np.sqrt(scale)
         settings["sigma_e_component"] = sigma.tolist()
-        scaled = survey.compute(interface=ci, likelihood=likelihood,
-                                settings=settings, indices=indices)
+        scaled = survey.compute(
+            interface=ci,
+            likelihood=likelihood,
+            settings=settings,
+            indices=indices,
+        )
         diagonal[scale] = np.diag(scaled["terms"][0])
     noise_noise = (diagonal[4.0] - 3.0 * diagonal[2.0] + 2.0 * diagonal[1.0]) / 6.0
 
@@ -213,10 +252,17 @@ def test_xi_shape_noise_matches_the_white_noise_formula(evaluated):
     # rtol 1e-8: the three-run extraction subtracts numbers of similar
     # size, so it loses a few digits; a wrong area, density or annulus
     # normalization would change the result by order one.
-    np.testing.assert_allclose(actual=noise_noise, desired=expected, rtol=1.0e-8)
+    np.testing.assert_allclose(
+        actual=noise_noise,
+        desired=expected,
+        rtol=1.0e-8,
+    )
 
 
-def test_driver_refuses_an_existing_output(tmp_path, capsys):
+def test_driver_refuses_an_existing_output(
+    tmp_path,  # temporary directory owned by this test
+    capsys,  # pytest capture of the driver's diagnostic output
+):
     """The driver and save() refuse to replace a file without --overwrite.
 
     runpy.run_path executes the driver file without running main() (its
@@ -228,13 +274,23 @@ def test_driver_refuses_an_existing_output(tmp_path, capsys):
     existing.write_bytes(b"keep")
     namespace = runpy.run_path(str(DRIVER))
     with pytest.raises(SystemExit) as stopped:
-        namespace["main"](argv=[str(YAML), "--xi-only",
-                                "--output", str(existing)])
+        namespace["main"](argv=[
+            str(YAML),
+            "--xi-only",
+            "--output",
+            str(existing),
+        ])
     assert stopped.value.code == 2
     assert "exists" in capsys.readouterr().err
     with pytest.raises(FileExistsError):
-        survey.save(path=existing, result={}, settings={}, input_files={},
-                    save_terms=False, overwrite=False)
+        survey.save(
+            path=existing,
+            result={},
+            settings={},
+            input_files={},
+            save_terms=False,
+            overwrite=False,
+        )
     assert existing.read_bytes() == b"keep"
 
 
@@ -249,13 +305,28 @@ def test_adapter_refusals_name_the_value():
     massless = survey.configuration(neutrino_model="massless")
     single = survey.configuration(neutrino_model="single_fluid_effective_growth")
     with pytest.raises(ValueError, match="DES_M2 = 0.01"):
-        survey.check_point(settings=single, parameters={"DES_M2": 0.01, "mnu": 0.0},
-                           nbin=4)
+        survey.check_point(
+            settings=single,
+            parameters={"DES_M2": 0.01, "mnu": 0.0},
+            nbin=4,
+        )
     with pytest.raises(ValueError, match="mnu = 0.06 eV"):
-        survey.check_point(settings=massless, parameters={"mnu": 0.06}, nbin=4)
+        survey.check_point(
+            settings=massless,
+            parameters={"mnu": 0.06},
+            nbin=4,
+        )
     with pytest.raises(ValueError, match="mnu is missing"):
-        survey.check_point(settings=single, parameters={}, nbin=4)
-    survey.check_point(settings=single, parameters={"mnu": 0.06}, nbin=4)
+        survey.check_point(
+            settings=single,
+            parameters={},
+            nbin=4,
+        )
+    survey.check_point(
+        settings=single,
+        parameters={"mnu": 0.06},
+        nbin=4,
+    )
     with pytest.raises(ValueError, match="'shared'"):
         survey.check_theory(settings=single,
                             theory={"bihalofit": SharedVarianceBlock()})

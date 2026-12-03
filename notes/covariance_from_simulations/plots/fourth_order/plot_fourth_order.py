@@ -30,9 +30,24 @@ matplotlib.rcParams["figure.dpi"] = 90
 
 folder = Path(__file__).resolve().parent
 data = np.loadtxt(fname=folder / "data.txt")
-colors = ["#0072B2", "#E69F00", "#CC79A7", "#000000"]
-markers = ["o", "s", "^", "D"]
-labels = ["Wishart 2", "Wishart 4", "Distinct pairs 2", "Distinct pairs 4"]
+colors = [
+    "#0072B2",
+    "#E69F00",
+    "#CC79A7",
+    "#000000",
+]
+markers = [
+    "o",
+    "s",
+    "^",
+    "D",
+]
+labels = [
+    "Wishart 2",
+    "Wishart 4",
+    "Distinct pairs 2",
+    "Distinct pairs 4",
+]
 fig, axes = plt.subplots(
     nrows=1,
     ncols=2,
@@ -58,7 +73,11 @@ for method, label in enumerate(labels):
         linestyle="none",
         color=colors[method],
     )
-axes[0].axhline(y=0., color="gray", linestyle=":")
+axes[0].axhline(
+    y=0.,
+    color="gray",
+    linestyle=":",
+)
 axes[0].set_ylabel("Mean error in first diagonal entry")
 axes[0].set_title("Bars: twice the Monte Carlo standard error")
 legend = axes[0].legend(
@@ -74,7 +93,11 @@ axes[1].set_title("Scatter of individual 128-vector estimates")
 for ax in axes:
     ax.set_xticks(
         ticks=np.arange(3),
-        labels=["Gaussian", "Lognormal\n0.25", "Lognormal\n0.5"],
+        labels=[
+            "Gaussian",
+            "Lognormal\n0.25",
+            "Lognormal\n0.5",
+        ],
     )
 fig.canvas.draw()
 assert not legend.get_window_extent().overlaps(axes[0].get_window_extent())

@@ -132,10 +132,14 @@ def test_scenario_information_switches_power_only_feedback():
     information, point = example_information()
     scenario, options = catalog_entry(name="FLAMINGO")
     reference = wrapper.scenario_information(
-        information=information, scenario=None, theory_options=options,
+        information=information,
+        scenario=None,
+        theory_options=options,
     )
     changed = wrapper.scenario_information(
-        information=information, scenario=scenario, theory_options=options,
+        information=information,
+        scenario=scenario,
+        theory_options=options,
     )
     likelihood = changed["likelihood"][wrapper.LIKELIHOOD]
     assert likelihood["data_file"] == "des_y3_xi3_sim.dataset"
@@ -151,7 +155,9 @@ def test_scenario_information_switches_power_only_feedback():
     information["params"]["jet_frac_flamingo"] = 0.5
     with pytest.raises(ValueError, match="already a parameter"):
         wrapper.scenario_information(
-            information=information, scenario=scenario, theory_options=options,
+            information=information,
+            scenario=scenario,
+            theory_options=options,
         )
 
 
@@ -167,7 +173,9 @@ def test_failed_scenario_leaves_the_gravity_only_rows_exact():
     information, point = example_information()
     scenario, options = catalog_entry(name="BACCO")
     reference_info = wrapper.scenario_information(
-        information=information, scenario=None, theory_options=options,
+        information=information,
+        scenario=None,
+        theory_options=options,
     )
     reference = wrapper.evaluate_scenario(info=reference_info, point=point)
     first = reference["xi"].copy()
@@ -175,7 +183,9 @@ def test_failed_scenario_leaves_the_gravity_only_rows_exact():
     # A working scenario changes the shared native power...
     working = wrapper.evaluate_scenario(
         info=wrapper.scenario_information(
-            information=information, scenario=scenario, theory_options=options,
+            information=information,
+            scenario=scenario,
+            theory_options=options,
         ),
         point=point,
     )
@@ -188,7 +198,9 @@ def test_failed_scenario_leaves_the_gravity_only_rows_exact():
     with pytest.raises(RuntimeError):
         wrapper.evaluate_scenario(
             info=wrapper.scenario_information(
-                information=information, scenario=rejected, theory_options=options,
+                information=information,
+                scenario=rejected,
+                theory_options=options,
             ),
             point=point,
         )
@@ -217,8 +229,10 @@ def test_flamingo_tail_hold_changes_only_small_scales():
     for tail in (False, True):
         run = wrapper.evaluate_scenario(
             info=wrapper.scenario_information(
-                information=information, scenario=scenario,
-                theory_options=options, tail=tail,
+                information=information,
+                scenario=scenario,
+                theory_options=options,
+                tail=tail,
             ),
             point=point,
         )
@@ -236,15 +250,49 @@ def test_flamingo_tail_hold_changes_only_small_scales():
     above = k > 1.1 * wrapper.TAIL_PIVOT
     np.testing.assert_array_equal(responses[1][:, below], responses[0][:, below])
     held = responses[1][:, above]
-    np.testing.assert_allclose(held, held[:, :1] * np.ones_like(held), rtol=1.0e-14)
+    np.testing.assert_allclose(
+        held,
+        held[:, :1] * np.ones_like(held),
+        rtol=1.0e-14,
+    )
     assert not np.allclose(responses[1][:, above], responses[0][:, above])
 
 
-@pytest.mark.parametrize("sides", [
-    [[0.1, 0.1, 0.21]], [[0.1, 0.1, 0.2]], [[0.0, 1.0, 1.0]],
-    [[0.001, 0.1, 0.1]], [[1.0, 1.0, np.nan]],
-    [[0.1, 0.1, 0.2 - 1.0e-12]],  # Rounds to a degenerate float32 triangle.
-])
+@pytest.mark.parametrize(
+    "sides",
+    [
+        [[
+            0.1,
+            0.1,
+            0.21,
+        ]],
+        [[
+            0.1,
+            0.1,
+            0.2,
+        ]],
+        [[
+            0.0,
+            1.0,
+            1.0,
+        ]],
+        [[
+            0.001,
+            0.1,
+            0.1,
+        ]],
+        [[
+            1.0,
+            1.0,
+            np.nan,
+        ]],
+        [[
+            0.1,
+            0.1,
+            0.2 - 1.0e-12,
+        ]],  # Rounds to a degenerate float32 triangle.
+    ],
+)
 def test_bad_triangles_are_rejected_before_upstream_row_filter(sides):
     """Invalid or float32-degenerate triangles never reach BACCO's silent mask."""
     with pytest.raises(ValueError):
@@ -254,10 +302,32 @@ def test_bad_triangles_are_rejected_before_upstream_row_filter(sides):
 def test_triangle_row_order_survives_leg_sorting():
     """Sorting the three legs changes neither triangle count nor row identity."""
     actual = checked_bacco_triangles(
-        sides=[[0.3, 0.2, 0.25], [0.8, 1.0, 0.6]], k_range=[0.01785654, 17.655489],
+        sides=[[
+            0.3,
+            0.2,
+            0.25,
+        ], [
+            0.8,
+            1.0,
+            0.6,
+        ]],
+        k_range=[0.01785654, 17.655489],
     )
-    np.testing.assert_array_equal(actual, np.asarray([[0.2, 0.25, 0.3], [0.6, 0.8, 1.0]],
-                                                   dtype=np.float32))
+    np.testing.assert_array_equal(
+        actual,
+        np.asarray(
+            [[
+                0.2,
+                0.25,
+                0.3,
+            ], [
+                0.6,
+                0.8,
+                1.0,
+            ]],
+            dtype=np.float32,
+        ),
+    )
 
 
 @pytest.fixture(scope="module")
@@ -267,37 +337,108 @@ def bacco():
         installed_bacco_weights()
     except FileNotFoundError:
         pytest.skip("Cocoa's optional paired BACCO weights are not installed.")
-    return BaccoColdResponses(coordinates={
-        "omega_cold": 0.288, "omega_baryon": 0.0463, "sigma8_cold": 0.79,
-        "M_c": 14.0, "eta": -0.3, "beta": -0.22,
-        "M1_z0_cen": 10.5, "theta_inn": -0.86,
-    })
+    return BaccoColdResponses(
+        coordinates={
+            "omega_cold": 0.288,
+            "omega_baryon": 0.0463,
+            "sigma8_cold": 0.79,
+            "M_c": 14.0,
+            "eta": -0.3,
+            "beta": -0.22,
+            "M1_z0_cen": 10.5,
+            "theta_inn": -0.86,
+        },
+    )
 
 
 def test_paired_bacco_permutation_and_single_triangle(bacco):
     """Single/batched calls preserve calibrated responses under leg permutation."""
-    sides = np.asarray([[0.2, 0.3, 0.4], [1.0, 1.0, 1.0]])
-    power, bispectrum = bacco.evaluate(z=0.5, k=[0.2, 1.0], sides=sides)
-    other_p, other_b = bacco.evaluate(z=0.5, k=[0.2, 1.0], sides=sides[:, ::-1])
+    sides = np.asarray([[
+        0.2,
+        0.3,
+        0.4,
+    ], [
+        1.0,
+        1.0,
+        1.0,
+    ]])
+    power, bispectrum = bacco.evaluate(
+        z=0.5,
+        k=[0.2, 1.0],
+        sides=sides,
+    )
+    other_p, other_b = bacco.evaluate(
+        z=0.5,
+        k=[0.2, 1.0],
+        sides=sides[:, ::-1],
+    )
     np.testing.assert_array_equal(power, other_p)
     np.testing.assert_array_equal(bispectrum, other_b)
-    one_p, one_b = bacco.evaluate(z=0.5, k=[0.2], sides=sides[:1])
+    one_p, one_b = bacco.evaluate(
+        z=0.5,
+        k=[0.2],
+        sides=sides[:1],
+    )
     # Upstream neural-network arithmetic is float32 and changes matrix size
     # between these calls. Test agreement well below its percent calibration.
-    np.testing.assert_allclose(one_p, power[:1], rtol=3.0e-6)
-    np.testing.assert_allclose(one_b, bispectrum[:1], rtol=3.0e-6)
+    np.testing.assert_allclose(
+        one_p,
+        power[:1],
+        rtol=3.0e-6,
+    )
+    np.testing.assert_allclose(
+        one_b,
+        bispectrum[:1],
+        rtol=3.0e-6,
+    )
     assert np.all(bispectrum > 0.0)
 
 
-@pytest.mark.parametrize("z,k,sides", [
-    (3.1, [0.2], [[0.2, 0.3, 0.4]]),
-    (0.5, [100.0], [[0.2, 0.3, 0.4]]),
-    (0.5, [0.2], [[0.001, 0.3, 0.3]]),
-])
-def test_paired_bacco_has_no_implicit_extrapolation(bacco, z, k, sides):
+@pytest.mark.parametrize(
+    "z,k,sides",
+    [
+        (
+            3.1,
+            [0.2],
+            [[
+                0.2,
+                0.3,
+                0.4,
+            ]],
+        ),
+        (
+            0.5,
+            [100.0],
+            [[
+                0.2,
+                0.3,
+                0.4,
+            ]],
+        ),
+        (
+            0.5,
+            [0.2],
+            [[
+                0.001,
+                0.3,
+                0.3,
+            ]],
+        ),
+    ],
+)
+def test_paired_bacco_has_no_implicit_extrapolation(
+    bacco,  # prepared paired BACCO feedback model
+    z,  # redshift values at which the field is requested
+    k,  # wavenumbers at which the power is requested
+    sides,  # side lengths of the triangles to evaluate
+):
     """A diagnostic refuses unsupported redshift, power k or triangle sides."""
     with pytest.raises(ValueError):
-        bacco.evaluate(z=z, k=k, sides=sides)
+        bacco.evaluate(
+            z=z,
+            k=k,
+            sides=sides,
+        )
 
 
 def test_figure_labels_check_connecting_segments():
@@ -306,8 +447,18 @@ def test_figure_labels_check_connecting_segments():
 
     plots = importlib.import_module("cosmolike_notebook_utils.3pcf")
     figure, axis = plt.subplots()
-    axis.plot([0.0, 1.0], [0.0, 1.0], marker="o")
-    label = axis.text(0.5, 0.5, "triangle response", ha="center", va="center")
+    axis.plot(
+        [0.0, 1.0],
+        [0.0, 1.0],
+        marker="o",
+    )
+    label = axis.text(
+        0.5,
+        0.5,
+        "triangle response",
+        ha="center",
+        va="center",
+    )
     with pytest.raises(ValueError, match="touches a plotted line"):
         plots.check_figure_labels(figure=figure)
     label.set_position((0.2, 0.8))
@@ -321,12 +472,29 @@ def test_figure_labels_ignore_undrawn_connections_and_clipped_segments():
 
     plots = importlib.import_module("cosmolike_notebook_utils.3pcf")
     figure, axis = plt.subplots()
-    axis.plot([0.0, 1.0], [0.0, 1.0], marker="o", linestyle="None")
-    axis.text(0.5, 0.5, "no connecting line", ha="center", va="center")
+    axis.plot(
+        [0.0, 1.0],
+        [0.0, 1.0],
+        marker="o",
+        linestyle="None",
+    )
+    axis.text(
+        0.5,
+        0.5,
+        "no connecting line",
+        ha="center",
+        va="center",
+    )
     plots.check_figure_labels(figure=figure)
     axis.plot([0.5, 0.5], [1.2, 2.0])
     axis.set_xlim(0.0, 1.0)
     axis.set_ylim(0.0, 1.0)
-    axis.text(0.5, 1.3, "clipped away", ha="center", va="center")
+    axis.text(
+        0.5,
+        1.3,
+        "clipped away",
+        ha="center",
+        va="center",
+    )
     plots.check_figure_labels(figure=figure)
     plt.close(figure)

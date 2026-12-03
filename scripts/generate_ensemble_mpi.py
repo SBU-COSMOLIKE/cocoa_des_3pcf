@@ -57,7 +57,11 @@ is the submission file.
 import os
 # One thread in every BLAS library: parallelism belongs to the MPI ranks
 # and the native transform threads, not to nested linear-algebra pools.
-for name in ('OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS'):
+for name in (
+    'OPENBLAS_NUM_THREADS',
+    'MKL_NUM_THREADS',
+    'VECLIB_MAXIMUM_THREADS',
+):
     os.environ[name] = '1'
 import argparse
 from functools import partial
@@ -91,27 +95,27 @@ def map_file_bytes(pixel_count):
 
 
 def generate_one(
-    path,
-    seed,
-    record,
-    data,
-    indices,
-    geometry,
-    ell,
-    factor,
-    nodes,
-    weights,
-    roots,
-    variance,
-    first,
-    second,
-    workers,
-    precision="float64",
-    point_device="cpu",
-    diagnostics=None,
-    point_batch=1,
-    gpu_sht=None,
-    gpu_pipeline=False,
+    path,  # destination of the realization's saved map
+    seed,  # random seed assigned to this map
+    record,  # calibration metadata for the map generator
+    data,  # calibration arrays for spectra, field transforms and shape noise
+    indices,  # indices of the retained survey footprint pixels
+    geometry,  # HEALPix ring geometry for the spherical harmonic transforms
+    ell,  # angular multipole values used by the calculation
+    factor,  # harmonic conversion factor from convergence to E-mode shear
+    nodes,  # nodes for Gaussian quadrature over the latent normal field
+    weights,  # quadrature weights for the latent normal field
+    roots,  # covariance square root at each harmonic degree for the source bins
+    variance,  # variance of the latent field in each source bin
+    first,  # aperture weights applied to the first shear component
+    second,  # aperture weights applied to the second shear component
+    workers,  # native transform threads
+    precision="float64",  # floating-point precision for the map and harmonic arrays
+    point_device="cpu",  # device used for the pointwise field transformation
+    diagnostics=None,  # optional list that receives per-bin stage timings
+    point_batch=1,  # number of source maps transformed together on the selected device
+    gpu_sht=None,  # GPU harmonic transform, or None on a CPU worker
+    gpu_pipeline=False,  # whether CPU shear synthesis may overlap scalar GPU work
 ):
     """Generate one seed, atomically save float32, and measure decoded pixels.
 
@@ -159,10 +163,15 @@ def generate_one(
         # A completed file may precede its journal row if the
         # process stopped between the atomic save and flush.
         shear_maps = np.load(file=path).astype(np.float64)
-        if shear_maps.shape != (4, 2, len(indices)):
+        if shear_maps.shape != (
+            4,
+            2,
+            len(indices),
+        ):
             raise ValueError(
                 f'Unexpected saved map shape {shear_maps.shape} in {path}, expected '
-                f'{(4, 2, len(indices))}; delete the damaged file and resume.')
+                f'{(4, 2, len(indices))}; delete the damaged file and resume.',
+            )
     elif gpu_sht is not None:
         from gpu_map_generation import generate_gpu_map
         shear_maps, gpu_diagnostics = generate_gpu_map(
@@ -186,24 +195,35 @@ def generate_one(
         white = rng.normal(size=(len(ell), 4))
         white = (white+1j*rng.normal(size=white.shape))/np.sqrt(2.)
         white[:record['lmax']+1] = np.sqrt(2.)*white[:record['lmax']+1].real
-        alms = np.einsum('nij,nj->ni', roots[ell], white).T
+        alms = np.einsum(
+            'nij,nj->ni',
+            roots[ell],
+            white,
+        ).T
         if precision == "float32":
             alms = alms.astype(np.complex64)
-        shear_maps = np.empty((4, 2, len(indices)))
+        shear_maps = np.empty((
+            4,
+            2,
+            len(indices),
+        ))
         if point_batch == 4:
             # Batch the four source-bin sky fields into one GPU submission.
             # CPU transforms produce these fields first. Separate MPI workers
             # can still do CPU transforms while this rank uses the GPU.
             batch_start = time.monotonic()
-            gaussian_batch = np.stack([
-                ducc0.sht.synthesis(
-                    alm=alms[source:source+1],
-                    spin=0,
-                    lmax=record['lmax'],
-                    nthreads=workers,
-                    **geometry,
-                ) for source in range(4)
-            ])
+            gaussian_batch = np.stack(
+                [
+                    ducc0.sht.synthesis(
+                        alm=alms[source:source+1],
+                        spin=0,
+                        lmax=record['lmax'],
+                        nthreads=workers,
+                        **geometry,
+                    )
+                    for source in range(4)
+                ],
+            )
             batch_synthesis_end = time.monotonic()
             means = []
             normalizations = []
@@ -229,8 +249,9 @@ def generate_one(
                 amplitude = mx.array(np.sqrt(variance).astype(np.float32)[:, None, None])
                 value = (mx.exp(a1*g-a1*a1/2.)+b*g)*mx.exp(
                     (a2-a1)/transition*mx.logaddexp(
-                        mx.array(0., dtype=mx.float32), transition*(g-x0),
-                    )
+                        mx.array(0., dtype=mx.float32),
+                        transition*(g-x0),
+                    ),
                 )
                 kappa_gpu = amplitude*(value-mean)/norm
                 mx.eval(kappa_gpu)
@@ -271,7 +292,13 @@ def generate_one(
                     mean = weights @ values
                     normalization = np.sqrt(weights @ (values-mean)**2)
                     amplitude = np.float32(np.sqrt(variance[source]))
-                    a1, a2, b, x0, transition = data['parameters'][source].astype(
+                    (
+                        a1,
+                        a2,
+                        b,
+                        x0,
+                        transition,
+                    ) = data['parameters'][source].astype(
                         np.float32,
                     )
                     if point_device == "cpu":
@@ -287,11 +314,11 @@ def generate_one(
                             g = mx.array(gaussian)
                             value = (mx.exp(float(a1)*g-float(a1*a1/2.))
                                      + float(b)*g)*mx.exp(
-                                float((a2-a1)/transition)*mx.logaddexp(
-                                    mx.array(0., dtype=mx.float32),
-                                    float(transition)*(g-float(x0)),
-                                )
-                            )
+                                         float((a2-a1)/transition)*mx.logaddexp(
+                                             mx.array(0., dtype=mx.float32),
+                                             float(transition)*(g-float(x0)),
+                                         ),
+                                     )
                             kappa_gpu = float(amplitude)*(
                                 value-float(np.float32(mean))
                             )/float(np.float32(normalization))
@@ -322,11 +349,19 @@ def generate_one(
             )[:, indices]
             shear_end = time.monotonic()
             if diagnostics is not None:
-                diagnostics.append([
-                    source, synthesis_end-stage_start, point_end-synthesis_end,
-                    solve_end-solve_start, shear_end-solve_end, result[1],
-                    result[2], result[3], result[4],
-                ])
+                diagnostics.append(
+                    [
+                        source,
+                        synthesis_end-stage_start,
+                        point_end-synthesis_end,
+                        solve_end-solve_start,
+                        shear_end-solve_end,
+                        result[1],
+                        result[2],
+                        result[3],
+                        result[4],
+                    ],
+                )
             shear[1] *= record['second_component_sign_for_ducc']
             shear += data['noise_sigma'][source]*rng.normal(size=shear.shape)
             shear_maps[source] = shear
@@ -345,16 +380,30 @@ def generate_one(
         temporary.replace(path)
         shear_maps = stored_maps.astype(np.float64)
     aperture = first @ shear_maps[:, 0].T + second @ shear_maps[:, 1].T
-    aperture = aperture.T.reshape(4, 2, 64)
-    values = np.concatenate([
-        (aperture**2).mean(axis=2).ravel(),
-        (aperture**3).mean(axis=2).ravel(),
-    ])
+    aperture = aperture.T.reshape(
+        4,
+        2,
+        64,
+    )
+    values = np.concatenate(
+        [
+            (aperture**2).mean(axis=2).ravel(),
+            (aperture**3).mean(axis=2).ravel(),
+        ],
+    )
     elapsed = time.monotonic()-made
-    return made-started, elapsed, values
+    return (
+        made-started,
+        elapsed,
+        values,
+    )
 
 
-def arithmetic_label(path, args, gpu_sht):
+def arithmetic_label(
+    path,  # the map's output file; an existing file is kept, not remade
+    args,  # the parsed command options (precision, devices, batching)
+    gpu_sht,  # GPU harmonic transform, or None on a CPU worker
+):
     """Name the numerical route that produced (or preserved) one map.
 
     The label goes into arithmetic_workers.txt, one line per map, so a
@@ -380,7 +429,10 @@ def arithmetic_label(path, args, gpu_sht):
     return f'{args.point_device}_{args.precision}_batch{args.point_batch}'
 
 
-def parse_options(argv, size):
+def parse_options(
+    argv,  # the options (None reads sys.argv)
+    size,  # the number of MPI ranks
+):
     """Parse and check the command line for a run with size MPI ranks.
 
     Arguments:
@@ -393,26 +445,57 @@ def parse_options(argv, size):
       invalid option combinations.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--threads', type=int, default=4,
-                        help='Native transform threads per generating rank.')
-    parser.add_argument('--nside', type=int, default=None,
-                        help='Pixel NSIDE; defaults to the frozen calibration '
-                             'resolution.')
-    parser.add_argument('--calibration-dir', type=Path, default=OUTPUT,
-                        help='Folder containing the frozen calibration.yaml and '
-                             'calibration.npz.')
-    parser.add_argument('--indices-file', type=Path, default=None,
-                        help='RING footprint IDs at the calibration NSIDE.')
-    parser.add_argument('--limit', type=int, default=None,
-                        help='Stop after this many maps, comparison first; '
-                             'defaults to both group sizes.')
-    parser.add_argument('--comparison-count', type=int, default=10000,
-                        help='Target number of comparison maps.')
-    parser.add_argument('--validation-count', type=int, default=5000,
-                        help='Target number of validation maps.')
-    parser.add_argument('--output', type=Path,
-                        default=PROJECT / 'chains/gptg_ensemble_15000',
-                        help='Ensemble output folder.')
+    parser.add_argument(
+        '--threads',
+        type=int,
+        default=4,
+        help='Native transform threads per generating rank.',
+    )
+    parser.add_argument(
+        '--nside',
+        type=int,
+        default=None,
+        help='Pixel NSIDE; defaults to the frozen calibration '
+             'resolution.',
+    )
+    parser.add_argument(
+        '--calibration-dir',
+        type=Path,
+        default=OUTPUT,
+        help='Folder containing the frozen calibration.yaml and '
+             'calibration.npz.',
+    )
+    parser.add_argument(
+        '--indices-file',
+        type=Path,
+        default=None,
+        help='RING footprint IDs at the calibration NSIDE.',
+    )
+    parser.add_argument(
+        '--limit',
+        type=int,
+        default=None,
+        help='Stop after this many maps, comparison first; '
+             'defaults to both group sizes.',
+    )
+    parser.add_argument(
+        '--comparison-count',
+        type=int,
+        default=10000,
+        help='Target number of comparison maps.',
+    )
+    parser.add_argument(
+        '--validation-count',
+        type=int,
+        default=5000,
+        help='Target number of validation maps.',
+    )
+    parser.add_argument(
+        '--output',
+        type=Path,
+        default=PROJECT / 'chains/gptg_ensemble_15000',
+        help='Ensemble output folder.',
+    )
     parser.add_argument(
         '--precision',
         choices=('float64', 'float32'),
@@ -435,13 +518,20 @@ def parse_options(argv, size):
     parser.add_argument(
         '--gpu-workers',
         type=int,
-        choices=(0, 1, 2),
+        choices=(
+            0,
+            1,
+            2,
+        ),
         default=0,
         help='Number of workers using Metal scalar SHT/solve and CPU shear synthesis.',
     )
-    parser.add_argument('--gpu-pipeline', action='store_true',
-                        help='Overlap GPU scalar work with CPU shear for the '
-                             'previous bin.')
+    parser.add_argument(
+        '--gpu-pipeline',
+        action='store_true',
+        help='Overlap GPU scalar work with CPU shear for the '
+             'previous bin.',
+    )
     args = parser.parse_args(argv)
     if args.gpu_pipeline and not args.gpu_workers:
         parser.error('--gpu-pipeline requires a GPU worker')
@@ -458,18 +548,24 @@ def parse_options(argv, size):
         raise ValueError(
             f'Got comparison count {args.comparison_count} and validation count '
             f'{args.validation_count}; use a positive comparison count and a '
-            'nonnegative validation count.')
+            'nonnegative validation count.',
+        )
     if args.threads < 1 or not 1 <= args.limit <= total:
         raise ValueError(
             f'Got --threads {args.threads} and --limit {args.limit}; use positive '
-            f'threads and a limit between 1 and the group total {total}.')
+            f'threads and a limit between 1 and the group total {total}.',
+        )
     generation_workers = max(1, size-1)
     if args.gpu_workers > generation_workers:
         parser.error('--gpu-workers must not exceed the number of generation ranks')
     return args
 
 
-def prepare_output(comm, args, rank):
+def prepare_output(
+    comm,  # MPI communicator shared by the coordinator and workers
+    args,  # parsed command-line options for this run
+    rank,  # this process's MPI rank
+):
     """Copy the calibration, build the geometry and refuse a changed ensemble.
 
     Every rank builds the same footprint and transform tables. Rank zero
@@ -513,7 +609,14 @@ def prepare_output(comm, args, rank):
         if not source_indices.exists():
             source_indices = PROJECT / 'chains/rafael/maps_cov_512_v2' / index_file
     input_indices = np.load(source_indices, allow_pickle=False)
-    indices, geometry, ell, factor, nodes, weights = setup(
+    (
+        indices,
+        geometry,
+        ell,
+        factor,
+        nodes,
+        weights,
+    ) = setup(
         lmax=record['lmax'],
         nside=nside,
         indices=input_indices,
@@ -529,19 +632,22 @@ def prepare_output(comm, args, rank):
         if previous_nside != nside:
             raise ValueError(
                 f'NSIDE changed from {previous_nside} to {nside}; use a separate '
-                'output ensemble.')
+                'output ensemble.',
+            )
         previous_lmax = previous.get('lmax', record['lmax'])
         if previous_lmax != record['lmax']:
             raise ValueError(
                 f'Harmonic cutoff changed from {previous_lmax} to {record["lmax"]}; '
-                'use a separate ensemble.')
+                'use a separate ensemble.',
+            )
     if (folder / index_name).exists():
         saved_indices = np.load(folder / index_name)
         if not np.array_equal(saved_indices, indices):
             raise ValueError(
                 f'{folder / index_name} holds {len(saved_indices)} pixels that '
                 f'differ from the {len(indices)} footprint pixels of this run; '
-                'use a separate output ensemble.')
+                'use a separate output ensemble.',
+            )
     fit_hash = hashlib.sha256((folder / 'calibration.npz').read_bytes()).hexdigest()
     return SimpleNamespace(
         folder=folder,
@@ -560,7 +666,12 @@ def prepare_output(comm, args, rank):
     )
 
 
-def prepare_generator(args, ensemble, rank, size):
+def prepare_generator(
+    args,  # parsed command-line options for this run
+    ensemble,  # prepared calibration and output information for the map ensemble
+    rank,  # MPI rank of the current process
+    size,  # total number of MPI ranks in the run
+):
     """Load the calibration arrays and bind them into one map generator.
 
     Arguments:
@@ -577,9 +688,20 @@ def prepare_generator(args, ensemble, rank, size):
     with np.load(ensemble.folder / 'calibration.npz') as saved:
         data = {name: saved[name] for name in saved.files}
     data['noise_sigma'] = data['noise_sigma']*ensemble.noise_scale
-    first, second, centers = aperture_weights(indices=ensemble.indices,
-                                              nside=ensemble.nside)
-    latent, variance, repair, diagonal = gaussian_spectra(
+    (
+        first,
+        second,
+        centers,
+    ) = aperture_weights(
+        indices=ensemble.indices,
+        nside=ensemble.nside,
+    )
+    (
+        latent,
+        variance,
+        repair,
+        diagonal,
+    ) = gaussian_spectra(
         cl=data['cl_target'],
         parameters=data['parameters'],
         nodes=ensemble.nodes,
@@ -620,7 +742,12 @@ def prepare_generator(args, ensemble, rank, size):
     return generate, gpu_sht
 
 
-def replay_journal(folder, group, seed_start, bytes_per_map):
+def replay_journal(
+    folder,  # the ensemble output folder
+    group,  # 'comparison' or 'validation'
+    seed_start,  # the group's first seed; map n must carry seed_start+n
+    bytes_per_map,  # exact file size of one saved float32 map
+):
     """Read one group's journal and return the map numbers already done.
 
     Each journal line is one finished map: number, seed, two timings and
@@ -653,22 +780,29 @@ def replay_journal(folder, group, seed_start, bytes_per_map):
             raise ValueError(
                 f'{journal}: a row has {len(columns)} columns, expected 20 '
                 '(number, seed, two timings, 16 moments); the journal is '
-                'damaged - do not resume into this folder.')
+                'damaged - do not resume into this folder.',
+            )
         number = int(columns[0])
         if number in done or int(columns[1]) != seed_start + number:
             raise ValueError(
                 f'{journal}: map {number} is duplicated or carries seed '
-                f'{columns[1]} instead of {seed_start + number}.')
+                f'{columns[1]} instead of {seed_start + number}.',
+            )
         path = folder / group / f'GPTG_DES_{number:06d}.npy'
         if not path.exists() or path.stat().st_size != bytes_per_map:
             raise ValueError(
                 f'{path}: journaled map absent or not {bytes_per_map} '
-                'bytes; restore the file or use a fresh ensemble folder.')
+                'bytes; restore the file or use a fresh ensemble folder.',
+            )
         done.add(number)
     return done
 
 
-def read_journals(folder, args, bytes_per_map):
+def read_journals(
+    folder,  # directory containing the saved maps and their progress records
+    args,  # parsed command-line options for this run
+    bytes_per_map,  # exact file size of one saved map
+):
     """List the missing maps of both groups and open their journals.
 
     Arguments:
@@ -680,33 +814,69 @@ def read_journals(folder, args, bytes_per_map):
       completed = the number already journaled within --limit; streams =
       {group: its journal opened for appending, line buffered}.
     """
-    groups = [('comparison', args.comparison_count, COMPARISON_SEED_START),
-              ('validation', args.validation_count, VALIDATION_SEED_START)]
+    groups = [
+        (
+            'comparison',
+            args.comparison_count,
+            COMPARISON_SEED_START,
+        ),
+        (
+            'validation',
+            args.validation_count,
+            VALIDATION_SEED_START,
+        ),
+    ]
     pending = []
     streams = {}
     completed = 0
     # offset = the number of maps of the groups before this one; --limit
     # counts the comparison group first.
     offset = 0
-    for group, count, seed_start in groups:
+    for (
+        group,
+        count,
+        seed_start,
+    ) in groups:
         (folder / group).mkdir(exist_ok=True)
-        done = replay_journal(folder, group, seed_start, bytes_per_map)
+        done = replay_journal(
+            folder,
+            group,
+            seed_start,
+            bytes_per_map,
+        )
         wanted = min(count, max(0, args.limit-offset))
         for number in range(wanted):
             if number in done:
                 completed += 1
             else:
-                pending.append((group, number, seed_start+number))
+                pending.append((
+                    group,
+                    number,
+                    seed_start+number,
+                ))
         journal = folder / f'{group}_measurements.txt'
         streams[group] = journal.open('a', buffering=1)
         if journal.stat().st_size == 0:
-            streams[group].write('# number seed generation_seconds '
-                                 'save_measure_seconds moment2[8] moment3[8]\n')
+            streams[group].write(
+                '# number seed generation_seconds '
+                'save_measure_seconds moment2[8] moment3[8]\n',
+            )
         offset += count
-    return pending, completed, streams
+    return (
+        pending,
+        completed,
+        streams,
+    )
 
 
-def write_manifest(args, ensemble, metadata, pending, completed, size):
+def write_manifest(
+    args,  # parsed command-line options for this run
+    ensemble,  # prepared calibration and output information for the map ensemble
+    metadata,  # the previous ensemble.yaml contents ({} for a new folder)
+    pending,  # maps still awaiting generation or recovery
+    completed,  # number of maps already recorded in the journals
+    size,  # the number of MPI ranks
+):
     """Record this launch in ensemble.yaml and worker_history.txt.
 
     A change of numerical settings is appended to arithmetic_history;
@@ -741,30 +911,44 @@ def write_manifest(args, ensemble, metadata, pending, completed, size):
         # changes. Existing maps, including completed but unjournaled
         # saves, are never regenerated under the new arithmetic.
         kept = []
-        for group, number, seed in pending:
+        for (
+            group,
+            number,
+            seed,
+        ) in pending:
             name = f'{group}/GPTG_DES_{number:06d}.npy'
             if (folder / name).exists():
                 kept.append(name)
-        metadata.setdefault('arithmetic_history', []).append({
-            'after_journaled_maps': completed,
-            'previous': previous_arithmetic,
-            'next': next_arithmetic,
-            'existing_unjournaled_maps_kept': kept,
-        })
-    metadata.update(calibration_sha256=ensemble.fit_hash, mpi_ranks=size,
-                    generation_workers=generation_workers,
-                    workers_per_rank=args.threads,
-                    gpu_workers=args.gpu_workers,
-                    gpu_pipeline=args.gpu_pipeline,
-                    blas_workers=1, map_dtype='float32',
-                    compute_precision=args.precision,
-                    point_device=args.point_device,
-                    point_batch=args.point_batch,
-                    map_shape=[4, 2, len(ensemble.indices)],
-                    comparison_count=args.comparison_count,
-                    validation_count=args.validation_count,
-                    comparison_seed_start=COMPARISON_SEED_START,
-                    validation_seed_start=VALIDATION_SEED_START)
+        metadata.setdefault('arithmetic_history', []).append(
+            {
+                'after_journaled_maps': completed,
+                'previous': previous_arithmetic,
+                'next': next_arithmetic,
+                'existing_unjournaled_maps_kept': kept,
+            },
+        )
+    metadata.update(
+        calibration_sha256=ensemble.fit_hash,
+        mpi_ranks=size,
+        generation_workers=generation_workers,
+        workers_per_rank=args.threads,
+        gpu_workers=args.gpu_workers,
+        gpu_pipeline=args.gpu_pipeline,
+        blas_workers=1,
+        map_dtype='float32',
+        compute_precision=args.precision,
+        point_device=args.point_device,
+        point_batch=args.point_batch,
+        map_shape=[
+            4,
+            2,
+            len(ensemble.indices),
+        ],
+        comparison_count=args.comparison_count,
+        validation_count=args.validation_count,
+        comparison_seed_start=COMPARISON_SEED_START,
+        validation_seed_start=VALIDATION_SEED_START,
+    )
     if ensemble.nside == ensemble.calibration_nside:
         resolution_scope = 'original fitted resolution'
     else:
@@ -793,11 +977,19 @@ def write_manifest(args, ensemble, metadata, pending, completed, size):
             f'MPI resume after {completed} journaled maps: '
             f'{generation_workers} generation ranks x {args.threads} transform '
             f'threads; BLAS=1; precision={args.precision}; '
-            f'point_device={args.point_device}; point_batch={args.point_batch}.\n')
+            f'point_device={args.point_device}; point_batch={args.point_batch}.\n',
+        )
 
 
-def run_one_task(task, folder, args, generate, gpu_sht, bytes_per_map,
-                 disk_usage):
+def run_one_task(
+    task,  # (position in the pending list, (group, number, seed))
+    folder,  # directory containing the saved maps and their progress records
+    args,  # parsed command-line options for this run
+    generate,  # prepare_generator's bound map generator
+    gpu_sht,  # this rank's Metal transform object, or None
+    bytes_per_map,  # exact file size of one saved map
+    disk_usage,  # function returning an object with the free bytes
+):
     """Generate (or recover) one map after checking the disk reserve.
 
     Arguments:
@@ -814,22 +1006,49 @@ def run_one_task(task, folder, args, generate, gpu_sht, bytes_per_map,
     Raises:
       OSError when saving one more map would cut into the reserve.
     """
-    position, (group, number, seed) = task
+    position, (
+        group,
+        number,
+        seed,
+    ) = task
     path = folder / group / f'GPTG_DES_{number:06d}.npy'
     free = disk_usage(folder).free
     if free < RESERVE_BYTES + bytes_per_map:
         raise OSError(
             f'{free} bytes free in {folder}: one more map would leave less than '
-            'the 50 GB reserve; free disk space and resume.')
-    arithmetic = arithmetic_label(path, args, gpu_sht)
-    generation, measurement, values = generate(path=path, seed=seed)
-    return position, generation, measurement, values, arithmetic
+            'the 50 GB reserve; free disk space and resume.',
+        )
+    arithmetic = arithmetic_label(
+        path,
+        args,
+        gpu_sht,
+    )
+    (
+        generation,
+        measurement,
+        values,
+    ) = generate(path=path, seed=seed)
+    return (
+        position,
+        generation,
+        measurement,
+        values,
+        arithmetic,
+    )
 
 
-def run_coordinator(comm, args, ensemble, generate=None, gpu_sht=None,
-                    clock=time.monotonic, sleep=time.sleep,
-                    disk_usage=shutil.disk_usage, new_status=MPI.Status,
-                    printer=print):
+def run_coordinator(
+    comm,  # the MPI communicator (Get_size, send, recv, Iprobe)
+    args,  # parsed command-line options for this run
+    ensemble,  # prepared calibration and output information for the map ensemble
+    generate=None,  # callable that generates one map from its output path and seed
+    gpu_sht=None,  # GPU harmonic transform, or None on a CPU worker
+    clock=time.monotonic,  # callable returning the current time for scheduling work
+    sleep=time.sleep,  # callable that waits between worker-status checks
+    disk_usage=shutil.disk_usage,  # reader for free space in the output directory
+    new_status=MPI.Status,  # callable that creates an MPI status object for a receive
+    printer=print,  # callable that emits progress messages
+):
     """List the missing maps, hand them out, and journal them in order.
 
     Rank zero reads the journals, lists the maps still missing, checks the
@@ -861,27 +1080,50 @@ def run_coordinator(comm, args, ensemble, generate=None, gpu_sht=None,
     if recorded_hash != ensemble.fit_hash:
         raise ValueError(
             f'Frozen calibration hash changed from {recorded_hash} to '
-            f'{ensemble.fit_hash}; do not mix ensembles.')
+            f'{ensemble.fit_hash}; do not mix ensembles.',
+        )
     if not (folder / ensemble.index_name).exists():
         np.save(folder / ensemble.index_name, ensemble.indices)
     bytes_per_map = map_file_bytes(len(ensemble.indices))
-    pending, completed, streams = read_journals(folder, args, bytes_per_map)
+    (
+        pending,
+        completed,
+        streams,
+    ) = read_journals(
+        folder,
+        args,
+        bytes_per_map,
+    )
     # Count the pending maps whose file does not exist yet: only those
     # consume new disk space (an existing unjournaled file is reused).
     unsaved = 0
-    for group, number, seed in pending:
+    for (
+        group,
+        number,
+        seed,
+    ) in pending:
         if not (folder / group / f'GPTG_DES_{number:06d}.npy').exists():
             unsaved += 1
     free = disk_usage(folder).free
     if free < unsaved*bytes_per_map + RESERVE_BYTES:
         raise OSError(
             f'{free} bytes free in {folder}; {unsaved} remaining float32 maps '
-            f'need {unsaved*bytes_per_map} bytes plus a 50 GB reserve.')
-    write_manifest(args, ensemble, metadata, pending, completed, size)
+            f'need {unsaved*bytes_per_map} bytes plus a 50 GB reserve.',
+        )
+    write_manifest(
+        args,
+        ensemble,
+        metadata,
+        pending,
+        completed,
+        size,
+    )
     arithmetic_stream = (folder / 'arithmetic_workers.txt').open('a', buffering=1)
     if arithmetic_stream.tell() == 0:
-        arithmetic_stream.write('# group map_number worker_rank arithmetic; '
-                                'recovered means existing file kept\n')
+        arithmetic_stream.write(
+            '# group map_number worker_rank arithmetic; '
+            'recovered means existing file kept\n',
+        )
     # tasks yields (position in pending, (group, number, seed)).
     tasks = iter(enumerate(pending))
     active = 0
@@ -899,8 +1141,15 @@ def run_coordinator(comm, args, ensemble, generate=None, gpu_sht=None,
         if size == 1:
             # No messages to ourselves: do one map, then use the same
             # ordered journal writer as the multi-process path.
-            result = run_one_task(next(tasks), folder, args, generate, gpu_sht,
-                                  bytes_per_map, disk_usage)
+            result = run_one_task(
+                next(tasks),
+                folder,
+                args,
+                generate,
+                gpu_sht,
+                bytes_per_map,
+                disk_usage,
+            )
             finished_rank = 0
         else:
             # Blocking MPI receive can spin a CPU. Poll with a short sleep so
@@ -910,21 +1159,52 @@ def run_coordinator(comm, args, ensemble, generate=None, gpu_sht=None,
             status = new_status()
             result = comm.recv(source=MPI.ANY_SOURCE, status=status)
             finished_rank = status.Get_source()
-        position, generation, measurement, values, arithmetic = result
-        buffered[position] = (generation, measurement, values, finished_rank,
-                              arithmetic)
+        (
+            position,
+            generation,
+            measurement,
+            values,
+            arithmetic,
+        ) = result
+        buffered[position] = (
+            generation,
+            measurement,
+            values,
+            finished_rank,
+            arithmetic,
+        )
         while next_row in buffered:
-            generation, measurement, values, worker_rank, arithmetic = (
+            (
+                generation,
+                measurement,
+                values,
+                worker_rank,
+                arithmetic,
+            ) = (
                 buffered.pop(next_row))
-            group, number, seed = pending[next_row]
+            (
+                group,
+                number,
+                seed,
+            ) = pending[next_row]
             arithmetic_stream.write(f'{group} {number} {worker_rank} {arithmetic}\n')
             text = ' '.join(f'{value:.17e}' for value in values)
             streams[group].write(
-                f'{number} {seed} {generation:.8f} {measurement:.8f} {text}\n')
+                f'{number} {seed} {generation:.8f} {measurement:.8f} {text}\n',
+            )
             completed += 1
             next_row += 1
-            printer('saved', completed, '/', args.limit, group, number,
-                    'elapsed_seconds', round(clock()-start, 3), flush=True)
+            printer(
+                'saved',
+                completed,
+                '/',
+                args.limit,
+                group,
+                number,
+                'elapsed_seconds',
+                round(clock()-start, 3),
+                flush=True,
+            )
         # Dispatch by the rank that actually finished, not by map ID.
         # Ordered journal writes do not impose an all-worker barrier:
         # faster workers receive more maps while earlier IDs are buffered.
@@ -942,12 +1222,23 @@ def run_coordinator(comm, args, ensemble, generate=None, gpu_sht=None,
         verify_ensemble(folder)
         (folder / 'COMPLETE.txt').write_text(
             f'{args.comparison_count} comparison and {args.validation_count} '
-            'validation float32 maps saved.\n')
-    printer('MPI generation target complete:', completed, flush=True)
+            'validation float32 maps saved.\n',
+        )
+    printer(
+        'MPI generation target complete:',
+        completed,
+        flush=True,
+    )
 
 
-def run_worker(comm, args, ensemble, generate, gpu_sht,
-               disk_usage=shutil.disk_usage):
+def run_worker(
+    comm,  # the MPI communicator (recv from and send to rank zero)
+    args,  # parsed command-line options for this run
+    ensemble,  # prepared calibration and output information for the map ensemble
+    generate,  # callable that generates one map from its output path and seed
+    gpu_sht,  # GPU harmonic transform, or None on a CPU worker
+    disk_usage=shutil.disk_usage,  # as in run_one_task
+):
     """Generate every map the coordinator sends, until None arrives.
 
     Arguments:
@@ -961,14 +1252,24 @@ def run_worker(comm, args, ensemble, generate, gpu_sht,
         task = comm.recv(source=0)
         if task is None:
             return
-        result = run_one_task(task, ensemble.folder, args, generate, gpu_sht,
-                              bytes_per_map, disk_usage)
+        result = run_one_task(
+            task,
+            ensemble.folder,
+            args,
+            generate,
+            gpu_sht,
+            bytes_per_map,
+            disk_usage,
+        )
         # The message run_coordinator unpacks: (position, generation
         # seconds, measurement seconds, moments, arithmetic label).
         comm.send(result, dest=0)
 
 
-def main(argv=None, comm=None):
+def main(
+    argv=None,  # command-line options (None reads sys.argv)
+    comm=None,  # the MPI communicator (None uses MPI.COMM_WORLD)
+):
     """Parse the options, prepare the calibration and run the coordinator or a worker.
 
     Every rank builds the same footprint and transform tables. Rank zero
@@ -991,17 +1292,38 @@ def main(argv=None, comm=None):
     size = comm.Get_size()
     args = parse_options(argv, size)
     os.environ['OMP_NUM_THREADS'] = str(args.threads)
-    ensemble = prepare_output(comm, args, rank)
+    ensemble = prepare_output(
+        comm,
+        args,
+        rank,
+    )
     generate = None
     gpu_sht = None
     # With one MPI process, rank zero also computes maps. Otherwise only
     # worker ranks allocate the transform tables; the coordinator stays light.
     if size == 1 or rank != 0:
-        generate, gpu_sht = prepare_generator(args, ensemble, rank, size)
+        generate, gpu_sht = prepare_generator(
+            args,
+            ensemble,
+            rank,
+            size,
+        )
     if rank == 0:
-        run_coordinator(comm, args, ensemble, generate, gpu_sht)
+        run_coordinator(
+            comm,
+            args,
+            ensemble,
+            generate,
+            gpu_sht,
+        )
         return
-    run_worker(comm, args, ensemble, generate, gpu_sht)
+    run_worker(
+        comm,
+        args,
+        ensemble,
+        generate,
+        gpu_sht,
+    )
 
 
 if __name__ == '__main__':

@@ -59,7 +59,10 @@ matplotlib.rcParams['savefig.bbox'] = 'tight'
 matplotlib.rcParams['savefig.format'] = 'pdf'
 
 
-def read_series(records, kind):
+def read_series(
+    records,  # JSON list for mean or covariance, following the module schema
+    kind,  # mean or covariance; determines the required model/variant pairs
+):
     """Validate each measured series before allocating a figure.
 
     Arguments:
@@ -79,14 +82,22 @@ def read_series(records, kind):
     for record in records:
         if not isinstance(record, dict):
             raise ValueError("Every timing series must be a JSON object.")
-        for name in ("label", "case", "variant"):
+        for name in (
+            "label",
+            "case",
+            "variant",
+        ):
             value = record.get(name)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"Series {name} must be a nonempty string.")
         if record["variant"] not in ("original", "optimized"):
             raise ValueError("variant must be original or optimized.")
         thread_values = record.get("threads")
-        expected_threads = [1, 4, 8]
+        expected_threads = [
+            1,
+            4,
+            8,
+        ]
         if thread_values != expected_threads:
             raise ValueError(
                 "Each series needs threads=[1,4,8], in that order."
@@ -113,7 +124,11 @@ def read_series(records, kind):
                 if (isinstance(value, bool)
                         or not isinstance(value, (int, float))):
                     raise ValueError("Elapsed times must be JSON numbers.")
-        seconds = np.array(rows, dtype=np.float64, copy=True)
+        seconds = np.array(
+            rows,
+            dtype=np.float64,
+            copy=True,
+        )
         if not np.all(np.isfinite(seconds)) or np.any(seconds <= 0.0):
             raise ValueError("Elapsed times must be finite positive seconds.")
         if "warmup_seconds" in record:
@@ -125,12 +140,14 @@ def read_series(records, kind):
                         or not isinstance(value, (int, float))
                         or not np.isfinite(value) or value <= 0.0):
                     raise ValueError("Warmup times must be positive seconds.")
-        result.append({
-            "label": record["label"],
-            "case": record["case"],
-            "variant": record["variant"],
-            "seconds": seconds,
-        })
+        result.append(
+            {
+                "label": record["label"],
+                "case": record["case"],
+                "variant": record["variant"],
+                "seconds": seconds,
+            },
+        )
     if kind == "mean":
         expected = {
             ("nla", "original"),
@@ -148,7 +165,10 @@ def read_series(records, kind):
     return result
 
 
-def series_style(series, kind):
+def series_style(
+    series,  # timing record for one model and implementation variant
+    kind,  # quantity plotted, either mean or covariance timing
+):
     """Assign the declared model and implementation encodings.
 
     Arguments:
@@ -172,10 +192,19 @@ def series_style(series, kind):
     original = series["variant"] == "original"
     linestyle = "--" if original else "-"
     face = "white" if original else color
-    return color, marker, width, linestyle, face
+    return (
+        color,
+        marker,
+        width,
+        linestyle,
+        face,
+    )
 
 
-def line_points(line, axis):
+def line_points(
+    line,  # Matplotlib Line2D, including point-only artists and range bars
+    axis,  # owning axis, whose rectangle clips the displayed data
+):
     """Sample a drawn line in display pixels, retaining only visible points.
 
     Arguments:
@@ -188,9 +217,18 @@ def line_points(line, axis):
     coordinates = np.asarray(line.get_xydata(), dtype=np.float64)
     if coordinates.size == 0:
         return np.empty(shape=(0, 2))
-    if line.get_linestyle() not in ("None", "none", "", " "):
+    if line.get_linestyle() not in (
+        "None",
+        "none",
+        "",
+        " ",
+    ):
         pieces = []
-        fractions = np.linspace(start=0.0, stop=1.0, num=65)
+        fractions = np.linspace(
+            start=0.0,
+            stop=1.0,
+            num=65,
+        )
         for index in range(coordinates.shape[0] - 1):
             start = coordinates[index]
             difference = coordinates[index + 1] - start
@@ -207,7 +245,11 @@ def line_points(line, axis):
     return pixels[visible]
 
 
-def check_layout(figure, axes, legend):
+def check_layout(
+    figure,  # Matplotlib figure containing the plotted panels
+    axes,  # axes containing the plotted data
+    legend,  # legend whose position is checked against the plotted data
+):
     """Keep the outside legend and labels clear of plotted data after drawing.
 
     Arguments:
@@ -253,11 +295,14 @@ def check_layout(figure, axes, legend):
                 inside &= points[:, 1] <= box.y1
                 if np.any(inside):
                     raise RuntimeError(
-                        "An axis label touches plotted data; enlarge margins."
+                        "An axis label touches plotted data; enlarge margins.",
                     )
 
 
-def draw_figure(series, kind):
+def draw_figure(
+    series,  # timing records for the model and implementation variants
+    kind,  # quantity plotted, either mean or covariance timing
+):
     """Draw elapsed seconds and speedup with every measured point visible.
 
     Arguments:
@@ -271,11 +316,32 @@ def draw_figure(series, kind):
     Horizontal offsets only separate markers; tick labels remain 1,4,8.
     The ideal grey line S=n is clipped to the data-fitted panel range.
     """
-    figure, axes = plt.subplots(nrows=1, ncols=2, figsize=(14.5, 5.7))
-    figure.subplots_adjust(left=0.09, right=0.99, bottom=0.19, wspace=0.34)
-    threads = np.asarray([1.0, 4.0, 8.0])
-    offsets = np.linspace(start=-0.24, stop=0.24, num=len(series))
-    jitter = np.linspace(start=-0.045, stop=0.045, num=10)
+    figure, axes = plt.subplots(
+        nrows=1,
+        ncols=2,
+        figsize=(14.5, 5.7),
+    )
+    figure.subplots_adjust(
+        left=0.09,
+        right=0.99,
+        bottom=0.19,
+        wspace=0.34,
+    )
+    threads = np.asarray([
+        1.0,
+        4.0,
+        8.0,
+    ])
+    offsets = np.linspace(
+        start=-0.24,
+        stop=0.24,
+        num=len(series),
+    )
+    jitter = np.linspace(
+        start=-0.045,
+        stop=0.045,
+        num=10,
+    )
     maxima = np.zeros(2)
     handles = []
     labels = []
@@ -283,7 +349,11 @@ def draw_figure(series, kind):
         seconds = record["seconds"]
         ordered = np.sort(seconds, axis=1)
         medians = ordered[:, 4] + 0.5 * (ordered[:, 5] - ordered[:, 4])
-        with np.errstate(over="ignore", under="ignore", invalid="ignore"):
+        with np.errstate(
+            over="ignore",
+            under="ignore",
+            invalid="ignore",
+        ):
             speedups = medians[0] / seconds
             summaries = medians[0] / medians
         if (not np.all(np.isfinite(speedups)) or np.any(speedups <= 0.0)
@@ -291,7 +361,13 @@ def draw_figure(series, kind):
             raise ValueError(
                 "Speedup overflows; check the supplied time units."
             )
-        color, marker, width, linestyle, face = series_style(
+        (
+            color,
+            marker,
+            width,
+            linestyle,
+            face,
+        ) = series_style(
             series=record, kind=kind,
         )
         centers = threads + offsets[index]
@@ -310,32 +386,55 @@ def draw_figure(series, kind):
                 axis.plot(
                     [centers[thread], centers[thread]],
                     [lower[thread], upper[thread]],
-                    color=color, linewidth=1.0, zorder=1,
+                    color=color,
+                    linewidth=1.0,
+                    zorder=1,
                 )
                 for endpoint in (lower[thread], upper[thread]):
                     axis.plot(
                         [centers[thread] - 0.035, centers[thread] + 0.035],
-                        [endpoint, endpoint], color=color, linewidth=1.0,
+                        [endpoint, endpoint],
+                        color=color,
+                        linewidth=1.0,
                         zorder=1,
                     )
             axis.plot(
-                positions.ravel(), values.ravel(), linestyle="None",
-                marker=marker, markersize=4.5, markerfacecolor=face,
-                markeredgecolor=color, markeredgewidth=0.9, zorder=2,
+                positions.ravel(),
+                values.ravel(),
+                linestyle="None",
+                marker=marker,
+                markersize=4.5,
+                markerfacecolor=face,
+                markeredgecolor=color,
+                markeredgewidth=0.9,
+                zorder=2,
             )
             median_artists = axis.plot(
-                centers, summary, color=color, linewidth=width,
-                linestyle=linestyle, marker=marker, markersize=9.0,
-                markerfacecolor=face, markeredgecolor=color,
-                markeredgewidth=1.4, zorder=3, label=record["label"],
+                centers,
+                summary,
+                color=color,
+                linewidth=width,
+                linestyle=linestyle,
+                marker=marker,
+                markersize=9.0,
+                markerfacecolor=face,
+                markeredgecolor=color,
+                markeredgewidth=1.4,
+                zorder=3,
+                label=record["label"],
             )
             median_line = median_artists[0]
             if panel == 0:
                 handles.append(median_line)
                 labels.append(record["label"])
     axes[1].plot(
-        threads, threads, color="0.55", linewidth=1.2, linestyle="--",
-        label="_nolegend_", zorder=0,
+        threads,
+        threads,
+        color="0.55",
+        linewidth=1.2,
+        linestyle="--",
+        label="_nolegend_",
+        zorder=0,
     )
     axis_labels = ["Elapsed time [s]", "Speedup"]
     for index, axis in enumerate(axes):
@@ -344,15 +443,34 @@ def draw_figure(series, kind):
             raise ValueError("Plotting range overflows; check the time units.")
         axis.set_xlim(left=0.55, right=8.45)
         axis.set_ylim(bottom=0.0, top=upper)
-        axis.set_xticks(ticks=threads, labels=["1", "4", "8"])
-        axis.set_ylabel(ylabel=axis_labels[index], fontsize=24, labelpad=8)
+        axis.set_xticks(ticks=threads, labels=[
+            "1",
+            "4",
+            "8",
+        ])
+        axis.set_ylabel(
+            ylabel=axis_labels[index],
+            fontsize=24,
+            labelpad=8,
+        )
         axis.tick_params(axis="x", labelsize=22)
         axis.tick_params(axis="y", labelsize=19)
-    figure.supxlabel("OpenMP threads", fontsize=24, y=0.035)
+    figure.supxlabel(
+        "OpenMP threads",
+        fontsize=24,
+        y=0.035,
+    )
     legend = figure.legend(
-        handles=handles, labels=labels, loc="upper center",
-        bbox_to_anchor=(0.5, 0.99), ncol=len(series), frameon=False,
-        fontsize=22, handlelength=2.2, columnspacing=1.0, borderaxespad=0.0,
+        handles=handles,
+        labels=labels,
+        loc="upper center",
+        bbox_to_anchor=(0.5, 0.99),
+        ncol=len(series),
+        frameon=False,
+        fontsize=22,
+        handlelength=2.2,
+        columnspacing=1.0,
+        borderaxespad=0.0,
     )
     # Measure the legend before placing the panel tops. A fixed legend area
     # would leave unused space when the covariance has only two entries.
@@ -366,7 +484,11 @@ def draw_figure(series, kind):
             "Legend leaves too little plot area; shorten labels."
         )
     figure.subplots_adjust(top=top)
-    check_layout(figure=figure, axes=axes, legend=legend)
+    check_layout(
+        figure=figure,
+        axes=axes,
+        legend=legend,
+    )
     return figure
 
 
@@ -391,7 +513,11 @@ def output_paths(stem):
     return resolved.with_suffix(".png"), resolved.with_suffix(".pdf")
 
 
-def plot_optimization(input_path, mean_output, covariance_output):
+def plot_optimization(
+    input_path,  # JSON file following the module's timing schema
+    mean_output,  # output filename stem for the mean timing figure
+    covariance_output,  # output filename stem for the covariance timing figure
+):
     """Read portable JSON and save separate mean/covariance timing figures.
 
     Arguments:
@@ -436,10 +562,22 @@ def plot_optimization(input_path, mean_output, covariance_output):
     )
     result = {}
     requests = (
-        ("mean", means, mean_paths),
-        ("covariance", covariance, covariance_paths),
+        (
+            "mean",
+            means,
+            mean_paths,
+        ),
+        (
+            "covariance",
+            covariance,
+            covariance_paths,
+        ),
     )
-    for kind, series, paths in requests:
+    for (
+        kind,
+        series,
+        paths,
+    ) in requests:
         figure = draw_figure(series=series, kind=kind)
         png, pdf = paths
         png.parent.mkdir(parents=True, exist_ok=True)

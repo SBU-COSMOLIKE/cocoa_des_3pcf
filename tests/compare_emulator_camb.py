@@ -46,7 +46,8 @@ from tempfile import TemporaryDirectory
 HARNESS_NAME = "des_3pcf_cocoa_test_utils"
 if HARNESS_NAME not in sys.modules:
     harness_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+        os.path.dirname(os.path.abspath(__file__)),
+        "cocoa_test_utils.py",
     )
     harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
     sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
@@ -113,7 +114,11 @@ def get_precision(covariance=None):
 SIGMA8_WINDOW = (0.6, 1.0)
 
 
-def main(*, fisher=False, ladders=None):
+def main(
+    *,
+    fisher=False,  # True runs the CAMB Fisher convergence check
+    ladders=None,  # named accuracy ladders available to the Fisher check
+):
     """Parse the command line and run the emulator comparison or the FoM check.
 
     Without fisher, the run compares emulator and CAMB predictions at the
@@ -144,46 +149,103 @@ def main(*, fisher=False, ladders=None):
         description = "Screen the CAMB Fisher FoM with one fixed stencil spacing."
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--configuration", default=None)
-    parser.add_argument("--models", type=int, default=50)
-    parser.add_argument("--seed", type=int, default=137)
-    parser.add_argument("--limit", type=float, default=1.0)
-    parser.add_argument("--points", type=Path,
-                        help="Named-column parameter table instead of random draws")
-    parser.set_defaults(no_fisher=False, fisher_reference=None, plot_only=None,
-                        validate_fisher_steps=False, save_fisher_contours=False,
-                        matter_power_only=False)
+    parser.add_argument(
+        "--models",
+        type=int,
+        default=50,
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=137,
+    )
+    parser.add_argument(
+        "--limit",
+        type=float,
+        default=1.0,
+    )
+    parser.add_argument(
+        "--points",
+        type=Path,
+        help="Named-column parameter table instead of random draws",
+    )
+    parser.set_defaults(
+        no_fisher=False,
+        fisher_reference=None,
+        plot_only=None,
+        validate_fisher_steps=False,
+        save_fisher_contours=False,
+        matter_power_only=False,
+    )
     if fisher:
-        parser.add_argument("--validate-fisher-steps", action="store_true",
-                            help="Explicitly audit full h/h2 and higher-accuracy grids")
-        parser.add_argument("--save-fisher-contours", action="store_true",
-                            help="Also integrate bounded contours for future plots")
+        parser.add_argument(
+            "--validate-fisher-steps",
+            action="store_true",
+            help="Explicitly audit full h/h2 and higher-accuracy grids",
+        )
+        parser.add_argument(
+            "--save-fisher-contours",
+            action="store_true",
+            help="Also integrate bounded contours for future plots",
+        )
     else:
-        parser.add_argument("--no-fisher", action="store_true",
-                            help="Omit the saved Fisher contour")
-        parser.add_argument("--fisher-reference", type=Path,
-                            help="Use a different saved Fisher reference directory")
-    parser.add_argument("--output", type=Path,
-                        help="New result directory below project chains/")
+        parser.add_argument(
+            "--no-fisher",
+            action="store_true",
+            help="Omit the saved Fisher contour",
+        )
+        parser.add_argument(
+            "--fisher-reference",
+            type=Path,
+            help="Use a different saved Fisher reference directory",
+        )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        help="New result directory below project chains/",
+    )
     if not fisher:
-        parser.add_argument("--plot-only", type=Path,
-                            help="Redraw a completed comparison directory")
-    parser.add_argument("--fisher-sample-power", type=int, default=18,
-                        help="log2 bounded-Fisher proposals per repetition")
-    parser.add_argument("--advisory", action="store_true",
-                        help="Report error sizes; fail only incomplete calculations")
+        parser.add_argument(
+            "--plot-only",
+            type=Path,
+            help="Redraw a completed comparison directory",
+        )
+    parser.add_argument(
+        "--fisher-sample-power",
+        type=int,
+        default=18,
+        help="log2 bounded-Fisher proposals per repetition",
+    )
+    parser.add_argument(
+        "--advisory",
+        action="store_true",
+        help="Report error sizes; fail only incomplete calculations",
+    )
     if not fisher:
-        parser.add_argument("--matter-power-only", action="store_true",
-                            help="Diagnostic, never a pass/fail: emulate the matter "
-                                 "power alone, with CAMB background and sigma8")
-    parser.add_argument("--local-points", type=Path,
-                        default=None,
-                        help="Replace the default bounded-Fisher local points")
-    parser.add_argument("--mpi", action="store_true",
-                        help="Distribute points and Fisher columns across MPI ranks")
+        parser.add_argument(
+            "--matter-power-only",
+            action="store_true",
+            help="Diagnostic, never a pass/fail: emulate the matter "
+                 "power alone, with CAMB background and sigma8",
+        )
+    parser.add_argument(
+        "--local-points",
+        type=Path,
+        default=None,
+        help="Replace the default bounded-Fisher local points",
+    )
+    parser.add_argument(
+        "--mpi",
+        action="store_true",
+        help="Distribute points and Fisher columns across MPI ranks",
+    )
     parser.set_defaults(ladder=None)
     if fisher and ladders:
-        parser.add_argument("--ladder", choices=ladders,
-                            help="Run this accuracy ladder of check_fom_convergence.py")
+        parser.add_argument(
+            "--ladder",
+            choices=ladders,
+            help="Run this accuracy ladder of check_fom_convergence.py",
+        )
     args = parser.parse_args()
     if args.ladder and args.validate_fisher_steps:
         parser.error("--ladder belongs to the cheap screen, not --validate-fisher-steps.")
@@ -256,7 +318,8 @@ def main(*, fisher=False, ladders=None):
         controls = dict(native.get("threepcf_accuracy") or {})
         fisher_accuracy["fisher_accuracy_ladder"] = [
             ({**rung, "threepcf_accuracy": controls | rung["threepcf_accuracy"]}, camb)
-            for rung, camb in ladders[args.ladder]]
+            for rung, camb in ladders[args.ladder]
+        ]
     elif fisher and not args.validate_fisher_steps:
         # The joint-vector Fisher study identified triangle interpolation as
         # a sensitive axis. Refine that grid while holding the other settings.
@@ -279,8 +342,11 @@ def main(*, fisher=False, ladders=None):
             # Highest+1: the next triangle step with the shared CosmoLike
             # and CAMB floors of the fourth setting
             "fisher_top_settings": (
-                {"accuracyboost": 4.0, "integration_accuracy": 3,
-                 "threepcf_accuracy": controls | {"triangle_boost": 1.75 * triangle}},
+                {
+                    "accuracyboost": 4.0,
+                    "integration_accuracy": 3,
+                    "threepcf_accuracy": controls | {"triangle_boost": 1.75 * triangle},
+                },
                 {"AccuracyBoost": 4.0, "k_per_logint": 100},
             ),
         }

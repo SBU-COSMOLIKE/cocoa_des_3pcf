@@ -54,18 +54,43 @@ u = sys.modules[HARNESS_NAME]
 def arguments():
     """Require an explicit extension, output location and worker limit."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--extension", type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--threads", type=int, default=1, choices=range(1, 5))
+    parser.add_argument(
+        "--extension",
+        type=Path,
+        required=True,
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        required=True,
+    )
+    parser.add_argument(
+        "--threads",
+        type=int,
+        default=1,
+        choices=range(1, 5),
+    )
     return parser.parse_args()
 
 
-def write_json(path, record):
+def write_json(
+    path,  # destination for the JSON measurement record
+    record,  # serializable measurements and provenance to save
+):
     """Save finite JSON values with visible indentation and a final newline."""
-    path.write_text(json.dumps(record, indent=2, allow_nan=False) + "\n")
+    path.write_text(json.dumps(
+        record,
+        indent=2,
+        allow_nan=False,
+    ) + "\n")
 
 
-def archive_difference(mean, reference_mean, cholesky, numpy):
+def archive_difference(
+    mean,  # predicted data vector for this parameter point
+    reference_mean,  # archived prediction in the identical row order
+    cholesky,  # lower Cholesky factor of the survey covariance
+    numpy,  # imported NumPy module used for array operations
+):
     """Measure the two-point rows against the archived mean (information only).
 
     The archive was written by an earlier core revision, so rounding-level
@@ -111,7 +136,12 @@ def run(options):
     # exact same Omega samples then isolates B interpolation from any
     # different background sampling in the halo covariance.
     native, supplied = u.comparison_inputs(source_readers=False, fit_nz=41)
-    native["los_z"] = np.asarray([0.15, 0.5, 1.0, 1.8])
+    native["los_z"] = np.asarray([
+        0.15,
+        0.5,
+        1.0,
+        1.8,
+    ])
     covariance_input = u.covariance_arguments()
     query_sides, query_z = u.query_triangles()
     all_inputs = {
@@ -121,7 +151,11 @@ def run(options):
         "query": {"sides": query_sides, "z": query_z},
     }
     input_path = options.output / "frozen_inputs.npz"
-    restored = u.pin_inputs(path=input_path, dictionaries=all_inputs, numpy=np)
+    restored = u.pin_inputs(
+        path=input_path,
+        dictionaries=all_inputs,
+        numpy=np,
+    )
     native = restored["native"]
     supplied = restored["supplied"]
     covariance_input = restored["covariance"]
@@ -142,8 +176,13 @@ def run(options):
     fixed_covariance = np.sum(covariance_terms, axis=0)
     measurement_path = options.output / "frozen_measurement.npz"
     mask = np.ones(shape=reference_mean.size, dtype=np.int32)
-    np.savez(file=measurement_path, data=reference_mean,
-             covariance=fixed_covariance, terms=covariance_terms, mask=mask)
+    np.savez(
+        file=measurement_path,
+        data=reference_mean,
+        covariance=fixed_covariance,
+        terms=covariance_terms,
+        mask=mask,
+    )
     with np.load(file=measurement_path, allow_pickle=False) as saved:
         reference_mean = saved["data"].copy()
         fixed_covariance = saved["covariance"].copy()
@@ -154,14 +193,24 @@ def run(options):
     cholesky = np.linalg.cholesky(a=fixed_covariance)
     report = {
         "scope": "controlled four-row integration regression, not DES",
-        "row_order": ["Map3", "xi+", "xi-", "Map2"],
+        "row_order": [
+            "Map3",
+            "xi+",
+            "xi-",
+            "Map2",
+        ],
         "survey_data": "none; frozen internal mean is synthetic data",
         "input_npz_sha256": hashlib.sha256(input_path.read_bytes()).hexdigest(),
         "measurement_npz_sha256": hashlib.sha256(
             measurement_path.read_bytes()).hexdigest(),
         "measurement_array_sha256": input_hashes(
-            arrays={"data": reference_mean, "covariance": fixed_covariance,
-                    "mask": mask}, settings={}),
+            arrays={
+                "data": reference_mean,
+                "covariance": fixed_covariance,
+                "mask": mask,
+            },
+            settings={},
+        ),
         "extension_sha256": hashlib.sha256(
             Path(compiled.__file__).read_bytes()).hexdigest(),
         "producer_source_sha256": hashlib.sha256(
@@ -176,39 +225,92 @@ def run(options):
     previous_mean = None
     # The domain covers all triangles reached by this fixed small quadrature.
     # Refining these axes changes only the supplied-table approximation.
-    for name, counts in (("coarse", (5, 17, 9, 5)),
-                         ("medium", (9, 33, 17, 9)),
-                         ("fine", (17, 65, 33, 17))):
+    for name, counts in (
+        ("coarse", (
+            5,
+            17,
+            9,
+            5,
+        )),
+        ("medium", (
+            9,
+            33,
+            17,
+            9,
+        )),
+        ("fine", (
+            17,
+            65,
+            33,
+            17,
+        )),
+    ):
         producer = BiHalofitProducer(
-            z=np.linspace(start=0.0, stop=2.0, num=counts[0]),
-            logk=np.linspace(start=-8.0, stop=5.0, num=counts[1]),
-            logu=np.linspace(start=-9.0, stop=0.0, num=counts[2]),
-            v=np.linspace(start=0.0, stop=1.0, num=counts[3]),
-            boost=2, domain="error")
-        baseline = producer.prepare(tables=supplied, fit_nz=41, table_boost=8)
+            z=np.linspace(
+                start=0.0,
+                stop=2.0,
+                num=counts[0],
+            ),
+            logk=np.linspace(
+                start=-8.0,
+                stop=5.0,
+                num=counts[1],
+            ),
+            logu=np.linspace(
+                start=-9.0,
+                stop=0.0,
+                num=counts[2],
+            ),
+            v=np.linspace(
+                start=0.0,
+                stop=1.0,
+                num=counts[3],
+            ),
+            boost=2,
+            domain="error",
+        )
+        baseline = producer.prepare(
+            tables=supplied,
+            fit_nz=41,
+            table_boost=8,
+        )
         inputs = dict(native)
-        for unused in ("omega_de", "w0", "wa", "ns"):
+        for unused in (
+            "omega_de",
+            "w0",
+            "wa",
+            "ns",
+        ):
             del inputs[unused]
         inputs["omega_m_z"] = baseline["background_omega_m_z"]
         inputs["baseline"] = dict(baseline["native"])
         factory = compiled.production.PhysicsModelWithBispectrum
         model = reference_physics_model(factory=factory, **inputs)
         mean, terms = compiled.production.physical_covariance(
-            model=model, inputs=covariance_input)
+            model=model,
+            inputs=covariance_input,
+        )
         # The xi+, xi- and Map2 rows do not use the bispectrum table, so
         # every refinement level of this run must give them bit for bit.
         # The first level instead records the difference from the archived
         # mean of an earlier core revision: information, not a check.
         if previous_mean is None:
             report["two_point_rows_vs_archive"] = archive_difference(
-                mean=mean, reference_mean=reference_mean, cholesky=cholesky,
-                numpy=np)
-            print("two-point rows vs archive",
-                  report["two_point_rows_vs_archive"], flush=True)
+                mean=mean,
+                reference_mean=reference_mean,
+                cholesky=cholesky,
+                numpy=np,
+            )
+            print(
+                "two-point rows vs archive",
+                report["two_point_rows_vs_archive"],
+                flush=True,
+            )
         else:
             np.testing.assert_array_equal(
                 np.ascontiguousarray(mean[1:]).view(np.uint64),
-                np.ascontiguousarray(previous_mean[1:]).view(np.uint64))
+                np.ascontiguousarray(previous_mean[1:]).view(np.uint64),
+            )
         residual = mean - reference_mean
         whitened = np.linalg.solve(a=cholesky, b=residual)
         weighted_error = float(whitened @ whitened)
@@ -219,31 +321,70 @@ def run(options):
             "delta_chi2_internal": weighted_error,
             "mean": mean.tolist(),
             "baseline": baseline["metadata"],
-            "maximum_covariance_scaled_change": float(np.max(
-                np.abs(np.sum(terms, axis=0) - fixed_covariance)
+            "maximum_covariance_scaled_change": float(
+                np.max(
+                    np.abs(np.sum(terms, axis=0) - fixed_covariance)
                 / np.sqrt(np.outer(np.diag(fixed_covariance),
-                                   np.diag(fixed_covariance))))),
+                                   np.diag(fixed_covariance))),
+                ),
+            ),
         }
         if previous_mean is not None:
             step = np.linalg.solve(a=cholesky, b=mean - previous_mean)
             case["delta_chi2_previous"] = float(step @ step)
         previous_mean = mean.copy()
         report["table_cases"].append(case)
-        np.savez(file=options.output / (name + "_outputs.npz"),
-                 mean=mean, covariance_terms=terms)
+        np.savez(
+            file=options.output / (name + "_outputs.npz"),
+            mean=mean,
+            covariance_terms=terms,
+        )
         write_json(path=options.output / "report.json", record=report)
-        print(name, "delta_chi2_internal", weighted_error, flush=True)
+        print(
+            name,
+            "delta_chi2_internal",
+            weighted_error,
+            flush=True,
+        )
 
-    for name, nodes, slope_nodes, tolerance in (
-            ("legacy", 1000, 2000, 1.0e-5),
-            ("refined", 2001, 4001, 1.0e-8),
-            ("tight", 4001, 8001, 1.0e-10)):
+    for (
+        name,
+        nodes,
+        slope_nodes,
+        tolerance,
+    ) in (
+        (
+            "legacy",
+            1000,
+            2000,
+            1.0e-5,
+        ),
+        (
+            "refined",
+            2001,
+            4001,
+            1.0e-8,
+        ),
+        (
+            "tight",
+            4001,
+            8001,
+            1.0e-10,
+        ),
+    ):
         equation = BiHalofit(
-            **supplied, fit_nz=41, variance_nodes=nodes,
+            **supplied,
+            fit_nz=41,
+            variance_nodes=nodes,
             slope_nodes=slope_nodes,
-            radius_rtol=tolerance)
-        values = equation.evaluate(k1=query_sides[:, 0], k2=query_sides[:, 1],
-                                   k3=query_sides[:, 2], z=query_z)
+            radius_rtol=tolerance,
+        )
+        values = equation.evaluate(
+            k1=query_sides[:, 0],
+            k2=query_sides[:, 1],
+            k3=query_sides[:, 2],
+            z=query_z,
+        )
         case = {
             "name": name,
             "variance_nodes": nodes,

@@ -48,18 +48,44 @@ radius = data['radius_arcmin']
 # Two maps side by side, each with its own symmetric color range (the
 # fields are zero-mean) and its own colorbar.  cividis is a
 # colorblind-safe sequential colormap.
-fig, axes = plt.subplots(1, 2, figsize=(9.6, 4.2))
+fig, axes = plt.subplots(
+    1,
+    2,
+    figsize=(9.6, 4.2),
+)
 fig.subplots_adjust(wspace=0.18)
 titles = [r'$\kappa$',
           rf'$M_{{\mathrm{{ap}}}}$ at $R = {radius:g}$ arcmin']
-for ax, field, title in zip(axes, [kappa, aperture], titles):
+for (
+    ax,
+    field,
+    title,
+) in zip(
+    axes,
+    [kappa, aperture],
+    titles,
+):
     limit = float(np.max(np.abs(field)))
-    image = ax.imshow(field, origin='lower', cmap='cividis',
-                      vmin=-limit, vmax=limit,
-                      extent=[0.0, box, 0.0, box])
+    image = ax.imshow(
+        field,
+        origin='lower',
+        cmap='cividis',
+        vmin=-limit,
+        vmax=limit,
+        extent=[
+            0.0,
+            box,
+            0.0,
+            box,
+        ],
+    )
     ax.set_xlabel(r'$\theta_x$ [deg]')
     ax.set_title(title, fontsize=12)
-    fig.colorbar(image, ax=ax, shrink=0.82)
+    fig.colorbar(
+        image,
+        ax=ax,
+        shrink=0.82,
+    )
 axes[0].set_ylabel(r'$\theta_y$ [deg]')
 
 for extension in ('pdf', 'png'):

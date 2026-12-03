@@ -30,7 +30,8 @@ import numpy as np
 HARNESS_NAME = "des_3pcf_cocoa_test_utils"
 if HARNESS_NAME not in sys.modules:
     harness_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+        os.path.dirname(os.path.abspath(__file__)),
+        "cocoa_test_utils.py",
     )
     harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
     sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
@@ -51,18 +52,49 @@ def toy_forecast():
     sigma8 = 0.8, so the gradient of S8 = sigma8 (Omega_m/0.3)^(1/2) the
     notebook reads from the forecast record is (4/3, 0, 0, 1, 0).
     """
-    names = ["omegam", "w", "DES_A1_1", "sigma8", "wa"]
-    likelihood = np.diag([1.0, 2.0, 1.0, 2.0, 1.0])
+    names = [
+        "omegam",
+        "w",
+        "DES_A1_1",
+        "sigma8",
+        "wa",
+    ]
+    likelihood = np.diag([
+        1.0,
+        2.0,
+        1.0,
+        2.0,
+        1.0,
+    ])
     likelihood[0, 1] = likelihood[1, 0] = 1.0
     likelihood[2, 3] = likelihood[3, 2] = 1.0
-    prior = np.diag([0.0, 0.0, 1.0, 0.0, 0.0])
+    prior = np.diag([
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+    ])
     return {
         "names": names,
-        "fiducial": {"omegam": 0.3, "sigma8": 0.8, "w": -1.0, "wa": 0.0},
-        "s8_gradient": np.array([4/3, 0.0, 0.0, 1.0, 0.0]),
+        "fiducial": {
+            "omegam": 0.3,
+            "sigma8": 0.8,
+            "w": -1.0,
+            "wa": 0.0,
+        },
+        "s8_gradient": np.array([
+            4/3,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+        ]),
         "errors": {},
-        "information": {"fisher_two_point": likelihood + prior,
-                        "fisher_joint": 2 * likelihood + prior},
+        "information": {
+            "fisher_two_point": likelihood + prior,
+            "fisher_joint": 2 * likelihood + prior,
+        },
     }
 
 
@@ -74,19 +106,47 @@ def test_fixed_dark_energy_keeps_ia_marginalization_and_prior_once():
     first, joint = reports[True, "two_point"], reports[True, "joint"]
     # Fixing w gives Var(Omega_m)=1 and 1/2. Marginalizing DES_A1_1 with its
     # single prior gives Var(sigma8)=2/3 and 3/8. grad(S8)=(4/3,1).
-    np.testing.assert_allclose(first["sigma_s8"]**2, 22/9, rtol=3.0e-14)
-    np.testing.assert_allclose(joint["sigma_s8"]**2, 91/72, rtol=3.0e-14)
-    np.testing.assert_allclose(first["omega_m_s8_fom"], np.sqrt(3/2), rtol=3.0e-14)
-    np.testing.assert_allclose(joint["omega_m_s8_fom"] / first["omega_m_s8_fom"],
-                               4 * np.sqrt(2) / 3, rtol=3.0e-14)
-    assert first["names"] == ["omegam", "DES_A1_1", "sigma8"], first["names"]
-    np.testing.assert_allclose(first["parameter_covariance"][1, 1], 2/3, rtol=3.0e-14)
-    np.testing.assert_allclose(joint["parameter_covariance"][1, 1], 0.5, rtol=3.0e-14)
+    np.testing.assert_allclose(
+        first["sigma_s8"]**2,
+        22/9,
+        rtol=3.0e-14,
+    )
+    np.testing.assert_allclose(
+        joint["sigma_s8"]**2,
+        91/72,
+        rtol=3.0e-14,
+    )
+    np.testing.assert_allclose(
+        first["omega_m_s8_fom"],
+        np.sqrt(3/2),
+        rtol=3.0e-14,
+    )
+    np.testing.assert_allclose(
+        joint["omega_m_s8_fom"] / first["omega_m_s8_fom"],
+        4 * np.sqrt(2) / 3,
+        rtol=3.0e-14,
+    )
+    assert first["names"] == [
+        "omegam",
+        "DES_A1_1",
+        "sigma8",
+    ], first["names"]
+    np.testing.assert_allclose(
+        first["parameter_covariance"][1, 1],
+        2/3,
+        rtol=3.0e-14,
+    )
+    np.testing.assert_allclose(
+        joint["parameter_covariance"][1, 1],
+        0.5,
+        rtol=3.0e-14,
+    )
     # Keeping dark energy marginalized is a different experiment.
     np.testing.assert_allclose(reports[False, "two_point"]["sigma_s8"]**2, 38/9)
     for key in forecast["information"]:
         np.testing.assert_array_equal(
-            forecast["information"][key], original["information"][key],
+            forecast["information"][key],
+            original["information"][key],
         )
     assert forecast["fiducial"] == original["fiducial"]
 

@@ -78,16 +78,30 @@ def main():
       Writes only small text files under the chosen chains/ directory.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--all", action="store_true",
-                        help="Measure every complete map present, all cuts and draws.")
-    parser.add_argument("--resume", action="store_true",
-                        help="Append only maps not listed in the output's inputs.txt.")
-    parser.add_argument("--max-runs", type=int, default=48,
-                        help="Without --all: number of runs (cut 0, draws 0..3); "
-                             "at least three.")
-    parser.add_argument("--output", type=Path, default=None,
-                        help="Output folder inside des_3pcf/chains/; default "
-                             "covariance_maps_pilot (covariance_maps_full with --all).")
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="Measure every complete map present, all cuts and draws.",
+    )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Append only maps not listed in the output's inputs.txt.",
+    )
+    parser.add_argument(
+        "--max-runs",
+        type=int,
+        default=48,
+        help="Without --all: number of runs (cut 0, draws 0..3); "
+             "at least three.",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Output folder inside des_3pcf/chains/; default "
+             "covariance_maps_pilot (covariance_maps_full with --all).",
+    )
     args = parser.parse_args()
     output = args.output
     if output is None:
@@ -105,39 +119,69 @@ def main():
     if args.resume:
         for line in (output / "inputs.txt").read_text().splitlines():
             if line and not line.startswith("#"):
-                name, size, modified = line.split()
+                (
+                    name,
+                    size,
+                    modified,
+                ) = line.split()
                 previous[name] = (int(size), int(modified))
     folder = PROJECT / "chains/rafael/maps_cov_512_v2"
     records = []
     for path in sorted(folder.glob("ShearMaps*.npy")):
         match = re.fullmatch(
-            r"ShearMaps_DESY3_run_(\d+)_ncut(\d+)_nreal(\d+)\.npy", path.name,
+            r"ShearMaps_DESY3_run_(\d+)_ncut(\d+)_nreal(\d+)\.npy",
+            path.name,
         )
         if match is not None:
-            run, cut, draw = map(int, match.groups())
-            records.append((run, cut, draw, path))
+            (
+                run,
+                cut,
+                draw,
+            ) = map(int, match.groups())
+            records.append((
+                run,
+                cut,
+                draw,
+                path,
+            ))
     records.sort()
     if not args.all:
         selected_runs = sorted({row[0] for row in records})[:args.max_runs]
-        records = [row for row in records
-                   if row[0] in selected_runs and row[1] == 0 and row[2] < 4]
+        records = [
+            row
+            for row in records
+            if row[0] in selected_runs and row[1] == 0 and row[2] < 4
+        ]
     indices = np.load(file=folder / "indices_512.npy", allow_pickle=False)
     if indices.ndim != 1 or np.unique(indices).size != indices.size:
         raise ValueError("Pixel IDs must be a one-dimensional unique list.")
     start = time.monotonic()
     with threadpool_limits(limits=1, user_api="blas"):
-        first, second, geometry = aperture_weights(indices=indices)
+        (
+            first,
+            second,
+            geometry,
+        ) = aperture_weights(indices=indices)
         output.mkdir(parents=True, exist_ok=True)
         if args.resume:
             saved_geometry = np.loadtxt(fname=output / "centers.txt")
-            if not np.allclose(saved_geometry, geometry, rtol=1.e-14, atol=0.):
+            if not np.allclose(
+                saved_geometry,
+                geometry,
+                rtol=1.e-14,
+                atol=0.,
+            ):
                 largest = np.max(np.abs(saved_geometry - geometry))
                 raise ValueError(
                     f"{output / 'centers.txt'} differs from the aperture centers "
                     f"of this run (largest difference {largest:.3e}); resume "
-                    "only into the folder of the same footprint.")
-        np.savetxt(fname=output / "centers.txt", X=geometry,
-                   header="pixel_id RA_deg Dec_deg retained_Q30 retained_Q60")
+                    "only into the folder of the same footprint.",
+                )
+        np.savetxt(
+            fname=output / "centers.txt",
+            X=geometry,
+            header="pixel_id RA_deg Dec_deg retained_Q30 retained_Q60",
+        )
         labels = []
         for order in (2, 3):
             for source in range(4):
@@ -153,7 +197,12 @@ def main():
             moments.write("# run cut draw " + " ".join(labels) + "\n")
             primary.write("# run followed by [source(4),radius(2),center(64)]\n")
             inputs.write("# filename bytes mtime_ns; no producer checksum available\n")
-            for run, cut, draw, path in records:
+            for (
+                run,
+                cut,
+                draw,
+                path,
+            ) in records:
                 before = path.stat()
                 if path.name in previous:
                     current = (before.st_size, before.st_mtime_ns)
@@ -161,20 +210,29 @@ def main():
                         raise ValueError(
                             f"Previously measured file changed: {path.name} "
                             f"(size, mtime_ns) {current}, recorded "
-                            f"{previous[path.name]}; measure into a fresh folder.")
+                            f"{previous[path.name]}; measure into a fresh folder.",
+                        )
                     continue
                 if time.time() - before.st_mtime < 120.:
                     skipped.write(path.name + " recently modified\n")
                     deferred += 1
                     continue
                 try:
-                    shear = np.load(file=path, mmap_mode="r", allow_pickle=False)
+                    shear = np.load(
+                        file=path,
+                        mmap_mode="r",
+                        allow_pickle=False,
+                    )
                 except (OSError, ValueError) as error:
                     skipped.write(path.name + " " + str(error) + "\n")
                     deferred += 1
                     continue
                 expected_bytes = shear.offset + shear.size * shear.dtype.itemsize
-                if (shear.shape != (4, 2, len(indices)) or shear.dtype != np.float64
+                if (shear.shape != (
+                    4,
+                    2,
+                    len(indices),
+                ) or shear.dtype != np.float64
                         or expected_bytes != before.st_size):
                     skipped.write(path.name + " unexpected shape/type/payload length\n")
                     deferred += 1
@@ -186,7 +244,11 @@ def main():
                     raise ValueError(f"Nonfinite shear in {path.name}; inspect input.")
                 aperture = first @ shear[:, 0, :].T
                 aperture += second @ shear[:, 1, :].T
-                aperture = aperture.T.reshape(4, 2, 64)
+                aperture = aperture.T.reshape(
+                    4,
+                    2,
+                    64,
+                )
                 second_moment = np.mean(a=aperture**2, axis=2).ravel()
                 third_moment = np.mean(a=aperture**3, axis=2).ravel()
                 vector = np.concatenate((second_moment, third_moment))

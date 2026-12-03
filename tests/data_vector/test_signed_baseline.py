@@ -55,18 +55,30 @@ if HARNESS_NAME not in sys.modules:
 u = sys.modules[HARNESS_NAME]
 
 
-BINS = np.asarray([0, 0, 0], dtype=np.int32)
+BINS = np.asarray([
+    0,
+    0,
+    0,
+], dtype=np.int32)
 
 
 def signed_inputs():
     """Restrict the radial test integral where a strong NLA kernel is negative."""
     inputs = u.physical_inputs()
-    inputs["los_z"] = np.asarray([1.0, 1.2, 1.4, 1.6])
+    inputs["los_z"] = np.asarray([
+        1.0,
+        1.2,
+        1.4,
+        1.6,
+    ])
     inputs["source_readers"] = False
     return inputs
 
 
-def parameters(amplitude, residual=False):
+def parameters(
+    amplitude,  # amplitude of the linear alignment contribution
+    residual=False,  # whether to include the additional shape-alignment terms
+):
     """Keep the power convention fixed while changing the effective shape field."""
     return {
         "a1": amplitude,
@@ -79,7 +91,11 @@ def parameters(amplitude, residual=False):
     }
 
 
-def grid_settings(reference_mode, signed=1, multipoles=False):
+def grid_settings(
+    reference_mode,  # selector for the reference interpolation used in the comparison
+    signed=1,  # whether to use a signed baseline representation
+    multipoles=False,  # whether to prepare the projected bispectrum multipoles
+):
     """Use small tables; select the representation independently of its axes."""
     settings = u.compact_grid_settings(reference_mode=reference_mode)
     settings["signed_baseline"] = signed
@@ -88,7 +104,12 @@ def grid_settings(reference_mode, signed=1, multipoles=False):
     return settings
 
 
-def prepare_grid(model, adapter, ia, settings):
+def prepare_grid(
+    model,  # prepared physical model supplying the requested predictions
+    adapter,  # public interface to exercise (production or notebook)
+    ia,  # intrinsic-alignment parameters for the projected grid
+    settings,  # numerical settings used to prepare this calculation
+):
     """Exercise both owning adapters without copying any prepared values."""
     if adapter == "notebook":
         return model.projection_grid_notebook(
@@ -103,7 +124,12 @@ def prepare_grid(model, adapter, ia, settings):
     )
 
 
-def projected(grid, adapter, sides, component):
+def projected(
+    grid,  # prepared bispectrum projection grid used for interpolation
+    adapter,  # public interface to exercise (production or notebook)
+    sides,  # side lengths of the triangles to evaluate
+    component,  # bispectrum or projected component to query
+):
     """The notebook adapter also receives a non-C-contiguous triangle array."""
     if adapter == "notebook":
         return grid.projected_notebook(
@@ -113,22 +139,53 @@ def projected(grid, adapter, sides, component):
     return grid.projected(sides=sides, component=component)
 
 
-def original_nodes(grid, settings):
+def original_nodes(
+    grid,  # prepared bispectrum projection grid used for interpolation
+    settings,  # numerical settings used to prepare this calculation
+):
     """Recover original RUV knots from either the original or dense axes."""
     stride = 1 if settings["reference_mode"] else settings["table_boost"]
     axes = grid.axes()
     triangles = []
-    for ir, iu, iv in ((2, 4, 2), (3, 5, 3), (4, 6, 4)):
+    for (
+        ir,
+        iu,
+        iv,
+    ) in (
+        (
+            2,
+            4,
+            2,
+        ),
+        (
+            3,
+            5,
+            3,
+        ),
+        (
+            4,
+            6,
+            4,
+        ),
+    ):
         radius = np.exp(axes["log_r"][stride * ir])
         ratio = np.exp(axes["log_u"][stride * iu])
         difference = axes["v"][stride * iv]
         triangles.append(
-            [radius * (1.0 + ratio * difference), radius, radius * ratio]
+            [
+                radius * (1.0 + ratio * difference),
+                radius,
+                radius * ratio,
+            ]
         )
     return np.asarray(triangles, dtype=np.float64)
 
 
-def direct(model, sides, amplitude):
+def direct(
+    model,  # prepared physical model supplying the requested predictions
+    sides,  # side lengths of the triangles to evaluate
+    amplitude,  # amplitude of the linear alignment contribution
+):
     """Use the actual line-of-sight integral, with no prepared RUV table."""
     return model.projected(
         sides=sides,
@@ -140,7 +197,11 @@ def direct(model, sides, amplitude):
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
 @pytest.mark.parametrize("reference_mode", [0, 1])
-def test_signed_baseline_negative_and_zero_crossing(compiled, adapter, reference_mode):
+def test_signed_baseline_negative_and_zero_crossing(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+    reference_mode,  # selector for the reference interpolation used in the comparison
+):
     """Signed values, including an actual zero crossing, survive coarse knots.
 
     The bounded root calculation only chooses a diagnostic IA amplitude; it
@@ -158,13 +219,25 @@ def test_signed_baseline_negative_and_zero_crossing(compiled, adapter, reference
         settings=settings,
     )
     sides = original_nodes(grid=negative, settings=settings)
-    gravity = direct(model=model, sides=sides, amplitude=0.0)
-    strong = direct(model=model, sides=sides, amplitude=5.0)
+    gravity = direct(
+        model=model,
+        sides=sides,
+        amplitude=0.0,
+    )
+    strong = direct(
+        model=model,
+        sides=sides,
+        amplitude=5.0,
+    )
     assert np.all(gravity > 0.0), "The positive GGG error scale was not reached"
     assert np.all(strong < 0.0), "The controlled source model did not reach B_NLA<0"
     def scaled_baseline(amplitude):
         """Express the direct signed projection in positive GGG units."""
-        value = direct(model=model, sides=sides[:1], amplitude=amplitude)
+        value = direct(
+            model=model,
+            sides=sides[:1],
+            amplitude=amplitude,
+        )
         return value[0] / gravity[0]
 
     zero = brentq(
@@ -173,25 +246,56 @@ def test_signed_baseline_negative_and_zero_crossing(compiled, adapter, reference
         b=5.0,
         xtol=1.0e-13,
     )
-    delta = min(0.02, zero / 4.0, (5.0 - zero) / 4.0)
-    assert direct(model=model, sides=sides[:1], amplitude=zero - delta)[0] > 0.0
-    assert direct(model=model, sides=sides[:1], amplitude=zero + delta)[0] < 0.0
-    for amplitude in (5.0, zero - delta, zero, zero + delta):
+    delta = min(
+        0.02,
+        zero / 4.0,
+        (5.0 - zero) / 4.0,
+    )
+    assert direct(
+        model=model,
+        sides=sides[:1],
+        amplitude=zero - delta,
+    )[0] > 0.0
+    assert direct(
+        model=model,
+        sides=sides[:1],
+        amplitude=zero + delta,
+    )[0] < 0.0
+    for amplitude in (
+        5.0,
+        zero - delta,
+        zero,
+        zero + delta,
+    ):
         table = prepare_grid(
             model=model,
             adapter=adapter,
             ia=parameters(amplitude=amplitude),
             settings=settings,
         )
-        expected = direct(model=model, sides=sides, amplitude=amplitude)
-        actual = projected(grid=table, adapter=adapter, sides=sides, component=1)
+        expected = direct(
+            model=model,
+            sides=sides,
+            amplitude=amplitude,
+        )
+        actual = projected(
+            grid=table,
+            adapter=adapter,
+            sides=sides,
+            component=1,
+        )
         np.testing.assert_allclose(
             actual / gravity,
             expected / gravity,
             rtol=5.0e-11,
             atol=5.0e-11,
         )
-        residual = projected(grid=table, adapter=adapter, sides=sides, component=2)
+        residual = projected(
+            grid=table,
+            adapter=adapter,
+            sides=sides,
+            component=2,
+        )
         u.assert_bits(
             actual=residual,
             expected=np.zeros_like(residual),
@@ -200,7 +304,10 @@ def test_signed_baseline_negative_and_zero_crossing(compiled, adapter, reference
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
-def test_signed_baseline_refinement_away_from_knots(compiled, adapter):
+def test_signed_baseline_refinement_away_from_knots(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+):
     """Refine all RUV coordinates together and use GGG to scale signed errors.
 
     A relative error divided by NLA would diverge near its zero. The positive
@@ -213,71 +320,165 @@ def test_signed_baseline_refinement_away_from_knots(compiled, adapter):
     model = reference_physics_model(factory=factory, **signed_inputs())
     sides = np.asarray(
         [
-            [100.0, 130.0, 170.0],
-            [350.0, 210.0, 230.0],
-            [800.0, 950.0, 1200.0],
-        ]
+            [
+                100.0,
+                130.0,
+                170.0,
+            ],
+            [
+                350.0,
+                210.0,
+                230.0,
+            ],
+            [
+                800.0,
+                950.0,
+                1200.0,
+            ],
+        ],
     )
-    expected = direct(model=model, sides=sides, amplitude=5.0)
-    gravity = direct(model=model, sides=sides, amplitude=0.0)
+    expected = direct(
+        model=model,
+        sides=sides,
+        amplitude=5.0,
+    )
+    gravity = direct(
+        model=model,
+        sides=sides,
+        amplitude=0.0,
+    )
     assert np.all(expected < 0.0)
     errors = []
     for count in (7, 13):
         settings = grid_settings(reference_mode=0)
-        settings.update(ell_min=40.0, ell_max=2000.0, nr=count, nu=count, nv=count)
+        settings.update(
+            ell_min=40.0,
+            ell_max=2000.0,
+            nr=count,
+            nu=count,
+            nv=count,
+        )
         table = prepare_grid(
             model=model,
             adapter=adapter,
             ia=parameters(amplitude=5.0),
             settings=settings,
         )
-        actual = projected(grid=table, adapter=adapter, sides=sides, component=1)
+        actual = projected(
+            grid=table,
+            adapter=adapter,
+            sides=sides,
+            component=1,
+        )
         assert np.all(np.isfinite(actual))
         errors.append(float(np.max(np.abs((actual - expected) / gravity))))
     assert errors[1] < errors[0], f"GGG-scaled coarse/fine maximum errors: {errors}"
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
-def test_signed_baseline_preserves_default_and_tatt_residual(compiled, adapter):
+def test_signed_baseline_preserves_default_and_tatt_residual(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+):
     """Omitting the new setting keeps old bits; signed mode does not alter IA2."""
     compiled.set_omp_threads(nthreads=1)
     factory = compiled.production.PhysicsModel
     model = reference_physics_model(factory=factory, **u.physical_inputs())
     settings = grid_settings(reference_mode=0, signed=0)
     ia = parameters(amplitude=0.0, residual=True)
-    ordinary = prepare_grid(model=model, adapter=adapter, ia=ia, settings=settings)
+    ordinary = prepare_grid(
+        model=model,
+        adapter=adapter,
+        ia=ia,
+        settings=settings,
+    )
     omitted = dict(settings)
     del omitted["signed_baseline"]
-    implicit = prepare_grid(model=model, adapter=adapter, ia=ia, settings=omitted)
+    implicit = prepare_grid(
+        model=model,
+        adapter=adapter,
+        ia=ia,
+        settings=omitted,
+    )
     signed = dict(settings)
     signed["signed_baseline"] = 1
-    alternative = prepare_grid(model=model, adapter=adapter, ia=ia, settings=signed)
-    sides = np.asarray([[190.0, 280.0, 360.0], [430.0, 170.0, 310.0]])
-    for component in (0, 1, 2):
+    alternative = prepare_grid(
+        model=model,
+        adapter=adapter,
+        ia=ia,
+        settings=signed,
+    )
+    sides = np.asarray([[
+        190.0,
+        280.0,
+        360.0,
+    ], [
+        430.0,
+        170.0,
+        310.0,
+    ]])
+    for component in (
+        0,
+        1,
+        2,
+    ):
         u.assert_bits(
-            actual=projected(grid=ordinary, adapter=adapter, sides=sides,
-                             component=component),
-            expected=projected(grid=implicit, adapter=adapter, sides=sides,
-                               component=component),
+            actual=projected(
+                grid=ordinary,
+                adapter=adapter,
+                sides=sides,
+                component=component,
+            ),
+            expected=projected(
+                grid=implicit,
+                adapter=adapter,
+                sides=sides,
+                component=component,
+            ),
             context=f"Omitted signed_baseline changed component {component}",
         )
     u.assert_bits(
-        actual=projected(grid=alternative, adapter=adapter, sides=sides, component=2),
-        expected=projected(grid=ordinary, adapter=adapter, sides=sides, component=2),
+        actual=projected(
+            grid=alternative,
+            adapter=adapter,
+            sides=sides,
+            component=2,
+        ),
+        expected=projected(
+            grid=ordinary,
+            adapter=adapter,
+            sides=sides,
+            component=2,
+        ),
         context="Signed baseline changed the independently prepared TATT residual",
     )
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
-def test_signed_baseline_workers_and_retained_query(compiled, adapter):
+def test_signed_baseline_workers_and_retained_query(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+):
     """Reused geometric maps read fresh signed physics and restore old outputs."""
     factory = compiled.production.PhysicsModel
     model = reference_physics_model(factory=factory, **signed_inputs())
-    ordinary = grid_settings(reference_mode=0, signed=0, multipoles=True)
-    signed = grid_settings(reference_mode=0, signed=1, multipoles=True)
+    ordinary = grid_settings(
+        reference_mode=0,
+        signed=0,
+        multipoles=True,
+    )
+    signed = grid_settings(
+        reference_mode=0,
+        signed=1,
+        multipoles=True,
+    )
     grids = []
     references = []
-    for amplitude, settings in ((0.0, ordinary), (5.0, signed), (0.0, signed)):
+    for amplitude, settings in (
+        (0.0, ordinary),
+        (5.0, signed),
+        (0.0, signed),
+    ):
         compiled.set_omp_threads(nthreads=1)
         table = prepare_grid(
             model=model,
@@ -289,7 +490,11 @@ def test_signed_baseline_workers_and_retained_query(compiled, adapter):
         references.append(u.old_route(compiled=compiled, grid=table))
     assert not np.array_equal(references[0], references[1])
     try:
-        for workers in (1, 2, 4):
+        for workers in (
+            1,
+            2,
+            4,
+        ):
             compiled.set_omp_threads(nthreads=workers)
             threaded = prepare_grid(
                 model=model,
@@ -297,9 +502,27 @@ def test_signed_baseline_workers_and_retained_query(compiled, adapter):
                 ia=parameters(amplitude=5.0),
                 settings=signed,
             )
-            plan, _, weights = u.plan_and_weights(compiled=compiled, workers=workers)
-            sequence = (grids[0], threaded, grids[2], grids[0], grids[1], grids[0])
-            expected_indices = (0, 1, 2, 0, 1, 0)
+            (
+                plan,
+                _,
+                weights,
+            ) = u.plan_and_weights(compiled=compiled, workers=workers)
+            sequence = (
+                grids[0],
+                threaded,
+                grids[2],
+                grids[0],
+                grids[1],
+                grids[0],
+            )
+            expected_indices = (
+                0,
+                1,
+                2,
+                0,
+                1,
+                0,
+            )
             for table, expected_index in zip(sequence, expected_indices):
                 actual = u.retained_route(
                     compiled=compiled,

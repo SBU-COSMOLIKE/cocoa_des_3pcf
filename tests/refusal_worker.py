@@ -38,7 +38,8 @@ from theory.bihalofit.variance import reference_physics_model  # noqa: E402
 HARNESS_NAME = "des_3pcf_cocoa_test_utils"
 if HARNESS_NAME not in sys.modules:
     harness_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+        os.path.dirname(os.path.abspath(__file__)),
+        "cocoa_test_utils.py",
     )
     harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
     sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
@@ -52,7 +53,10 @@ if HARNESS_NAME not in sys.modules:
 u = sys.modules[HARNESS_NAME]
 
 
-def run_case(case, adapter_name):
+def run_case(
+    case,  # named malformed geometry or covariance input
+    adapter_name,  # production or notebook adapter
+):
     """Make one invalid call, which must terminate before returning data.
 
     Arguments:
@@ -70,9 +74,18 @@ def run_case(case, adapter_name):
     else:
         adapter = compiled.notebook
 
-    if case in ("collinear", "underflow", "radius_overflow", "negative_width"):
+    if case in (
+        "collinear",
+        "underflow",
+        "radius_overflow",
+        "negative_width",
+    ):
         phi = np.array([0.8])
-        filters = np.array([[1.0, 1.0, 1.0]])
+        filters = np.array([[
+            1.0,
+            1.0,
+            1.0,
+        ]])
         width = 0.1
         if case == "collinear":
             phi[0] = 0.0
@@ -83,12 +96,21 @@ def run_case(case, adapter_name):
         else:
             width = -0.1
         adapter.aperture_weights(
-            d2=np.array([2.0]), d3=np.array([1.0]), phi=phi,
-            dlnd=width, dphi=0.1, filters=filters
+            d2=np.array([2.0]),
+            d3=np.array([1.0]),
+            phi=phi,
+            dlnd=width,
+            dphi=0.1,
+            filters=filters,
         )
     elif case == "negative_gram_weight":
         adapter.connected_gram(
-            responses=np.ones((2, 3)), weights=np.array([1.0, -0.1, 1.0])
+            responses=np.ones((2, 3)),
+            weights=np.array([
+                1.0,
+                -0.1,
+                1.0,
+            ]),
         )
     elif case == "nonfinite":
         adapter.connected_gram(
@@ -98,25 +120,67 @@ def run_case(case, adapter_name):
         adapter.connected_gram(responses=np.full((2, 3), 1.0e200), weights=np.ones(3))
     elif case == "field_index":
         adapter.gaussian_aperture_covariance(
-            triplets=np.array([[0, 0, 1]], dtype=np.int32),
-            pair=np.ones((1, 1, 2)), pair_zero=np.ones((1, 1)),
-            radial_weights=np.ones(2)
+            triplets=np.array([[
+                0,
+                0,
+                1,
+            ]], dtype=np.int32),
+            pair=np.ones((
+                1,
+                1,
+                2,
+            )),
+            pair_zero=np.ones((1, 1)),
+            radial_weights=np.ones(2),
         )
     elif case == "triangle_shape":
         adapter.aperture_apply(
-            wr=np.ones((1, 4, 3)), wi=np.zeros((1, 4, 3)),
-            gr=np.ones((1, 4, 2)), gi=np.zeros((1, 4, 2))
+            wr=np.ones((
+                1,
+                4,
+                3,
+            )),
+            wi=np.zeros((
+                1,
+                4,
+                3,
+            )),
+            gr=np.ones((
+                1,
+                4,
+                2,
+            )),
+            gi=np.zeros((
+                1,
+                4,
+                2,
+            )),
         )
     elif case == "asymmetric_pair":
-        pair = np.ones((2, 2, 3))
+        pair = np.ones((
+            2,
+            2,
+            3,
+        ))
         pair[0, 1] = 0.7
         adapter.gaussian_aperture_covariance(
-            triplets=np.array([[0, 1, 0]], dtype=np.int32),
-            pair=pair, pair_zero=np.ones((2, 2)), radial_weights=np.ones(3)
+            triplets=np.array([[
+                0,
+                1,
+                0,
+            ]], dtype=np.int32),
+            pair=pair,
+            pair_zero=np.ones((2, 2)),
+            radial_weights=np.ones(3),
         )
     elif case == "unaligned":
         storage = bytearray(25)
-        weights = np.ndarray(shape=(3,), dtype=np.float64, buffer=storage, offset=1)
+        weights = np.ndarray(
+            shape=(3,),
+            dtype=np.float64,
+            buffer=storage,
+            offset=1,
+        )
         weights[:] = 1.0
         adapter.connected_gram(responses=np.ones((2, 3)), weights=weights)
     elif case == "pixel_covariance":
@@ -146,20 +210,31 @@ def run_supplied_case(case):
     import cosmolike_des_3pcf_interface as compiled
 
     compiled.set_omp_threads(nthreads=1)
-    if case in ("missing_baseline", "cleared_baseline", "out_of_date_baseline"):
+    if case in (
+        "missing_baseline",
+        "cleared_baseline",
+        "out_of_date_baseline",
+    ):
         inputs = u.physical_inputs()
-        u.install_bridge(compiled=compiled, inputs=inputs, install_scalars=False)
+        u.install_bridge(
+            compiled=compiled,
+            inputs=inputs,
+            install_scalars=False,
+        )
         if case != "missing_baseline":
             compiled.core.set_baseline_bispectrum(
                 baseline=u.baseline_input(),
-                omega_m_z=np.full(inputs["z"].shape, 0.3), sigma8=0.8,
+                omega_m_z=np.full(inputs["z"].shape, 0.3),
+                sigma8=0.8,
             )
             compiled.core.model_from_core()
         if case == "cleared_baseline":
             compiled.core.set_baseline_bispectrum(baseline=None)
         if case == "out_of_date_baseline":
             compiled.core.set_cosmological_parameters(
-                omega_matter=0.31, omega_baryon=0.05, hubble=70.0,
+                omega_matter=0.31,
+                omega_baryon=0.05,
+                hubble=70.0,
                 omega_nu_h2=0.0,
             )
         compiled.core.model_from_core()
@@ -171,7 +246,11 @@ def run_supplied_case(case):
     if case == "background_size":
         inputs["omega_m_z"] = inputs["omega_m_z"][:-1].copy()
     factory = compiled.production.PhysicsModelWithBispectrum
-    model = reference_physics_model(factory=factory, **inputs, baseline=baseline)
+    model = reference_physics_model(
+        factory=factory,
+        **inputs,
+        baseline=baseline,
+    )
     component = 0
     if case == "one_halo":
         component = 2
@@ -180,8 +259,16 @@ def run_supplied_case(case):
     scale = 0.3
     if case == "domain":
         scale = 1.0e10
-    sides = np.array([[scale, scale, scale]])
-    model.matter(sides=sides, redshifts=np.array([0.4]), component=component)
+    sides = np.array([[
+        scale,
+        scale,
+        scale,
+    ]])
+    model.matter(
+        sides=sides,
+        redshifts=np.array([0.4]),
+        component=component,
+    )
     raise AssertionError("the requested refusal did not stop the native query")
 
 

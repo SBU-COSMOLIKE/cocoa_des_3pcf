@@ -14,7 +14,12 @@ import cosmolike_des_3pcf_interface as ci
 # Model choices that take one of a few fixed values (switches, counts).
 # prior_distributions refuses to sample them: a continuous prior density
 # over a switch is meaningless.
-DISCRETE_PARAMETERS = {"power_mode", "ct_mode", "suppress_only", "num_massive_neutrinos"}
+DISCRETE_PARAMETERS = {
+    "power_mode",
+    "ct_mode",
+    "suppress_only",
+    "num_massive_neutrinos",
+}
 
 
 class NativeExample:
@@ -28,8 +33,17 @@ class NativeExample:
     """
 
     def initialize_joint(
-        self, predict, rows, covariance, parameters, data=None, indices=None,
-        compression=None, mock_count=0, parameter_count=0, assumptions=None,
+        self,
+        predict,  # maps sampled parameter values to the prediction in row order
+        rows,  # the survey rows (labels, kinds, values) of the full vector
+        covariance,  # full covariance matrix over those rows
+        parameters,  # baseline parameter values; mean() starts from them
+        data=None,  # measured full vector
+        indices=None,  # row indices kept by the dataset mask; None keeps all
+        compression=None,  # optional linear map from survey rows to retained modes
+        mock_count=0,  # number of independent simulations used to estimate the covariance
+        parameter_count=0,  # parameter count in the finite-simulation correction
+        assumptions=None,  # declared assumptions of the finite-simulation likelihood
     ):
         """Install the joint measurement in the C++ singleton.
 
@@ -73,7 +87,11 @@ class NativeExample:
         if indices is None:
             indices = np.arange(self.full_size, dtype=np.int32)
         selected = rows.select(indices=indices)
-        self.indices = np.array(indices, dtype=np.int32, copy=True)
+        self.indices = np.array(
+            indices,
+            dtype=np.int32,
+            copy=True,
+        )
         self.rows = selected
         transform = np.empty(shape=(0, 0), dtype=np.float64)
         if compression is not None:
@@ -82,7 +100,11 @@ class NativeExample:
         if mock_count:
             if assumptions is None or assumptions.get("covariance_kind") != "sample":
                 raise ValueError("Finite-simulation likelihood requires raw sample S.")
-            for name in ("independent_mocks", "independent_data", "gaussian_mocks"):
+            for name in (
+                "independent_mocks",
+                "independent_data",
+                "gaussian_mocks",
+            ):
                 if assumptions.get(name) is not True:
                     raise ValueError(f"Finite-simulation assumption {name} must be True.")
             if compression is not None:
@@ -99,8 +121,11 @@ class NativeExample:
         if values.shape != (self.full_size,) or not np.all(np.isfinite(values)):
             raise ValueError("Likelihood data must have the finite full vector shape.")
         ci.init_joint_data(
-            data=values, covariance=matrix, indices=self.indices,
-            compression=transform, mock_count=mock_count,
+            data=values,
+            covariance=matrix,
+            indices=self.indices,
+            compression=transform,
+            mock_count=mock_count,
             parameter_count=parameter_count,
         )
         self.mock_count = mock_count
@@ -158,7 +183,12 @@ def make_likelihood(**arguments):
     return likelihood
 
 
-def fields(mapping, allowed, required, name):
+def fields(
+    mapping,  # dictionary whose option names are checked
+    allowed,  # keys accepted in this part of the configuration
+    required,  # keys that must be present in the configuration
+    name,  # configuration section named in the error diagnostic
+):
     """Reject missing or misspelled configuration fields before preparation."""
     if not isinstance(mapping, dict):
         raise ValueError(f"{name} must be a YAML mapping, received {type(mapping)}.")
@@ -167,7 +197,7 @@ def fields(mapping, allowed, required, name):
     if unknown or missing:
         raise ValueError(
             f"{name}: unknown fields {sorted(unknown)}, missing {sorted(missing)}; "
-            f"use only the fields {sorted(allowed)}."
+            f"use only the fields {sorted(allowed)}.",
         )
 
 
@@ -194,10 +224,23 @@ def prior_distributions(priors):
             raise ValueError(f"{name} is a discrete model choice; keep it fixed.")
         fields(
             mapping=specification,
-            allowed={"distribution", "minimum", "maximum", "mean", "sigma", "latex"},
-            required={"distribution"}, name=f"prior {name}",
+            allowed={
+                "distribution",
+                "minimum",
+                "maximum",
+                "mean",
+                "sigma",
+                "latex",
+            },
+            required={"distribution"},
+            name=f"prior {name}",
         )
-        for key in ("minimum", "maximum", "mean", "sigma"):
+        for key in (
+            "minimum",
+            "maximum",
+            "mean",
+            "sigma",
+        ):
             if key in specification:
                 value = specification[key]
                 if isinstance(value, bool) or not np.isfinite(value):
@@ -222,15 +265,21 @@ def prior_distributions(priors):
                 distributions[name] = stats.norm(loc=mean, scale=sigma)
             else:
                 distributions[name] = stats.truncnorm(
-                    a=(lower - mean) / sigma, b=(upper - mean) / sigma,
-                    loc=mean, scale=sigma,
+                    a=(lower - mean) / sigma,
+                    b=(upper - mean) / sigma,
+                    loc=mean,
+                    scale=sigma,
                 )
         else:
             raise ValueError(f"Prior {name} must choose uniform or normal.")
     return distributions
 
 
-def check_likelihood(likelihood, distributions, specification):
+def check_likelihood(
+    likelihood,  # initialized likelihood whose mean is displaced and restored
+    distributions,  # prior distributions associated with the sampler inputs
+    specification,  # run configuration naming the displacement for the model check
+):
     """Evaluate fiducial, displaced and restored points before sampling.
 
     Returns:
@@ -248,11 +297,11 @@ def check_likelihood(likelihood, distributions, specification):
     restored = likelihood.mean(parameters=parameters)
     if not np.array_equal(first, restored):
         raise ValueError(
-            "Restored fiducial differs bitwise after the check displacement."
+            "Restored fiducial differs bitwise after the check displacement.",
         )
     if np.array_equal(first, second):
         raise ValueError(
-            "Check displacement changes no selected mean; check model reach."
+            "Check displacement changes no selected mean; check model reach.",
         )
     first_score, first_chi2 = likelihood.score_mean(mean=first)
     second_score, second_chi2 = likelihood.score_mean(mean=second)

@@ -38,7 +38,8 @@ from cosmolike_notebook_utils import fisher as cnu
 HARNESS_NAME = "des_3pcf_cocoa_test_utils"
 if HARNESS_NAME not in sys.modules:
     harness_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+        os.path.dirname(os.path.abspath(__file__)),
+        "cocoa_test_utils.py",
     )
     harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
     sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
@@ -52,7 +53,11 @@ if HARNESS_NAME not in sys.modules:
 u = sys.modules[HARNESS_NAME]
 
 
-def finite_sign_pair_separation(first, second, covariance):
+def finite_sign_pair_separation(
+    first,  # first prediction record with its survey row labels
+    second,  # second prediction record in the same survey row order
+    covariance,  # covariance of both predictions in their shared row order
+):
     """Run the visible finite-contrast cell on two known predictions.
 
     Row identity is supplied once by the same notebook model. These tests
@@ -65,21 +70,33 @@ def finite_sign_pair_separation(first, second, covariance):
         means[model + "_negative"] = second["mean"]
     # The latent covariances here are exact, not simulation estimates, so
     # the notebook's Hartlap factor is switched off: simulations=None.
-    namespace = dict(np=np, cnu=cnu, sign_means=means,
-                     row_kind=first["row_kind"], covariance=covariance,
-                     simulations=None)
+    namespace = dict(
+        np=np,
+        cnu=cnu,
+        sign_means=means,
+        row_kind=first["row_kind"],
+        covariance=covariance,
+        simulations=None,
+    )
     exec(source, namespace)
     result = namespace["distance"]
     two = result["fisher_two_point_likelihood"][0, 0]
     third = result["fisher_conditional_three_point"][0, 0]
     joint = result["fisher_joint_likelihood"][0, 0]
-    return {"chi2_joint": joint, "chi2_two_point": two,
-            "chi2_conditional_three_point": third,
-            "conditional_residual": result["conditional_derivatives"][:, 0],
-            "identity_relative_error": abs(joint-two-third)/max(abs(joint), 1.0)}
+    return {
+        "chi2_joint": joint,
+        "chi2_two_point": two,
+        "chi2_conditional_three_point": third,
+        "conditional_residual": result["conditional_derivatives"][:, 0],
+        "identity_relative_error": abs(joint-two-third)/max(abs(joint), 1.0),
+    }
 
 
-def gaussian_sign_cases(latent_change, aperture_unit=1.0, interleaved=False):
+def gaussian_sign_cases(
+    latent_change,  # shifts in the independent Gaussian coordinates
+    aperture_unit=1.0,  # scale factor for the aperture vector and covariance
+    interleaved=False,  # whether to interleave two-point and aperture rows
+):
     """Build four correlated observations from independent unit Gaussians.
 
     The first two observations are x1=2*u1 and x2=3*u2. The last two
@@ -137,16 +154,25 @@ def gaussian_sign_cases(latent_change, aperture_unit=1.0, interleaved=False):
     for key, value in first.items():
         second[key] = value.copy()
     second["mean"][:] = 0.0
-    return first, second, covariance[np.ix_(order, order)]
+    return (
+        first,
+        second,
+        covariance[np.ix_(order, order)],
+    )
 
 
 @pytest.mark.parametrize("aperture_unit", [1.0, 1.0e-8])
 @pytest.mark.parametrize("interleaved", [False, True])
 def test_latent_gaussian_distance_and_conditional_residual(
-    aperture_unit, interleaved,
+    aperture_unit,  # scale factor for the aperture vector and covariance
+    interleaved,  # whether to interleave two-point and aperture rows
 ):
     """Four known independent innovations give 15=5+10 in any row units."""
-    first, second, covariance = gaussian_sign_cases(
+    (
+        first,
+        second,
+        covariance,
+    ) = gaussian_sign_cases(
         latent_change=[
             1.0,
             -2.0,
@@ -187,7 +213,11 @@ def test_latent_gaussian_distance_and_conditional_residual(
 
 def test_map3_change_can_be_entirely_predicted_by_two_point_rows():
     """Nonzero Map3 differences need not add conditional information."""
-    first, second, covariance = gaussian_sign_cases(
+    (
+        first,
+        second,
+        covariance,
+    ) = gaussian_sign_cases(
         latent_change=[
             1.0,
             -2.0,
@@ -216,7 +246,11 @@ def test_map3_change_can_be_entirely_predicted_by_two_point_rows():
 
 def test_zero_contrast_and_sign_reversal_need_no_parameter_inverse():
     """Identical means give zero; exchanging means reverses only residuals."""
-    first, second, covariance = gaussian_sign_cases(
+    (
+        first,
+        second,
+        covariance,
+    ) = gaussian_sign_cases(
         latent_change=[
             1.0,
             -2.0,
@@ -254,7 +288,11 @@ def test_zero_contrast_and_sign_reversal_need_no_parameter_inverse():
 
 def test_map3_sign_change_requires_the_matching_cross_covariance_change():
     """Changing both row signs is a convention; changing only C23 is not."""
-    first, second, covariance = gaussian_sign_cases(
+    (
+        first,
+        second,
+        covariance,
+    ) = gaussian_sign_cases(
         latent_change=[
             1.0,
             -2.0,

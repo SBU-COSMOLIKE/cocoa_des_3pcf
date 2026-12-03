@@ -45,7 +45,8 @@ from cosmolike_notebook_utils import fisher as cnu
 HARNESS_NAME = "des_3pcf_cocoa_test_utils"
 if HARNESS_NAME not in sys.modules:
     harness_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+        os.path.dirname(os.path.abspath(__file__)),
+        "cocoa_test_utils.py",
     )
     harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
     sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
@@ -99,10 +100,23 @@ def retained_inputs():
     Returns:
       Namespace containing fiducial, steps, derivatives, center and mean cache.
     """
-    fiducial = {"omegam": 0.25, "H0": -0.75, "offset": -0.0}
-    steps = {"omegam": 0.125, "H0": 0.0625, "offset": 0.125}
+    fiducial = {
+        "omegam": 0.25,
+        "H0": -0.75,
+        "offset": -0.0,
+    }
+    steps = {
+        "omegam": 0.125,
+        "H0": 0.0625,
+        "offset": 0.125,
+    }
     predict = cnu.ExactMeanCache(predict=polynomial_mean)
-    names, center, first, second = cnu.differentiate(
+    (
+        names,
+        center,
+        first,
+        second,
+    ) = cnu.differentiate(
         predict=predict,
         parameters=fiducial,
         steps=steps,
@@ -124,7 +138,11 @@ def retained_inputs():
     # kernel would, so every name the cell assigns lands in namespace.
     before = len(predict.values)
     source = notebook_cell(identifier="fisher-retain-stencils")
-    exec(compile(source, filename=NOTEBOOK, mode="exec"), namespace)
+    exec(compile(
+        source,
+        filename=NOTEBOOK,
+        mode="exec",
+    ), namespace)
     assert len(predict.values) == before, (
         "The retention cell evaluated new means; it must reuse cached nodes.")
     for name in ("refined_stencils_h2", "refined_stencils_h"):
@@ -174,7 +192,8 @@ def test_quarter_step_uses_only_two_new_means_per_parameter():
     assert len(calls) == namespace["new_predictions"]
     np.testing.assert_array_equal(x=namespace["refined_stencils_h2"], y=old_stencils)
     np.testing.assert_array_equal(
-        x=namespace["refined_coordinates_h2"], y=old_coordinates,
+        x=namespace["refined_coordinates_h2"],
+        y=old_coordinates,
     )
     np.testing.assert_array_equal(
         x=namespace["quarter_stencils"][:, 0],
@@ -185,18 +204,36 @@ def test_quarter_step_uses_only_two_new_means_per_parameter():
         y=old_stencils[:, 3],
     )
     point = namespace["fiducial"]
-    expected = np.array([
-        [3.0 * point["omegam"]**2, 2.0, 1.0],
-        [4.0 * point["omegam"]**3, 3.0 * point["H0"]**2, 3.0],
-        [5.0 * point["omegam"]**4, 1.0, 0.0],
-    ])
+    expected = np.array(
+        [
+            [
+                3.0 * point["omegam"]**2,
+                2.0,
+                1.0,
+            ],
+            [
+                4.0 * point["omegam"]**3,
+                3.0 * point["H0"]**2,
+                3.0,
+            ],
+            [
+                5.0 * point["omegam"]**4,
+                1.0,
+                0.0,
+            ],
+        ],
+    )
     # The five-point stencil for x**5 has error -4*s**4 at spacing s. The
     # shared stencil (cnu.five_point) sums in its own order, so the match
     # is exact up to round-off, amplified by the division by the small
     # quarter step (about 1e-13 here).
     expected[2, 0] -= 4.0 * (namespace["steps"]["omegam"] / 4.0)**4
-    np.testing.assert_allclose(actual=namespace["quarter_derivatives"], desired=expected,
-                               rtol=1.0e-12, atol=1.0e-12 * np.max(np.abs(expected)))
+    np.testing.assert_allclose(
+        actual=namespace["quarter_derivatives"],
+        desired=expected,
+        rtol=1.0e-12,
+        atol=1.0e-12 * np.max(np.abs(expected)),
+    )
     assert np.signbit(namespace["fiducial"]["offset"])
     for column, name in enumerate(namespace["names"]):
         step = namespace["steps"][name] / 4.0
@@ -204,7 +241,12 @@ def test_quarter_step_uses_only_two_new_means_per_parameter():
         assert calls[2 * column + 1][name] == point[name] + step
 
 
-@pytest.mark.parametrize("failure", ["coordinates", "derivative", "center", "collapsed"])
+@pytest.mark.parametrize("failure", [
+    "coordinates",
+    "derivative",
+    "center",
+    "collapsed",
+])
 def test_quarter_step_refuses_inconsistent_retained_values(failure):
     """A mismatch in the first parameter stops before either new prediction.
 
@@ -252,13 +294,37 @@ def test_full_comparison_reconstructs_cross_information_and_single_prior():
     Returns:
       Nothing; checks each matrix case and preserves the input derivative arrays.
     """
-    covariance = np.array([[2.0, 0.1, 0.6], [0.1, 1.0, -0.2], [0.6, -0.2, 1.5]])
-    derivatives = np.array([[1.0, 0.0], [0.2, 1.0], [0.5, 1.2]])
+    covariance = np.array([
+        [
+            2.0,
+            0.1,
+            0.6,
+        ],
+        [
+            0.1,
+            1.0,
+            -0.2,
+        ],
+        [
+            0.6,
+            -0.2,
+            1.5,
+        ],
+    ])
+    derivatives = np.array([
+        [1.0, 0.0],
+        [0.2, 1.0],
+        [0.5, 1.2],
+    ])
     namespace = {
         "np": np,
         "cnu": cnu,
         "names": ["w", "wa"],
-        "row_kind": np.array(["xip", "xim", "map3"]),
+        "row_kind": np.array([
+            "xip",
+            "xim",
+            "map3",
+        ]),
         "covariance": covariance,
         "priors": {"wa": 0.2},
         "dh2": derivatives.copy(),
@@ -301,11 +367,13 @@ def test_wider_step_reuses_original_outer_nodes():
     x = namespace["fiducial"]["omegam"]
     y = namespace["fiducial"]["H0"]
     wider_step = 2 * namespace["steps"]["omegam"]
-    expected = np.array([
-        [3 * x**2, 2.0],
-        [4 * x**3, 3 * y**2],
-        [5 * x**4 - 4 * wider_step**4, 1.0],
-    ])
+    expected = np.array(
+        [
+            [3 * x**2, 2.0],
+            [4 * x**3, 3 * y**2],
+            [5 * x**4 - 4 * wider_step**4, 1.0],
+        ],
+    )
     np.testing.assert_allclose(namespace["wide_derivatives"][:, :2], expected)
     # The unselected column stays at the fine reference spacing.
     np.testing.assert_array_equal(
@@ -315,8 +383,16 @@ def test_wider_step_reuses_original_outer_nodes():
     for name in ("omegam", "H0"):
         column = namespace["names"].index(name)
         np.testing.assert_array_equal(
-            namespace["wide_stencils"][name][[1, 2, 3]],
-            namespace["refined_stencils_h"][column][[0, 2, 4]],
+            namespace["wide_stencils"][name][[
+                1,
+                2,
+                3,
+            ]],
+            namespace["refined_stencils_h"][column][[
+                0,
+                2,
+                4,
+            ]],
         )
 
 
@@ -338,7 +414,12 @@ def test_projection_and_block_cells_keep_the_full_covariance():
         "cnu": cnu,
         "solve_triangular": solve_triangular,
         "covariance": covariance,
-        "names": ["w", "wa", "omegam", "H0"],
+        "names": [
+            "w",
+            "wa",
+            "omegam",
+            "H0",
+        ],
         "priors": {"omegam": 0.3},
         "row_kind": np.array(["xip", "xim"] * 2 + ["map3"] * 4),
         "dh2": derivatives.copy(),
@@ -350,8 +431,10 @@ def test_projection_and_block_cells_keep_the_full_covariance():
         full_inverse = np.linalg.inv(response.T @ response)
         expected = np.linalg.inv(full_inverse[:2, :2])
         np.testing.assert_allclose(
-            namespace["effective_information"][label], expected,
-            rtol=1.0e-12, atol=1.0e-12,
+            namespace["effective_information"][label],
+            expected,
+            rtol=1.0e-12,
+            atol=1.0e-12,
         )
         metrics = namespace["projection_metrics"][label]
         np.testing.assert_allclose(metrics["fom_qr"], metrics["fom_inverse"])
@@ -366,18 +449,24 @@ def test_projection_and_block_cells_keep_the_full_covariance():
     # The fitted nuisance shifts must leave a response orthogonal to their span.
     np.testing.assert_allclose(
         namespace["current"][:, 2:].T @ namespace["response"],
-        np.zeros(2), atol=1.0e-14,
+        np.zeros(2),
+        atol=1.0e-14,
     )
     exec(notebook_cell(identifier="fisher-block-substitutions"), namespace)
     fine = namespace["refined_h2"]
     changed = fine.copy()
     changed[:4, 2] = namespace["refined_h"][:4, 2]
-    prior = np.diag([0.0, 0.0, 1 / 0.3**2, 0.0])
+    prior = np.diag([
+        0.0,
+        0.0,
+        1 / 0.3**2,
+        0.0,
+    ])
     baseline = fine.T @ np.linalg.solve(covariance, fine) + prior
     replacement = changed.T @ np.linalg.solve(covariance, changed) + prior
     ratio = np.sqrt(
         np.linalg.det(np.linalg.inv(baseline)[:2, :2])
-        / np.linalg.det(np.linalg.inv(replacement)[:2, :2])
+        / np.linalg.det(np.linalg.inv(replacement)[:2, :2]),
     )
     np.testing.assert_allclose(
         namespace["block_substitutions"]["step:omegam:xi"], ratio,

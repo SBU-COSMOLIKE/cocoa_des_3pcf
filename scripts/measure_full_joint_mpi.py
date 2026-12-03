@@ -51,8 +51,12 @@ Slurm commands; scripts/EXAMPLE_GPTG_TREECORR_UOFA.sbatch is the
 submission file.
 """
 import os
-for name in ('OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS',
-             'VECLIB_MAXIMUM_THREADS', 'OMP_NUM_THREADS'):
+for name in (
+    'OPENBLAS_NUM_THREADS',
+    'MKL_NUM_THREADS',
+    'VECLIB_MAXIMUM_THREADS',
+    'OMP_NUM_THREADS',
+):
     os.environ[name] = '1'
 from collections import deque
 import argparse
@@ -76,10 +80,19 @@ VECTOR_HEADER = (f'measurement_revision={MEASUREMENT_REVISION}\n'
 # the 20 source-bin triples and the 4 Map3 aperture radii (arcmin).
 PAIRS = list(combinations_with_replacement(range(4), 2))
 TRIPLES = list(combinations_with_replacement(range(4), 3))
-RADII = np.array([7., 14., 25., 40.])
+RADII = np.array([
+    7.,
+    14.,
+    25.,
+    40.,
+])
 # The Map3 side bank: 20 log bins from 0.5 to 80 arcmin; FIRST_SIDE is the
 # first bin whose lower edge is at least 8 arcmin.
-SIDE_EDGES = np.geomspace(.5, 80., 21)
+SIDE_EDGES = np.geomspace(
+    .5,
+    80.,
+    21,
+)
 FIRST_SIDE = np.flatnonzero(SIDE_EDGES >= 8.)[0]
 TASKS_PER_MAP = 30
 
@@ -106,7 +119,10 @@ def task_rows(job):
 # comparison maps 10000-29999 and 35000-39999 validation maps 5000-9999.
 # New comparison maps append first, then new validation maps; moving the
 # old validation boundary would reuse saved results for the wrong skies.
-def global_id(group, local):
+def global_id(
+    group,  # ensemble group containing the realization
+    local,  # realization index within the group
+):
     """Return the global map ID of map number local of one group."""
     if group == 'comparison':
         if local < 10000:
@@ -128,7 +144,10 @@ def group_and_local(number):
     return 'validation', number - 30000
 
 
-def check_measurement_revision(output, smoke_pixels=None):
+def check_measurement_revision(
+    output,  # a measurement folder (full_joint_480/ or a shard folder)
+    smoke_pixels=None,  # optional limit on the number of pixels used for a short run
+):
     """Refuse measurements of another revision before writing metadata or merging rows.
 
     Arguments:
@@ -150,12 +169,14 @@ def check_measurement_revision(output, smoke_pixels=None):
         if not lines or lines[0] != expected:
             raise ValueError(
                 f'Legacy measurement definition in {output}: the first line of '
-                f'measurement.txt is not {expected!r}; use a fresh folder.')
+                f'measurement.txt is not {expected!r}; use a fresh folder.',
+            )
         smoke = [line for line in lines if line.startswith('smoke_pixels=')]
         if len(smoke) != 1:
             raise ValueError(
                 f'Missing smoke_pixels definition in {metadata}: found '
-                f'{len(smoke)} smoke_pixels lines, expected one.')
+                f'{len(smoke)} smoke_pixels lines, expected one.',
+            )
         recorded_smoke = int(smoke[0].split(';', 1)[0].split('=', 1)[1])
         # A smoke run (a quick test on only the first --smoke-pixels pixels)
         # uses a different pixel subset; its rows must never be resumed as a
@@ -164,18 +185,26 @@ def check_measurement_revision(output, smoke_pixels=None):
         if smoke_pixels is not None and recorded_smoke != smoke_pixels:
             raise ValueError(
                 f'smoke_pixels mismatch in {output}: recorded {recorded_smoke}, '
-                f'requested {smoke_pixels}; use a fresh folder.')
+                f'requested {smoke_pixels}; use a fresh folder.',
+            )
     for path in output.glob('map_*.txt'):
         with path.open() as stream:
             first_line = stream.readline().strip()
         if not metadata.exists() or first_line != '# ' + expected:
             raise ValueError(
                 f'Legacy measurement vector {path}: first line {first_line!r}, '
-                f'expected {"# " + expected!r}; use a fresh folder.')
+                f'expected {"# " + expected!r}; use a fresh folder.',
+            )
     return recorded_smoke
 
 
-def polarized_map3(catalogs, triple, radii, configuration, cache):
+def polarized_map3(
+    catalogs,  # the four TreeCorr catalogues of one map (source bins 0-3)
+    triple,  # (first, second, third) zero-based source bins, sorted
+    radii,  # aperture radii in arcmin
+    configuration,  # keyword arguments of treecorr.GGGCorrelation
+    cache,  # dictionary {coefficient tuple: Map3 values} for this map
+):
     """Measure one symmetric source triple through cached auto correlations.
 
     All four fields must share positions, pixel weights and the same mask.
@@ -200,7 +229,11 @@ def polarized_map3(catalogs, triple, radii, configuration, cache):
     Returns:
       float array [len(radii)], Map3 of the triple at each radius.
     """
-    first, second, third = triple
+    (
+        first,
+        second,
+        third,
+    ) = triple
     unit = np.eye(4, dtype=int)
     # P(a) is the auto aperture moment of shear field a. The common triangle
     # counts and mean geometry do not depend on shear, so P is cubic even
@@ -212,24 +245,31 @@ def polarized_map3(catalogs, triple, radii, configuration, cache):
     if first == third:
         terms = [(1., unit[first])]
     elif first == second:
-        terms = [(1/6, unit[first] + unit[third]),
-                 (-1/6, unit[first] - unit[third]),
-                 (-1/3, unit[third])]
+        terms = [
+            (1/6, unit[first] + unit[third]),
+            (-1/6, unit[first] - unit[third]),
+            (-1/3, unit[third]),
+        ]
     elif second == third:
-        terms = [(1/6, unit[first] + unit[second]),
-                 (1/6, unit[first] - unit[second]),
-                 (-1/3, unit[first])]
+        terms = [
+            (1/6, unit[first] + unit[second]),
+            (1/6, unit[first] - unit[second]),
+            (-1/3, unit[first]),
+        ]
     else:
         # In P(a+b+c), subtracting all three pair sums removes the mixed
         # terms with only two source labels. Each pure cube was subtracted
         # twice, so add the three pure cubes back. The remaining six terms
         # are the permutations of T(a,b,c), which are equal here.
-        terms = [(1/6, unit[first] + unit[second] + unit[third]),
-                 (-1/6, unit[first] + unit[second]),
-                 (-1/6, unit[first] + unit[third]),
-                 (-1/6, unit[second] + unit[third]),
-                 (1/6, unit[first]), (1/6, unit[second]),
-                 (1/6, unit[third])]
+        terms = [
+            (1/6, unit[first] + unit[second] + unit[third]),
+            (-1/6, unit[first] + unit[second]),
+            (-1/6, unit[first] + unit[third]),
+            (-1/6, unit[second] + unit[third]),
+            (1/6, unit[first]),
+            (1/6, unit[second]),
+            (1/6, unit[third]),
+        ]
     result = np.zeros(len(radii))
     for factor, coefficients in terms:
         key = tuple(coefficients)
@@ -289,7 +329,8 @@ def check_row_order():
                 raise ValueError(
                     f'{xi_file.name}: xip rows {block.start}..{block.stop - 1} '
                     f'have {column} {found}, expected {source + 1}; the bundled '
-                    'file does not follow the 480-row layout.')
+                    'file does not follow the 480-row layout.',
+                )
     for index, triple in enumerate(TRIPLES):
         block = slice(4 * index, 4 * index + 4)
         for position in range(3):
@@ -299,15 +340,25 @@ def check_row_order():
                 raise ValueError(
                     f'{map3_file.name}: map3 rows {block.start}..{block.stop - 1} '
                     f'have {column} {found}, expected {triple[position] + 1}; '
-                    'the bundled file does not follow the 480-row layout.')
+                    'the bundled file does not follow the 480-row layout.',
+                )
         radii = yrows['THETA1'][block]
-        if not np.allclose(radii, RADII, rtol=1.e-7, atol=0.):
+        if not np.allclose(
+            radii,
+            RADII,
+            rtol=1.e-7,
+            atol=0.,
+        ):
             raise ValueError(
                 f'{map3_file.name}: map3 rows {block.start}..{block.stop - 1} '
-                f'have radii {radii}, expected {RADII}.')
+                f'have radii {radii}, expected {RADII}.',
+            )
 
 
-def merge_shards(maps_dir, printer=print):
+def merge_shards(
+    maps_dir,  # the ensemble folder holding full_joint_480_shards/
+    printer=print,  # the function that reports the number of updated vectors
+):
     """Fill the main full_joint_480/ vectors from every shard folder.
 
     Run once without mpirun, after every writer has stopped. Entries saved
@@ -340,7 +391,8 @@ def merge_shards(maps_dir, printer=print):
             number = int(path.stem.split('_')[1])
             if not first <= number < stop:
                 raise ValueError(
-                    f'Map ID {number} outside shard range [{first}, {stop}): {path}')
+                    f'Map ID {number} outside shard range [{first}, {stop}): {path}',
+                )
             incoming = np.loadtxt(path)
             target = output / path.name
             if target.exists():
@@ -350,22 +402,28 @@ def merge_shards(maps_dir, printer=print):
             if incoming.shape != (480,) or existing.shape != (480,):
                 raise ValueError(
                     f'Unexpected vector shape: {path} has {incoming.shape}, '
-                    f'{target} has {existing.shape}; both must be (480,).')
+                    f'{target} has {existing.shape}; both must be (480,).',
+                )
             both = np.isfinite(incoming) & np.isfinite(existing)
             if not np.array_equal(incoming[both], existing[both]):
                 raise ValueError(
                     f'Conflicting saved entries for map {number}: {path} and '
-                    f'{target} hold different finite values; keep one of them.')
+                    f'{target} hold different finite values; keep one of them.',
+                )
             fill = np.isfinite(incoming) & ~np.isfinite(existing)
             if np.any(fill):
                 existing[fill] = incoming[fill]
                 output.mkdir(parents=True, exist_ok=True)
                 if not (output / 'measurement.txt').exists():
                     (output / 'measurement.txt').write_text(
-                        (shard / 'measurement.txt').read_text())
+                        (shard / 'measurement.txt').read_text(),
+                    )
                 temporary = target.with_suffix('.tmp')
-                np.savetxt(temporary, existing,
-                           header=VECTOR_HEADER)
+                np.savetxt(
+                    temporary,
+                    existing,
+                    header=VECTOR_HEADER,
+                )
                 temporary.replace(target)
                 merged += 1
     printer(f'Updated {merged} map vectors from shard checkpoints.')
@@ -382,7 +440,11 @@ def ready_map_ids(folder):
     return ready
 
 
-def unfinished_tasks(output, start, stop):
+def unfinished_tasks(
+    output,  # the measurement folder holding the map_<ID>.txt vectors
+    start,  # first global map number in the requested range
+    stop,  # exclusive upper bound on global map numbers
+):
     """List the unfinished tasks of every map ID in [start, stop).
 
     A task is unfinished when any of its vector rows is still NaN in the
@@ -409,7 +471,8 @@ def unfinished_tasks(output, start, stop):
         if values.shape != (480,):
             raise ValueError(
                 f'Unexpected vector shape: {path} has {values.shape}, expected '
-                '(480,); use a fresh folder.')
+                '(480,); use a fresh folder.',
+            )
         jobs = []
         for job in range(TASKS_PER_MAP):
             if not np.all(np.isfinite(values[task_rows(job)])):
@@ -420,8 +483,16 @@ def unfinished_tasks(output, start, stop):
     return pending, vectors
 
 
-def run_coordinator(comm, args, folder, output, clock=time.monotonic,
-                    sleep=time.sleep, new_status=MPI.Status, printer=print):
+def run_coordinator(
+    comm,  # the MPI communicator (send, recv, Iprobe, Get_size)
+    args,  # parsed command-line options for this run
+    folder,  # directory containing the saved maps and their progress records
+    output,  # destination for the calculation results
+    clock=time.monotonic,  # callable returning the current time for scheduling work
+    sleep=time.sleep,  # callable that waits between worker-status checks
+    new_status=MPI.Status,  # function returning an MPI status object
+    printer=print,  # the function printing the progress lines
+):
     """Hand whole maps to the workers and save every returned task.
 
     Arguments:
@@ -450,10 +521,15 @@ def run_coordinator(comm, args, folder, output, clock=time.monotonic,
         'Multipole max_n=100; 63 SAS bins, edges 0.016..3.126 radians.\n'
         'bin_slop=0; angle_slop=0; equal-radius auto polarization.\n'
         f'{size-1} MPI compute ranks; one coordinator; BLAS=1; native threads=1.\n'
-        f'smoke_pixels={args.smoke_pixels}; smoke outputs are not science vectors.\n')
+        f'smoke_pixels={args.smoke_pixels}; smoke outputs are not science vectors.\n',
+    )
     # Each task owns disjoint vector entries. Rank zero is the only writer.
     # Partial text vectors retain NaNs for unfinished tasks and can resume.
-    pending, vectors = unfinished_tasks(output, args.start, args.stop)
+    pending, vectors = unfinished_tasks(
+        output,
+        args.start,
+        args.stop,
+    )
     # Sum worker task times separately for each map and measurement block.
     # These cover current-run work, not queue waits or previous allocations.
     block_seconds = {}
@@ -490,7 +566,12 @@ def run_coordinator(comm, args, folder, output, clock=time.monotonic,
             continue
         status = new_status()
         # The worker's message: (map ID, task number, result rows, seconds).
-        number, job, result, seconds = comm.recv(source=MPI.ANY_SOURCE, status=status)
+        (
+            number,
+            job,
+            result,
+            seconds,
+        ) = comm.recv(source=MPI.ANY_SOURCE, status=status)
         two_point = job < 10
         timing_key = (number, two_point)
         block_seconds[timing_key] = block_seconds.get(timing_key, 0.0) + seconds
@@ -508,14 +589,23 @@ def run_coordinator(comm, args, folder, output, clock=time.monotonic,
         values[task_rows(job)] = result
         path = output / f'map_{number:06d}.txt'
         temporary = path.with_suffix('.tmp')
-        np.savetxt(temporary, values, header=VECTOR_HEADER)
+        np.savetxt(
+            temporary,
+            values,
+            header=VECTOR_HEADER,
+        )
         temporary.replace(path)
         if not block_was_complete and np.all(np.isfinite(block)):
-            printer('map', number, label,
-                    'compute seconds this run', round(block_seconds.pop(timing_key), 3),
-                    'completed entries',
-                    f'{np.count_nonzero(np.isfinite(values))}/{values.size}',
-                    flush=True)
+            printer(
+                'map',
+                number,
+                label,
+                'compute seconds this run',
+                round(block_seconds.pop(timing_key), 3),
+                'completed entries',
+                f'{np.count_nonzero(np.isfinite(values))}/{values.size}',
+                flush=True,
+            )
         if np.all(np.isfinite(values)):
             del vectors[number]
             # Intermediate task messages checkpoint progress but do not
@@ -526,10 +616,16 @@ def run_coordinator(comm, args, folder, output, clock=time.monotonic,
         comm.send(None, dest=worker)
     (output / 'COMPLETE.txt').write_text(
         f'{args.stop - args.start} full joint vectors complete '
-        f'for map IDs [{args.start}, {args.stop}).\n')
+        f'for map IDs [{args.start}, {args.stop}).\n',
+    )
 
 
-def load_catalogs(path, ra, dec, pixel_count):
+def load_catalogs(
+    path,  # the saved map file, float32 of shape (4, 2, npixel)
+    ra,  # right ascensions of the retained footprint pixels
+    dec,  # declinations of the retained footprint pixels
+    pixel_count,  # number of pixels used
+):
     """Return the four source-bin TreeCorr catalogues of one saved map.
 
     Arguments:
@@ -546,19 +642,25 @@ def load_catalogs(path, ra, dec, pixel_count):
     for source in range(4):
         # The GPTG generator stores east/north components; TreeCorr uses
         # west/north, so flip_g2=True reverses the second component.
-        catalogs.append(treecorr.Catalog(
-            ra=ra.degree,
-            dec=dec.degree,
-            ra_units='deg',
-            dec_units='deg',
-            g1=np.array(maps[source, 0, :pixel_count], dtype=np.float64),
-            g2=np.array(maps[source, 1, :pixel_count], dtype=np.float64),
-            flip_g2=True,
-        ))
+        catalogs.append(
+            treecorr.Catalog(
+                ra=ra.degree,
+                dec=dec.degree,
+                ra_units='deg',
+                dec_units='deg',
+                g1=np.array(maps[source, 0, :pixel_count], dtype=np.float64),
+                g2=np.array(maps[source, 1, :pixel_count], dtype=np.float64),
+                flip_g2=True,
+            ),
+        )
     return catalogs
 
 
-def measure_task(job, catalogs, map3_cache):
+def measure_task(
+    job,  # the task number, 0..29 (see task_rows for the row layout)
+    catalogs,  # load_catalogs' four source-bin catalogues of the map
+    map3_cache,  # the per-map cache polarized_map3 fills and reads
+):
     """Measure one task of one map: 40 xi rows (job < 10) or 4 Map3 rows.
 
     Arguments:
@@ -583,7 +685,11 @@ def measure_task(job, catalogs, map3_cache):
         partner = None
         if first != second:
             partner = catalogs[second]
-        corr.process(cat1=catalogs[first], cat2=partner, num_threads=1)
+        corr.process(
+            cat1=catalogs[first],
+            cat2=partner,
+            num_threads=1,
+        )
         return np.r_[corr.xip, corr.xim]
     configuration = dict(
         bin_type='LogMultipole',
@@ -605,8 +711,14 @@ def measure_task(job, catalogs, map3_cache):
     )
 
 
-def run_worker(comm, args, folder, clock=time.monotonic, sleep=time.sleep,
-               printer=print):
+def run_worker(
+    comm,  # the MPI communicator (recv from and send to rank zero)
+    args,  # the parsed options (smoke_pixels)
+    folder,  # the ensemble folder holding indices_512.npy and the maps
+    clock=time.monotonic,  # callable returning the current time for scheduling work
+    sleep=time.sleep,  # callable that waits between worker-status checks
+    printer=print,  # callable that emits progress messages
+):
     """Measure the tasks of every map this rank receives, until None arrives.
 
     Arguments:
@@ -641,49 +753,96 @@ def run_worker(comm, args, folder, clock=time.monotonic, sleep=time.sleep,
                     printer(f'rank {comm.Get_rank()}: waiting for {path}', flush=True)
                     while not path.exists():
                         sleep(10)
-                catalogs = load_catalogs(path, ra, dec, len(indices))
+                catalogs = load_catalogs(
+                    path,
+                    ra,
+                    dec,
+                    len(indices),
+                )
                 cached_number = number
                 map3_cache.clear()
-            result = measure_task(job, catalogs, map3_cache)
+            result = measure_task(
+                job,
+                catalogs,
+                map3_cache,
+            )
             expected_shape = (len(task_rows(job)),)
             if result.shape != expected_shape or not np.isfinite(result).all():
                 raise ValueError(
                     f'Map {number}, task {job}: result shape {result.shape} '
                     f'(expected {expected_shape}) with '
                     f'{np.count_nonzero(~np.isfinite(result))} nonfinite values; '
-                    'inspect the saved map file.')
+                    'inspect the saved map file.',
+                )
             # The message run_coordinator unpacks: (map ID, task, rows, seconds).
-            comm.send((number, job, result, clock()-started), dest=0)
+            comm.send((
+                number,
+                job,
+                result,
+                clock()-started,
+            ), dest=0)
 
 
 def parse_options(argv=None):
     """Parse the command line and return the options (argv=None reads sys.argv)."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--count', type=int, default=40000,
-                        help='Number of global map IDs in the layout (1..40000).')
-    parser.add_argument('--start', type=int, default=0,
-                        help='First global map ID assigned to this job.')
-    parser.add_argument('--stop', type=int, default=None,
-                        help='Exclusive final global map ID; defaults to --count.')
-    parser.add_argument('--output-dir', type=Path, default=None,
-                        help='Separate checkpoint directory for a concurrent map range.')
-    parser.add_argument('--merge-shards', action='store_true',
-                        help='After all jobs stop, combine saved shard entries '
-                             'into full_joint_480.')
-    parser.add_argument('--maps-dir', type=Path,
-                        default=PROJECT / 'chains/gptg_ensemble_15000',
-                        help='Ensemble folder with comparison/, validation/ and '
-                             'indices_512.npy.')
-    parser.add_argument('--smoke-pixels', type=int, default=0,
-                        help='Use only the first N footprint pixels (a quick test, '
-                             'not science); 0 uses all.')
-    parser.add_argument('--wait-for-ready', action='store_true',
-                        help='Only dispatch maps with a completed-transfer '
-                             '.npy.ready marker.')
+    parser.add_argument(
+        '--count',
+        type=int,
+        default=40000,
+        help='Number of global map IDs in the layout (1..40000).',
+    )
+    parser.add_argument(
+        '--start',
+        type=int,
+        default=0,
+        help='First global map ID assigned to this job.',
+    )
+    parser.add_argument(
+        '--stop',
+        type=int,
+        default=None,
+        help='Exclusive final global map ID; defaults to --count.',
+    )
+    parser.add_argument(
+        '--output-dir',
+        type=Path,
+        default=None,
+        help='Separate checkpoint directory for a concurrent map range.',
+    )
+    parser.add_argument(
+        '--merge-shards',
+        action='store_true',
+        help='After all jobs stop, combine saved shard entries '
+             'into full_joint_480.',
+    )
+    parser.add_argument(
+        '--maps-dir',
+        type=Path,
+        default=PROJECT / 'chains/gptg_ensemble_15000',
+        help='Ensemble folder with comparison/, validation/ and '
+             'indices_512.npy.',
+    )
+    parser.add_argument(
+        '--smoke-pixels',
+        type=int,
+        default=0,
+        help='Use only the first N footprint pixels (a quick test, '
+             'not science); 0 uses all.',
+    )
+    parser.add_argument(
+        '--wait-for-ready',
+        action='store_true',
+        help='Only dispatch maps with a completed-transfer '
+             '.npy.ready marker.',
+    )
     return parser.parse_args(argv)
 
 
-def main(argv=None, comm=None):
+def main(
+    argv=None,  # command-line options (None reads sys.argv)
+    comm=None,  # the MPI communicator (None uses MPI.COMM_WORLD)
+):
     """Run the merge, the coordinator or a worker, as the options and rank select.
 
     With --merge-shards the function merges the shard vectors and returns.
@@ -711,7 +870,8 @@ def main(argv=None, comm=None):
     if not 0 <= args.start < args.stop <= args.count:
         raise ValueError(
             f'Require 0 <= start < stop <= count; got start {args.start}, '
-            f'stop {args.stop}, count {args.count}.')
+            f'stop {args.stop}, count {args.count}.',
+        )
     if args.start and args.output_dir is None:
         raise ValueError(
             f'A nonzero start ({args.start}) needs a separate --output-dir.')
@@ -722,7 +882,8 @@ def main(argv=None, comm=None):
     if size < 2:
         raise ValueError(
             f'Found {size} MPI rank; use mpiexec with one coordinator and at '
-            'least one worker.')
+            'least one worker.',
+        )
     folder = args.maps_dir.resolve()
     if args.output_dir is not None:
         output = args.output_dir.resolve()
@@ -733,15 +894,25 @@ def main(argv=None, comm=None):
     if args.output_dir is not None and output == folder / 'full_joint_480':
         raise ValueError(
             f'A range must not share the main output directory {output}; '
-            'choose another --output-dir.')
+            'choose another --output-dir.',
+        )
     if rank == 0:
         output.mkdir(parents=True, exist_ok=True)
     comm.Barrier()
     check_row_order()
     if rank == 0:
-        run_coordinator(comm, args, folder, output)
+        run_coordinator(
+            comm,
+            args,
+            folder,
+            output,
+        )
         return
-    run_worker(comm, args, folder)
+    run_worker(
+        comm,
+        args,
+        folder,
+    )
 
 
 if __name__ == '__main__':

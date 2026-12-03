@@ -25,8 +25,16 @@ def toy_tables():
         line-of-sight redshifts and background scalars;
       parameters = the matching cosmological parameter dictionary.
     """
-    k = np.geomspace(1.0e-5, 1.0e3, 96)
-    z = np.linspace(0.0, 2.0, 41)
+    k = np.geomspace(
+        1.0e-5,
+        1.0e3,
+        96,
+    )
+    z = np.linspace(
+        0.0,
+        2.0,
+        41,
+    )
     power = 2.0e4 * k / (1.0 + (k / 0.15)**2)**1.8
     sources = np.empty((2, z.size), dtype=np.float64)
     sources[0] = z**2 * np.exp(-(z / 0.6)**1.5)
@@ -40,7 +48,12 @@ def toy_tables():
         "dz_dchi": (1.0 + 0.35 * z)**2 / 3000.0,
         "growth": 1.0 / (1.0 + z),
         "sources": sources,
-        "los_z": np.array([0.1, 0.4, 0.8, 1.5]),
+        "los_z": np.array([
+            0.1,
+            0.4,
+            0.8,
+            1.5,
+        ]),
         "omega_m": 0.3,
         "omega_m_z": 0.3 * (1.0 + z)**3 / (0.3 * (1.0 + z)**3 + 0.7),
         "omega_de": 0.7,
@@ -70,4 +83,9 @@ def compact_bispectrum_grid(zmax=2.0):
     """
     from theory.bihalofit.model import bispectrum_axes
 
-    return bispectrum_axes(zmax=zmax, counts=(4, 6, 5, 4))
+    return bispectrum_axes(zmax=zmax, counts=(
+        4,
+        6,
+        5,
+        4,
+    ))

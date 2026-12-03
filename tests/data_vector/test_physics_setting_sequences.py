@@ -61,11 +61,21 @@ u = sys.modules[HARNESS_NAME]
 
 
 PROJECT = Path(__file__).resolve().parents[2]
-FAMILIES = ("dimensions", "physical_values", "readers", "alignment", "grids",
-            "threads_and_ownership")
+FAMILIES = (
+    "dimensions",
+    "physical_values",
+    "readers",
+    "alignment",
+    "grids",
+    "threads_and_ownership",
+)
 
 
-def changed_case(label, section, values):
+def changed_case(
+    label,  # label identifying this modified case
+    section,  # configuration section receiving the changed entries
+    values,  # replacements for the named entries in that section
+):
     """Start from an independent configuration and change named settings."""
     case = u.base_case()
     case["label"] = label
@@ -77,66 +87,177 @@ def sequence_cases(family):
     """Every named transition has a visible numerical or shape reach check."""
     cases = [u.base_case()]
     if family == "dimensions":
-        cases.append(changed_case("grow", "physical", {
-            "nk": 48, "nz": 21, "nlos": 13, "nbin": 3,
-            "kernel_nz": 17, "fit_nz": 13,
-        }))
-        cases.append(changed_case("shrink", "physical", {
-            "nk": 20, "nz": 9, "nlos": 5, "nbin": 1,
-            "kernel_nz": 5, "fit_nz": 5,
-        }))
+        cases.append(
+            changed_case(
+                "grow",
+                "physical",
+                {
+                    "nk": 48,
+                    "nz": 21,
+                    "nlos": 13,
+                    "nbin": 3,
+                    "kernel_nz": 17,
+                    "fit_nz": 13,
+                },
+            ),
+        )
+        cases.append(
+            changed_case(
+                "shrink",
+                "physical",
+                {
+                    "nk": 20,
+                    "nz": 9,
+                    "nlos": 5,
+                    "nbin": 1,
+                    "kernel_nz": 5,
+                    "fit_nz": 5,
+                },
+            ),
+        )
     elif family == "physical_values":
-        for name in ("k", "z", "linear", "nonlinear", "distance",
-                     "jacobian", "growth", "sources", "source_order",
-                     "cosmology"):
-            cases.append(changed_case(name, "physical", {"variant": name}))
+        for name in (
+            "k",
+            "z",
+            "linear",
+            "nonlinear",
+            "distance",
+            "jacobian",
+            "growth",
+            "sources",
+            "source_order",
+            "cosmology",
+        ):
+            cases.append(changed_case(
+                name,
+                "physical",
+                {"variant": name},
+            ))
     elif family == "readers":
-        cases.append(changed_case("coarse_readers", "physical", {
+        cases.append(
+            changed_case(
+                "coarse_readers",
+                "physical",
+                {
             "table_boost": 1, "fit_nz": 5,
-        }))
-        cases.append(changed_case("source_readers", "physical", {
+        },
+            ),
+        )
+        cases.append(
+            changed_case(
+                "source_readers",
+                "physical",
+                {
             "source_readers": True,
-        }))
-        cases.append(changed_case("dense_readers", "physical", {
+        },
+            ),
+        )
+        cases.append(
+            changed_case(
+                "dense_readers",
+                "physical",
+                {
             "table_boost": 4, "fit_nz": 17,
-        }))
+        },
+            ),
+        )
     elif family == "alignment":
-        cases[0]["ia"].update(a2=0.0, bta=0.0, ct=0.0)
+        cases[0]["ia"].update(
+            a2=0.0,
+            bta=0.0,
+            ct=0.0,
+        )
         cases[0]["label"] = "pure_nla"
         cases.append(u.base_case())
         changes = (
-            ("a1", 0.6), ("eta1", 0.5), ("a2", 0.9), ("eta2", 0.4),
-            ("bta", 0.8), ("ct", 0.5), ("c1rho", 0.015),
-            ("zpivot", 0.8), ("power_mode", 0), ("power_mode", 2),
-            ("ct_mode", 1), ("fb", 0.2),
+            ("a1", 0.6),
+            ("eta1", 0.5),
+            ("a2", 0.9),
+            ("eta2", 0.4),
+            ("bta", 0.8),
+            ("ct", 0.5),
+            ("c1rho", 0.015),
+            ("zpivot", 0.8),
+            ("power_mode", 0),
+            ("power_mode", 2),
+            ("ct_mode", 1),
+            ("fb", 0.2),
         )
         for name, value in changes:
-            cases.append(changed_case(f"{name}_{value}", "ia", {name: value}))
-        cases.append(changed_case("capped_baryons", "ia", {
+            cases.append(changed_case(
+                f"{name}_{value}",
+                "ia",
+                {name: value},
+            ))
+        cases.append(
+            changed_case(
+                "capped_baryons",
+                "ia",
+                {
             "fb": 0.2, "suppress_only": 1,
-        }))
+        },
+            ),
+        )
         reordered = u.base_case()
         reordered["label"] = "ordered_bins"
-        reordered["bins"] = [1, 0, 0]
+        reordered["bins"] = [
+            1,
+            0,
+            0,
+        ]
         cases.append(reordered)
         cases.append(copy.deepcopy(cases[0]))
     elif family == "grids":
         for name, value in (
-            ("nr", 7), ("nu", 7), ("nv", 7), ("np", 7), ("nshape", 13),
-            ("nell", 7), ("npsi", 11), ("lmax", 4), ("table_boost", 3),
-            ("multipole_boost", 3), ("ell_min", 0.1), ("ell_max", 2.0e5),
-            ("epmu", 1.0e-5), ("nmu_log", 3), ("nmu_linear", 7),
+            ("nr", 7),
+            ("nu", 7),
+            ("nv", 7),
+            ("np", 7),
+            ("nshape", 13),
+            ("nell", 7),
+            ("npsi", 11),
+            ("lmax", 4),
+            ("table_boost", 3),
+            ("multipole_boost", 3),
+            ("ell_min", 0.1),
+            ("ell_max", 2.0e5),
+            ("epmu", 1.0e-5),
+            ("nmu_log", 3),
+            ("nmu_linear", 7),
             ("prepare_multipoles", 0),
         ):
-            cases.append(changed_case(f"{name}_{value}", "grid", {name: value}))
-        cases.append(changed_case("source_grid", "grid", {"reference_mode": 1}))
-        for name, value in (("npu_log", 3), ("npu_linear", 6),
-                            ("npsi_log", 3), ("npsi_linear", 7)):
-            cases.append(changed_case(f"source_{name}", "grid", {
+            cases.append(changed_case(
+                f"{name}_{value}",
+                "grid",
+                {name: value},
+            ))
+        cases.append(changed_case(
+            "source_grid",
+            "grid",
+            {"reference_mode": 1},
+        ))
+        for name, value in (
+            ("npu_log", 3),
+            ("npu_linear", 6),
+            ("npsi_log", 3),
+            ("npsi_linear", 7),
+        ):
+            cases.append(
+                changed_case(
+                    f"source_{name}",
+                    "grid",
+                    {
                 "reference_mode": 1, name: value,
-            }))
+            },
+                ),
+            )
     elif family == "threads_and_ownership":
-        for count in (2, 1, 3, 1):
+        for count in (
+            2,
+            1,
+            3,
+            1,
+        ):
             case = u.base_case()
             case["label"] = f"threads_{count}"
             case["threads"] = count
@@ -163,7 +284,14 @@ def notebook_buffers(inputs):
         if isinstance(value, np.ndarray):
             shape = tuple(2 * length for length in value.shape)
             storage = np.empty(shape=shape, dtype=value.dtype)
-            slices = tuple(slice(None, None, -2) for _ in value.shape)
+            slices = tuple(
+                slice(
+                    None,
+                    None,
+                    -2,
+                )
+                for _ in value.shape
+            )
             view = storage[slices]
             view[...] = value
             converted[name] = view
@@ -172,21 +300,61 @@ def notebook_buffers(inputs):
     return converted
 
 
-def evaluate(model, grid, case, adapter):
+def evaluate(
+    model,  # initialized Cobaya model
+    grid,  # prepared bispectrum projection grid used for interpolation
+    case,  # named input configuration selected for this comparison
+    adapter,  # public interface to exercise (production or notebook)
+):
     """Evaluate paths whose dimensions and values expose the tested state."""
     method_suffix = "_notebook" if adapter == "notebook" else ""
-    sides = np.asarray([[0.13, 0.21, 0.27], [2.0, 3.0, 4.0]])
+    sides = np.asarray([[
+        0.13,
+        0.21,
+        0.27,
+    ], [
+        2.0,
+        3.0,
+        4.0,
+    ]])
     redshift = np.asarray([0.2, 0.8])
-    angular = np.asarray([[90.0, 140.0, 190.0], [3.0e4, 4.0e4, 5.0e4]])
+    angular = np.asarray([[
+        90.0,
+        140.0,
+        190.0,
+    ], [
+        3.0e4,
+        4.0e4,
+        5.0e4,
+    ]])
     last = case["physical"]["nbin"] - 1
-    bins = np.asarray(case["bins"] if case["bins"] is not None
-                      else [0, last, 0], dtype=np.int32)
+    bins = np.asarray(
+        case["bins"] if case["bins"] is not None
+                      else [
+                          0,
+                          last,
+                          0,
+                      ],
+        dtype=np.int32,
+    )
     ia = dict(case["ia"])
     record = {}
-    for mode in (0, 1, 2):
+    for mode in (
+        0,
+        1,
+        2,
+    ):
         record[f"power_{mode}"] = model.power(
-            k=np.asarray([0.007, 0.4, 12.0]),
-            z=np.asarray([0.1, 0.6, 1.4]),
+            k=np.asarray([
+                0.007,
+                0.4,
+                12.0,
+            ]),
+            z=np.asarray([
+                0.1,
+                0.6,
+                1.4,
+            ]),
             mode=mode,
         )
     # getattr(model, "matter" + method_suffix) looks the method up by its
@@ -195,23 +363,38 @@ def evaluate(model, grid, case, adapter):
     # dispatch is used for every public entry below.
     for component in range(2):
         record[f"matter_{component}"] = getattr(model, "matter" + method_suffix)(
-            sides=sides, redshifts=redshift, component=component, fb=ia["fb"]
+            sides=sides,
+            redshifts=redshift,
+            component=component,
+            fb=ia["fb"],
         )
     for subtract in (False, True):
         record[f"ia_{subtract}"] = getattr(model, "ia" + method_suffix)(
-            sides=sides, redshifts=redshift, parameters=ia,
+            sides=sides,
+            redshifts=redshift,
+            parameters=ia,
             remove_alignment=subtract,
         )
-    for component in (0, 1, 2):
+    for component in (
+        0,
+        1,
+        2,
+    ):
         record[f"projected_{component}"] = getattr(
             model, "projected" + method_suffix
-        )(sides=angular, bins=bins, parameters=ia, component=component)
+        )(
+            sides=angular,
+            bins=bins,
+            parameters=ia,
+            component=component,
+        )
         record[f"grid_{component}"] = getattr(
             grid, "projected" + method_suffix
         )(sides=angular, component=component)
         if case["grid"]["prepare_multipoles"]:
             record[f"multipoles_{component}"] = getattr(
-                grid, "multipoles" + method_suffix
+                grid,
+                "multipoles" + method_suffix,
             )(ell=np.asarray([80.0, 190.0]), component=component)
     ell = np.asarray([80.0, 190.0])
     phi = (np.arange(4) + 0.5) * np.pi / 2.0
@@ -220,17 +403,27 @@ def evaluate(model, grid, case, adapter):
         "dell": np.asarray([70.0, 130.0]),
         "phi": phi,
         "dphi": np.full(shape=4, fill_value=np.pi / 2.0),
-        "filters": np.asarray([[0.005, 0.007, 0.006]]),
+        "filters": np.asarray([[
+            0.005,
+            0.007,
+            0.006,
+        ]]),
     }
     record["aperture_direct"] = getattr(
         model, "aperture_full" + method_suffix
-    )(**aperture, bins=bins, parameters=ia)
+    )(
+        **aperture,
+        bins=bins,
+        parameters=ia,
+    )
     record["aperture_grid"] = getattr(grid, "aperture_full" + method_suffix)(
         **aperture
     )
     nla = {"a1": ia["a1"], "eta1": ia["eta1"]}
     record["nla_power"] = getattr(model, "nla_power" + method_suffix)(
-        ell=ell, bins=np.asarray([0, last], dtype=np.int32), parameters=nla
+        ell=ell,
+        bins=np.asarray([0, last], dtype=np.int32),
+        parameters=nla,
     )
     for name, values in model.radial().items():
         record["radial_" + name] = values
@@ -246,11 +439,18 @@ def evaluate(model, grid, case, adapter):
     else:
         assert np.any(record["projected_2"] != 0.0)
     if case["grid"]["prepare_multipoles"]:
-        assert record["multipoles_0"].shape == (case["grid"]["lmax"] + 1, 2, 2)
+        assert record["multipoles_0"].shape == (
+            case["grid"]["lmax"] + 1,
+            2,
+            2,
+        )
     return record
 
 
-def equal_bits(first, second):
+def equal_bits(
+    first,  # first numerical result in the bitwise comparison
+    second,  # second numerical result in the bitwise comparison
+):
     """Compare shape, dtype and every byte, including signed floating zero."""
     assert set(first) == set(second)
     for name in first:
@@ -259,7 +459,12 @@ def equal_bits(first, second):
         assert first[name].tobytes(order="C") == second[name].tobytes(order="C"), name
 
 
-def worker(family, adapter, output, index):
+def worker(
+    family,  # group of related physical configurations to exercise
+    adapter,  # public interface to exercise (production or notebook)
+    output,  # destination for the calculation results
+    index,  # index of the case to evaluate in the isolated process
+):
     """Retain old objects only in the sequence leg; a fresh leg sees one case."""
     sys.path.insert(0, str(PROJECT / "interface"))
     import cosmolike_des_3pcf_interface as compiled
@@ -291,15 +496,31 @@ def worker(family, adapter, output, index):
             models[key] = (model, inputs)
         model, inputs = models[key]
         last = case["physical"]["nbin"] - 1
-        bins = np.asarray(case["bins"] if case["bins"] is not None
-                          else [0, last, 0], dtype=np.int32)
+        bins = np.asarray(
+            case["bins"] if case["bins"] is not None
+                          else [
+                              0,
+                              last,
+                              0,
+                          ],
+            dtype=np.int32,
+        )
         parameters = copy.deepcopy(case["ia"])
         settings = copy.deepcopy(case["grid"])
         method = "projection_grid"
         if adapter == "notebook":
             method = "projection_grid_notebook"
-        grid = getattr(model, method)(bins=bins, parameters=parameters, settings=settings)
-        result = evaluate(model=model, grid=grid, case=case, adapter=adapter)
+        grid = getattr(model, method)(
+            bins=bins,
+            parameters=parameters,
+            settings=settings,
+        )
+        result = evaluate(
+            model=model,
+            grid=grid,
+            case=case,
+            adapter=adapter,
+        )
         if case["mutate"]:
             for value in inputs.values():
                 if isinstance(value, np.ndarray):
@@ -311,14 +532,39 @@ def worker(family, adapter, output, index):
                 values[...] = np.nan
             for values in grid.axes().values():
                 values[...] = np.nan
-            for values in evaluate(model, grid, case, adapter).values():
+            for values in evaluate(
+                model,
+                grid,
+                case,
+                adapter,
+            ).values():
                 values[...] = np.nan
-            equal_bits(result, evaluate(model, grid, case, adapter))
+            equal_bits(result, evaluate(
+                model,
+                grid,
+                case,
+                adapter,
+            ))
         if retained is None:
-            retained = (model, grid, copy.deepcopy(case), result)
+            retained = (
+                model,
+                grid,
+                copy.deepcopy(case),
+                result,
+            )
         else:
-            old_model, old_grid, old_case, old_result = retained
-            equal_bits(old_result, evaluate(old_model, old_grid, old_case, adapter))
+            (
+                old_model,
+                old_grid,
+                old_case,
+                old_result,
+            ) = retained
+            equal_bits(old_result, evaluate(
+                old_model,
+                old_grid,
+                old_case,
+                adapter,
+            ))
             del old_model, old_grid, old_case, old_result
         destination = output / f"step_{step:03d}.npz" if index is None else output
         np.savez(file=destination, **result)
@@ -331,7 +577,12 @@ def worker(family, adapter, output, index):
 def run_child(arguments):
     """Return only after a worker succeeds and prints its reach marker."""
     result = subprocess.run(
-        args=[sys.executable, "-B", str(Path(__file__)), *arguments],
+        args=[
+            sys.executable,
+            "-B",
+            str(Path(__file__)),
+            *arguments,
+        ],
         capture_output=True,
         text=True,
         check=False,
@@ -345,18 +596,32 @@ def run_child(arguments):
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
 @pytest.mark.parametrize("family", FAMILIES)
-def test_physical_state_sequence_matches_fresh_process(tmp_path, adapter, family):
+def test_physical_state_sequence_matches_fresh_process(
+    tmp_path,  # temporary directory owned by this test
+    adapter,  # public interface to exercise (production or notebook)
+    family,  # group of related physical configurations to exercise
+):
     """Every compared state must match its own clean-interpreter result."""
     reused = tmp_path / "reused"
     reused.mkdir()
-    common = ["--family", family, "--adapter", adapter]
+    common = [
+        "--family",
+        family,
+        "--adapter",
+        adapter,
+    ]
     run_child(common + ["--output", str(reused)])
     cases = sequence_cases(family)
     previous = None
     first = None
     for step, case in enumerate(cases):
         fresh = tmp_path / f"fresh_{step:03d}.npz"
-        run_child(common + ["--index", str(step), "--output", str(fresh)])
+        run_child(common + [
+            "--index",
+            str(step),
+            "--output",
+            str(fresh),
+        ])
         with np.load(file=reused / f"step_{step:03d}.npz") as stored:
             actual = {name: stored[name] for name in stored.files}
         with np.load(file=fresh) as stored:
@@ -382,10 +647,26 @@ def test_physical_state_sequence_matches_fresh_process(tmp_path, adapter, family
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--family", required=True, choices=FAMILIES)
-    parser.add_argument("--adapter", required=True, choices=("production", "notebook"))
-    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument(
+        "--family",
+        required=True,
+        choices=FAMILIES,
+    )
+    parser.add_argument(
+        "--adapter",
+        required=True,
+        choices=("production", "notebook"),
+    )
+    parser.add_argument(
+        "--output",
+        required=True,
+        type=Path,
+    )
     parser.add_argument("--index", type=int)
     arguments = parser.parse_args()
-    worker(family=arguments.family, adapter=arguments.adapter,
-           output=arguments.output, index=arguments.index)
+    worker(
+        family=arguments.family,
+        adapter=arguments.adapter,
+        output=arguments.output,
+        index=arguments.index,
+    )

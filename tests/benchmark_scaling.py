@@ -57,7 +57,8 @@ import numpy as np
 HARNESS_NAME = "des_3pcf_cocoa_test_utils"
 if HARNESS_NAME not in sys.modules:
     harness_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+        os.path.dirname(os.path.abspath(__file__)),
+        "cocoa_test_utils.py",
     )
     harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
     sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
@@ -86,17 +87,53 @@ def parse(argv):
     parent starts these children itself.
     """
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--yaml", required=True, type=Path)
-    parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--threads", type=int, nargs="+", default=[1, 4, 8])
-    parser.add_argument("--npoints", type=int, default=10)
-    parser.add_argument("--seed", type=int, default=137)
-    parser.add_argument("--tolerance", type=float, default=1.0e-12)
-    parser.add_argument("--child", type=int, default=0)
+    parser.add_argument(
+        "--yaml",
+        required=True,
+        type=Path,
+    )
+    parser.add_argument(
+        "--output",
+        required=True,
+        type=Path,
+    )
+    parser.add_argument(
+        "--threads",
+        type=int,
+        nargs="+",
+        default=[
+            1,
+            4,
+            8,
+        ],
+    )
+    parser.add_argument(
+        "--npoints",
+        type=int,
+        default=10,
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=137,
+    )
+    parser.add_argument(
+        "--tolerance",
+        type=float,
+        default=1.0e-12,
+    )
+    parser.add_argument(
+        "--child",
+        type=int,
+        default=0,
+    )
     return parser.parse_args(argv)
 
 
-def model_information(path, threads):
+def model_information(
+    path,  # example YAML from which to build the timed model
+    threads,  # number of threads requested for the calculation
+):
     """Load the example yaml for timing: no sampler, no output, timers on."""
     from cobaya.yaml import yaml_load_file
 
@@ -109,7 +146,11 @@ def model_information(path, threads):
     return info, fiducial
 
 
-def saved_points(model, arguments, digest):
+def saved_points(
+    model,  # Cobaya model supplying the prior draws
+    arguments,  # selected output directory, seed and number of prior points
+    digest,  # checksum of the model input associated with the saved sample
+):
     """Read points.npz, or draw the points from the prior and write it.
 
     The points are drawn once, with Cobaya's prior sampler and a fixed
@@ -125,15 +166,25 @@ def saved_points(model, arguments, digest):
                     or int(saved["seed"]) != arguments.seed
                     or saved["values"].shape[0] != arguments.npoints
                     or list(saved["names"]) != names):
-                raise ValueError(f"{path} was written with other settings; "
-                                 "choose a new --output.")
+                raise ValueError(
+                    f"{path} was written with other settings; "
+                    "choose a new --output.",
+                )
             values = saved["values"].copy()
     else:
         random = np.random.RandomState(arguments.seed)
-        values = model.prior.sample(n=arguments.npoints, ignore_external=True,
-                                    random_state=random)
-        np.savez(path, names=np.array(names), values=values,
-                 seed=arguments.seed, yaml_sha256=digest)
+        values = model.prior.sample(
+            n=arguments.npoints,
+            ignore_external=True,
+            random_state=random,
+        )
+        np.savez(
+            path,
+            names=np.array(names),
+            values=values,
+            seed=arguments.seed,
+            yaml_sha256=digest,
+        )
 
     # One {parameter name: value} dictionary per drawn row; zip pairs the
     # i-th name with the i-th value of the row.
@@ -152,10 +203,17 @@ def child(arguments):
                                        threads=arguments.child)
     model = get_model(info_or_yaml_or_file=info)
     likelihood = model.likelihood[LIKELIHOOD]
-    components = [component for component in model.components
-                  if component.timer is not None]
+    components = [
+        component
+        for component in model.components
+        if component.timer is not None
+    ]
     names = [component.get_name() for component in components]
-    points = saved_points(model=model, arguments=arguments, digest=digest)
+    points = saved_points(
+        model=model,
+        arguments=arguments,
+        digest=digest,
+    )
 
     # ----------------------------------------------------------------------
     # Warm-up: the first call fills plans and caches; it is not timed.
@@ -181,9 +239,14 @@ def child(arguments):
             spent[index, j] = component.timer.time_sum - before[j][1]
         vectors.append(np.array(likelihood.last_datavector, copy=True))
 
-    np.savez(arguments.output / f"threads_{arguments.child}.npz",
-             names=np.array(names), full=full, spent=spent, calls=calls,
-             datavector=np.array(vectors))
+    np.savez(
+        arguments.output / f"threads_{arguments.child}.npz",
+        names=np.array(names),
+        full=full,
+        spent=spent,
+        calls=calls,
+        datavector=np.array(vectors),
+    )
 
 
 def summary(arguments):
@@ -211,8 +274,10 @@ def summary(arguments):
     agreement = {}
     for threads, record in records.items():
         if np.any(1 != record["calls"]):
-            raise ValueError(f"{threads} threads: a component was not "
-                             "evaluated exactly once at every point.")
+            raise ValueError(
+                f"{threads} threads: a component was not "
+                "evaluated exactly once at every point.",
+            )
         vectors = record["datavector"]
         if (vectors.ndim != 2 or vectors.shape != reference.shape
                 or vectors.shape[0] != arguments.npoints or not vectors.shape[1]
@@ -225,20 +290,30 @@ def summary(arguments):
             raise ValueError(f"{threads} threads: invalid component or elapsed times.")
         for index in range(1, vectors.shape[0]):
             if np.array_equal(vectors[index], vectors[index - 1]):
-                raise ValueError(f"{threads} threads: points {index - 1} and "
-                                 f"{index} gave the same vector.")
+                raise ValueError(
+                    f"{threads} threads: points {index - 1} and "
+                    f"{index} gave the same vector.",
+                )
         # scale = largest absolute entry of each reference vector; the
         # agreement is the largest entry difference relative to it.
         scale = np.max(np.abs(reference), axis=1)
         difference = np.max(np.abs(vectors - reference), axis=1)
         if np.any((scale == 0) & (difference != 0)):
             raise ValueError(
-                f"{threads} threads: nonzero prediction for a zero reference.")
-        change = np.divide(difference, scale, out=np.zeros_like(scale), where=scale > 0)
+                f"{threads} threads: nonzero prediction for a zero reference.",
+            )
+        change = np.divide(
+            difference,
+            scale,
+            out=np.zeros_like(scale),
+            where=scale > 0,
+        )
         agreement[threads] = float(np.max(change))
         if agreement[threads] > arguments.tolerance:
-            raise ValueError(f"{threads} threads differ from "
-                             f"{arguments.threads[0]} by {agreement[threads]}.")
+            raise ValueError(
+                f"{threads} threads differ from "
+                f"{arguments.threads[0]} by {agreement[threads]}.",
+            )
 
     medians = {}
     for threads, record in records.items():
@@ -250,7 +325,8 @@ def summary(arguments):
         }
         for j, name in enumerate(names):
             medians[threads][f"component:{name}"] = float(
-                np.median(record["spent"][:, j]))
+                np.median(record["spent"][:, j]),
+            )
 
     result = {
         "yaml": str(arguments.yaml),
@@ -269,11 +345,17 @@ def summary(arguments):
         "components": names,
         "median_seconds": medians,
         "max_relative_difference_to_first_thread_count": agreement,
-        "machine": {"platform": platform.platform(),
-                    "processor": platform.processor(),
-                    "cpu_count": os.cpu_count()},
+        "machine": {
+            "platform": platform.platform(),
+            "processor": platform.processor(),
+            "cpu_count": os.cpu_count(),
+        },
     }
-    text = json.dumps(result, indent=2, allow_nan=False)
+    text = json.dumps(
+        result,
+        indent=2,
+        allow_nan=False,
+    )
     (arguments.output / "summary.json").write_text(text)
     return result
 
@@ -300,20 +382,36 @@ def main(argv=None):
         # threads vary and the timing does not depend on the BLAS installed.
         environment = dict(os.environ, OMP_NUM_THREADS=str(threads))
         u.serial_blas(environment)
-        command = [sys.executable, "-B", str(Path(__file__).resolve()),
-                   "--yaml", str(arguments.yaml),
-                   "--output", str(arguments.output),
-                   "--threads", *[str(n) for n in arguments.threads],
-                   "--npoints", str(arguments.npoints),
-                   "--seed", str(arguments.seed),
-                   "--child", str(threads)]
-        subprocess.run(args=command, env=environment, check=True)
+        command = [
+            sys.executable,
+            "-B",
+            str(Path(__file__).resolve()),
+            "--yaml",
+            str(arguments.yaml),
+            "--output",
+            str(arguments.output),
+            "--threads",
+            *[str(n) for n in arguments.threads],
+            "--npoints",
+            str(arguments.npoints),
+            "--seed",
+            str(arguments.seed),
+            "--child",
+            str(threads),
+        ]
+        subprocess.run(
+            args=command,
+            env=environment,
+            check=True,
+        )
 
     result = summary(arguments)
     for threads in arguments.threads:
         median = result["median_seconds"][threads]
-        print(f"{threads:3d} threads: full {median['full']:.3f} s, "
-              f"camb {median['camb']:.3f} s, other {median['other']:.3f} s")
+        print(
+            f"{threads:3d} threads: full {median['full']:.3f} s, "
+            f"camb {median['camb']:.3f} s, other {median['other']:.3f} s",
+        )
 
 
 if __name__ == "__main__":

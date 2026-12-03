@@ -95,8 +95,18 @@ def test_dataset_sequence_matches_a_fresh_interpreter(compiled):
     assert again == first
 
     # Step 2: a fresh interpreter that only ever saw A.
-    result = subprocess.run(args=[sys.executable, "-B", "-c", FRESH],
-                            capture_output=True, text=True, check=True, timeout=120)
+    result = subprocess.run(
+        args=[
+            sys.executable,
+            "-B",
+            "-c",
+            FRESH,
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=120,
+    )
     fresh = json.loads(result.stdout.strip().splitlines()[-1])
     assert fresh == first
 

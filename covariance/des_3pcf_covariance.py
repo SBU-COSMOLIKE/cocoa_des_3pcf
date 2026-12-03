@@ -92,7 +92,8 @@ def configuration(neutrino_model="massless"):
     if neutrino_model not in NEUTRINO_MODELS:
         raise ValueError(
             f"neutrino_model = {neutrino_model!r} is not supported; "
-            f"choose one of {list(NEUTRINO_MODELS)}")
+            f"choose one of {list(NEUTRINO_MODELS)}",
+        )
 
     settings = {
         # --------------------------------------------------------------
@@ -240,7 +241,11 @@ def configuration(neutrino_model="massless"):
     return settings
 
 
-def check_point(settings, parameters, nbin):
+def check_point(
+    settings,  # mapping returned by configuration()
+    parameters,  # dict {name: value} of the resolved input parameters
+    nbin,  # number of source bins; DES_M1 to DES_M<nbin> are checked
+):
     """Refuse a fiducial point that the covariance cannot describe.
 
     The lensing weights of the C routine carry no multiplicative shear
@@ -270,23 +275,29 @@ def check_point(settings, parameters, nbin):
             raise ValueError(
                 f"{name} = {value} at the fiducial point; the analytic "
                 f"covariance requires every m_i = 0. Set {name}: 0 in "
-                f"sampler.evaluate.override (or as a fixed value).")
+                f"sampler.evaluate.override (or as a fixed value).",
+            )
 
     # CAMB would apply its own default mass when mnu is absent, so the
     # neutrino choice is checked only against an explicit value.
     if "mnu" not in parameters:
         raise ValueError(
             "mnu is missing from params; state the neutrino mass (eV) "
-            "explicitly so the covariance's neutrino treatment can be checked.")
+            "explicitly so the covariance's neutrino treatment can be checked.",
+        )
     mnu = parameters["mnu"]
     if mnu > 0.0 and settings["neutrino_model"] == "massless":
         raise ValueError(
             f"mnu = {mnu} eV with covariance.neutrino_model = massless; a "
             f"positive mass needs neutrino_model: "
-            f"single_fluid_effective_growth (one clustering matter fluid).")
+            f"single_fluid_effective_growth (one clustering matter fluid).",
+        )
 
 
-def check_theory(settings, theory):
+def check_theory(
+    settings,  # mapping returned by configuration()
+    theory,  # the theory components of the Cobaya model
+):
     """Refuse a halo-variance route other than the local one.
 
     Under variance_source "local" (the bihalofit block's default) the C
@@ -311,13 +322,15 @@ def check_theory(settings, theory):
     if "bihalofit" not in theory:
         raise ValueError(
             f"theory blocks {list(theory)} contain no bihalofit block; the "
-            f"covariance needs the BiHalofit matter bispectrum.")
+            f"covariance needs the BiHalofit matter bispectrum.",
+        )
     variance_source = theory["bihalofit"].variance_source
     if variance_source != settings["variance_source"]:
         raise ValueError(
             f"bihalofit variance_source = {variance_source!r}; the covariance "
             f"driver supports only 'local'. Remove variance_source from the "
-            f"bihalofit theory block.")
+            f"bihalofit theory block.",
+        )
 
 
 def profile_nodes(grid):
@@ -341,7 +354,12 @@ def profile_nodes(grid):
     return np.concatenate((np.zeros(1), positive))
 
 
-def compute(interface, likelihood, settings, indices=None):
+def compute(
+    interface,  # the compiled cosmolike_des_3pcf_interface module
+    likelihood,  # the des_3pcf.joint_shear likelihood object after one evaluation
+    settings,  # survey, cosmology and accuracy settings from configuration()
+    indices=None,  # None for every row
+):
     """Return the six covariance terms, their sum and the model mean.
 
     The rows (kind, source bins, angles) come from likelihood.rows and the
@@ -378,7 +396,8 @@ def compute(interface, likelihood, settings, indices=None):
         raise RuntimeError(
             f"{interface.__file__} was built without covariance support "
             f"(IGNORE_COSMOLIKE_DES_3PCF_COVARIANCE set); unset it and "
-            f"recompile the project interface.")
+            f"recompile the project interface.",
+        )
 
     # ------------------------------------------------------------------
     # Rows of the evaluated likelihood, optionally a subset.
@@ -402,7 +421,8 @@ def compute(interface, likelihood, settings, indices=None):
             f"{map3_count} Map3 rows requested; the likelihood's Map3 mean "
             f"uses the finite-SAS estimator, but the C covariance codes only "
             f"the full-filter estimator, so their covariance is refused. "
-            f"Select the xi rows (compute_covariance.py --xi-only).")
+            f"Select the xi rows (compute_covariance.py --xi-only).",
+        )
 
     # ------------------------------------------------------------------
     # Shape noise: a diagonal [nbin, nbin] matrix of N_i (steradians).
@@ -413,7 +433,8 @@ def compute(interface, likelihood, settings, indices=None):
         raise ValueError(
             f"{density.size} source densities for "
             f"{likelihood.source_ntomo} source bins of the likelihood; "
-            f"give one density and one sigma_e per bin.")
+            f"give one density and one sigma_e per bin.",
+        )
     noise = interface.shape_noise(number_density=density, sigma_component=sigma)
 
     # ------------------------------------------------------------------
@@ -470,7 +491,14 @@ def file_sha256(path):
     return digest.hexdigest()
 
 
-def save(path, result, settings, input_files, save_terms, overwrite):
+def save(
+    path,  # output .npz file
+    result,  # mapping returned by compute()
+    settings,  # mapping returned by configuration()
+    input_files,  # dict {name relative to the project: Path}
+    save_terms,  # True also stores terms [6, nrow, nrow] and term_names
+    overwrite,  # True permits replacing an existing file
+):
     """Write the covariance and a minimal record to one .npz archive.
 
     The record holds what is needed to reproduce the matrix and nothing

@@ -56,7 +56,10 @@ LMAX_RELATIVE_BOUND = 5.0e-3
 LMAX_DISTANCE_BOUND = 1.0e-2
 
 
-def evaluate_with_cutoff(mmax, lmax=None):
+def evaluate_with_cutoff(
+    mmax,  # largest opening-angle multipole passed to the likelihood
+    lmax=None,  # optional Legendre cutoff map_lmax; None keeps the default
+):
     """Evaluate EXAMPLE_EVALUATE3 at its fiducial with one map_mmax.
 
     Arguments:
@@ -95,13 +98,25 @@ def evaluate_with_cutoff(mmax, lmax=None):
         vector = np.array(likelihood.last_datavector, copy=True)
         map_indices = np.array(likelihood.map_indices, copy=True)
         covariance = np.array(ci.get_joint_covariance(), copy=True)
-    return vector, map_indices, covariance
+    return (
+        vector,
+        map_indices,
+        covariance,
+    )
 
 
 def test_default_cutoff_matches_the_measurement_cutoff():
     """map_mmax = 20 must reproduce the n = 100 vector within the bounds."""
-    default, map_indices, covariance = evaluate_with_cutoff(mmax=20)
-    reference, _, _ = evaluate_with_cutoff(mmax=100)
+    (
+        default,
+        map_indices,
+        covariance,
+    ) = evaluate_with_cutoff(mmax=20)
+    (
+        reference,
+        _,
+        _,
+    ) = evaluate_with_cutoff(mmax=100)
 
     # Both probes are present and every row is computed.
     assert map_indices.size > 0 and map_indices.size < default.size
@@ -118,20 +133,32 @@ def test_default_cutoff_matches_the_measurement_cutoff():
     # every row by the measurement errors and their correlations.
     distance = change @ np.linalg.solve(covariance, change)
 
-    print(f"map_mmax 20 vs 100: max |dMap3/Map3| = {relative:.3e}, "
-          f"d^T C^-1 d = {distance:.3e}")
+    print(
+        f"map_mmax 20 vs 100: max |dMap3/Map3| = {relative:.3e}, "
+        f"d^T C^-1 d = {distance:.3e}",
+    )
     assert relative < RELATIVE_BOUND
     assert distance < DISTANCE_BOUND
 
 
 def test_default_legendre_cutoff_against_the_published_lmax():
     """map_lmax = 20 must stay within the bounds of map_lmax = 50."""
-    default, map_indices, covariance = evaluate_with_cutoff(mmax=20)
-    reference, _, _ = evaluate_with_cutoff(mmax=20, lmax=50)
+    (
+        default,
+        map_indices,
+        covariance,
+    ) = evaluate_with_cutoff(mmax=20)
+    (
+        reference,
+        _,
+        _,
+    ) = evaluate_with_cutoff(mmax=20, lmax=50)
     change = default - reference
     relative = np.max(np.abs(change[map_indices] / reference[map_indices]))
     distance = change @ np.linalg.solve(covariance, change)
-    print(f"map_lmax 20 vs 50: max |dMap3/Map3| = {relative:.3e}, "
-          f"d^T C^-1 d = {distance:.3e}")
+    print(
+        f"map_lmax 20 vs 50: max |dMap3/Map3| = {relative:.3e}, "
+        f"d^T C^-1 d = {distance:.3e}",
+    )
     assert relative < LMAX_RELATIVE_BOUND
     assert distance < LMAX_DISTANCE_BOUND

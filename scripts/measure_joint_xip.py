@@ -41,8 +41,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     # Default sample: the first 1500 of the 10000 comparison maps. No
     # reason for this count is recorded in the repository.
-    parser.add_argument('--count', type=int, default=1500,
-                        help='Measure comparison maps 0 .. count - 1.')
+    parser.add_argument(
+        '--count',
+        type=int,
+        default=1500,
+        help='Measure comparison maps 0 .. count - 1.',
+    )
     args = parser.parse_args()
     folder = Path(__file__).resolve().parents[1] / 'chains/gptg_ensemble_15000'
     output = folder / 'joint_xip_measurements.txt'
@@ -55,7 +59,11 @@ def main():
     ra, dec = HEALPix(nside=512, order='ring').healpix_to_lonlat(indices)
     # [12:17] keeps the five edges that bound angular bins 12..15 of the
     # published 20-bin bank, whose 21 edges run from 2.5 to 250 arcmin.
-    edges = np.geomspace(2.5, 250., 21)[12:17]
+    edges = np.geomspace(
+        2.5,
+        250.,
+        21,
+    )[12:17]
     with output.open('a', buffering=1) as stream:
         if not completed:
             stream.write('# map_index seconds xip_bin12 xip_bin13 xip_bin14 xip_bin15\n')
@@ -89,16 +97,29 @@ def main():
                 angle_slop=0.,
                 metric='Arc',
             )
-            correlation.process(cat1=catalog,
-                                num_threads=int(os.environ['OMP_NUM_THREADS']))
-            if not np.allclose(correlation.left_edges, edges[:-1], rtol=1.e-7, atol=0.):
+            correlation.process(
+                cat1=catalog,
+                num_threads=int(os.environ['OMP_NUM_THREADS']),
+            )
+            if not np.allclose(
+                correlation.left_edges,
+                edges[:-1],
+                rtol=1.e-7,
+                atol=0.,
+            ):
                 raise ValueError(
                     f'Measured bin edges {correlation.left_edges} differ from the '
-                    f'expected edges {edges[:-1]}; check the TreeCorr version.')
+                    f'expected edges {edges[:-1]}; check the TreeCorr version.',
+                )
             elapsed = time.monotonic()-start
             text = ' '.join(f'{value:.17e}' for value in correlation.xip)
             stream.write(f'{index} {elapsed:.6f} ' + text + '\n')
-            print(index, 'seconds', elapsed, flush=True)
+            print(
+                index,
+                'seconds',
+                elapsed,
+                flush=True,
+            )
 
 
 if __name__ == '__main__':

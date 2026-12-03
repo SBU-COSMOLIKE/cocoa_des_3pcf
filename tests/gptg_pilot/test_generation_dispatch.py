@@ -69,7 +69,10 @@ def ample_disk(path):
     return SimpleNamespace(free=10**12)
 
 
-def quiet(*arguments, **keywords):
+def quiet(
+    *arguments,  # options passed to the calculation
+    **keywords,  # keyword arguments accepted by the silent progress callback
+):
     """A printer that discards the coordinator's progress lines."""
 
 
@@ -86,11 +89,27 @@ class TinyGenerator:
     def __init__(self):
         self.seeds = []
 
-    def __call__(self, path, seed):
+    def __call__(
+        self,
+        path,  # destination of the realization's saved map
+        seed,  # random seed assigned to this map
+    ):
         self.seeds.append(seed)
-        np.save(path, np.full((4, 2, 2), seed, dtype=np.float32))
+        np.save(path, np.full(
+            (
+                4,
+                2,
+                2,
+            ),
+            seed,
+            dtype=np.float32,
+        ))
         # (generation seconds, measurement seconds, the 16 moments)
-        return 1.0, 2.0, np.full(16, float(seed))
+        return (
+            1.0,
+            2.0,
+            np.full(16, float(seed)),
+        )
 
 
 class WorkerComm:
@@ -103,7 +122,11 @@ class WorkerComm:
     def recv(self, source):
         return self.inbox.pop(0)
 
-    def send(self, result, dest):
+    def send(
+        self,
+        result,  # completed map result sent to the simulated coordinator
+        dest,  # MPI rank receiving this message
+    ):
         self.sent.append(result)
 
 
@@ -115,7 +138,11 @@ class CoordinatorComm:
     sees the same send/receive sequence as with a real second process.
     """
 
-    def __init__(self, size, worker):
+    def __init__(
+        self,
+        size,  # total number of MPI ranks in the run
+        worker,  # simulated worker used to process tasks when the coordinator sends them
+    ):
         self.size = size
         self.worker = worker
         self.result = None
@@ -129,7 +156,11 @@ class CoordinatorComm:
     def Barrier(self):
         pass
 
-    def send(self, task, dest):
+    def send(
+        self,
+        task,  # work item sent to a simulated MPI rank
+        dest,  # MPI rank receiving this message
+    ):
         if task is None:
             # The stop message to a worker.
             return
@@ -141,7 +172,11 @@ class CoordinatorComm:
     def Iprobe(self, source):
         return True
 
-    def recv(self, source, status):
+    def recv(
+        self,
+        source,  # rank from which to receive the simulated MPI message
+        status,  # object receiving the sending rank of the simulated message
+    ):
         return self.result
 
 
@@ -151,14 +186,23 @@ def write_calibration(folder):
     (folder / "calibration.yaml").write_text("lmax: 1\nnside: 512\n")
     np.savez(
         folder / "calibration.npz",
-        cl_target=np.zeros((2, 4, 4)),
+        cl_target=np.zeros((
+            2,
+            4,
+            4,
+        )),
         parameters=np.ones(4),
         noise_sigma=np.ones(4),
     )
     np.save(folder / "indices_512.npy", np.arange(2))
 
 
-def run_once(ensemble_module, argv, size, generate):
+def run_once(
+    ensemble_module,  # module implementing the ensemble generation driver
+    argv,  # command-line arguments for the simulated ensemble run
+    size,  # total number of MPI ranks in the run
+    generate,  # callable that generates one map from its output path and seed
+):
     """Parse the options, prepare the folder and run rank zero once."""
     args = ensemble_module.parse_options(argv, size)
     # prepared["ensemble"] is filled by prepare_output below, before the
@@ -176,7 +220,11 @@ def run_once(ensemble_module, argv, size, generate):
         )
 
     comm = CoordinatorComm(size=size, worker=worker)
-    prepared["ensemble"] = ensemble_module.prepare_output(comm, args, 0)
+    prepared["ensemble"] = ensemble_module.prepare_output(
+        comm,
+        args,
+        0,
+    )
     ensemble_module.run_coordinator(
         comm,
         args,
@@ -190,7 +238,10 @@ def run_once(ensemble_module, argv, size, generate):
 
 
 @pytest.fixture(scope="module")
-def journals(ensemble_module, tmp_path_factory):
+def journals(
+    ensemble_module,  # module implementing the ensemble generation driver
+    tmp_path_factory,  # allocator for a temporary directory shared by this test group
+):
     """Run each size twice (a run and a resume); return what each run saw.
 
     Returns:
@@ -205,19 +256,35 @@ def journals(ensemble_module, tmp_path_factory):
     for size in (1, 2):
         folder = root / f"ranks{size}"
         argv = [
-            "--output", str(folder),
-            "--comparison-count", "2",
-            "--validation-count", "1",
-            "--limit", "2",
-            "--threads", "1",
-            "--calibration-dir", str(calibration),
+            "--output",
+            str(folder),
+            "--comparison-count",
+            "2",
+            "--validation-count",
+            "1",
+            "--limit",
+            "2",
+            "--threads",
+            "1",
+            "--calibration-dir",
+            str(calibration),
         ]
         generate = TinyGenerator()
-        run_once(ensemble_module, argv=argv, size=size, generate=generate)
+        run_once(
+            ensemble_module,
+            argv=argv,
+            size=size,
+            generate=generate,
+        )
         seeds = list(generate.seeds)
         journal = (folder / "comparison_measurements.txt").read_bytes()
         generate.seeds.clear()
-        run_once(ensemble_module, argv=argv, size=size, generate=generate)
+        run_once(
+            ensemble_module,
+            argv=argv,
+            size=size,
+            generate=generate,
+        )
         results[size] = {
             "seeds": seeds,
             "resumed": list(generate.seeds),
@@ -229,14 +296,20 @@ def journals(ensemble_module, tmp_path_factory):
 
 
 @pytest.mark.parametrize("size", [1, 2])
-def test_maps_keep_their_global_seeds(journals, size):
+def test_maps_keep_their_global_seeds(
+    journals,  # initial and resumed run records for each tested MPI size
+    size,  # total number of MPI ranks in the run
+):
     """Each map gets its own seed whichever rank computes it."""
     seeds = journals[size]["seeds"]
     assert seeds == FIRST_SEEDS, seeds
 
 
 @pytest.mark.parametrize("size", [1, 2])
-def test_resume_skips_completed_maps(journals, size):
+def test_resume_skips_completed_maps(
+    journals,  # initial and resumed run records for each tested MPI size
+    size,  # total number of MPI ranks in the run
+):
     """A second run computes nothing and leaves the journal unchanged."""
     resumed = journals[size]["resumed"]
     assert resumed == [], f"the resume recomputed maps with seeds {resumed}"
@@ -244,7 +317,10 @@ def test_resume_skips_completed_maps(journals, size):
 
 
 @pytest.mark.parametrize("size", [1, 2])
-def test_manifest_records_one_generation_worker(journals, size):
+def test_manifest_records_one_generation_worker(
+    journals,  # initial and resumed run records for each tested MPI size
+    size,  # total number of MPI ranks in the run
+):
     """ensemble.yaml records exactly one generation worker for both sizes."""
     workers = journals[size]["metadata"]["generation_workers"]
     assert workers == 1, workers

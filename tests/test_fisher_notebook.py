@@ -40,7 +40,8 @@ from cobaya.yaml import yaml_load_file
 HARNESS_NAME = "des_3pcf_cocoa_test_utils"
 if HARNESS_NAME not in sys.modules:
     harness_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+        os.path.dirname(os.path.abspath(__file__)),
+        "cocoa_test_utils.py",
     )
     harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
     sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
@@ -78,14 +79,24 @@ def test_numbered_covariance_keeps_all_rows_and_the_cross_block(number):
     rows = survey_rows(
         nbin=inputs.int("source_ntomo"),
         aperture_radii=np.asarray(radii) * ARCMIN_TO_RADIAN,
-        xi_edges=np.geomspace(inputs.float("theta_min_arcmin"),
-                              inputs.float("theta_max_arcmin"),
-                              inputs.int("n_theta") + 1) * ARCMIN_TO_RADIAN,
+        xi_edges=np.geomspace(
+            inputs.float("theta_min_arcmin"),
+            inputs.float("theta_max_arcmin"),
+            inputs.int("n_theta") + 1,
+        ) * ARCMIN_TO_RADIAN,
     )
     counts = []
-    for kind in ("xip", "xim", "map3"):
+    for kind in (
+        "xip",
+        "xim",
+        "map3",
+    ):
         counts.append(int(np.sum(rows.kind == kind)))
-    assert counts == [200, 200, 80], f"xip, xim, map3 row counts are {counts}"
+    assert counts == [
+        200,
+        200,
+        80,
+    ], f"xip, xim, map3 row counts are {counts}"
 
     # Step 3: the ASCII covariance covers all 480 rows, cross block included.
     covariance = read_covariance(path=inputs.relativeFileName("cov_file"), size=480)
@@ -115,23 +126,77 @@ def test_native_ia_signs_power_choices_and_restoration(compiled):
         **u.supplied_inputs(),
         baseline=u.baseline_input(),
     )
-    ell = np.geomspace(30.0, 3000.0, 12)
-    sides = np.ascontiguousarray(np.repeat(ell[:, None], 3, axis=1))
-    triplets = np.array([[0, 0, 0], [1, 1, 1]], dtype=np.int32)
+    ell = np.geomspace(
+        30.0,
+        3000.0,
+        12,
+    )
+    sides = np.ascontiguousarray(np.repeat(
+        ell[:, None],
+        3,
+        axis=1,
+    ))
+    triplets = np.array([[
+        0,
+        0,
+        0,
+    ], [
+        1,
+        1,
+        1,
+    ]], dtype=np.int32)
     results = []
-    for mode in (2, 0, 2):
-        signals = np.empty((3, 2, 12))
-        for case, (a1, a2, bta) in enumerate(((0.0, 0.0, 0.0), (-0.2, 0.4, 0.91),
-                                             (0.2, -0.4, 0.91))):
+    for mode in (
+        2,
+        0,
+        2,
+    ):
+        signals = np.empty((
+            3,
+            2,
+            12,
+        ))
+        for case, (
+            a1,
+            a2,
+            bta,
+        ) in enumerate(
+            (
+                (
+                    0.0,
+                    0.0,
+                    0.0,
+                ),
+                (
+                    -0.2,
+                    0.4,
+                    0.91,
+                ),
+                (
+                    0.2,
+                    -0.4,
+                    0.91,
+                ),
+            ),
+        ):
             for index, bins in enumerate(triplets):
                 signals[case, index] = model.projected(
                     sides=sides,
                     bins=bins,
-                    parameters={"a1": a1, "a2": a2, "bta": bta,
-                                "ct": 0.0, "power_mode": mode},
+                    parameters={
+                        "a1": a1,
+                        "a2": a2,
+                        "bta": bta,
+                        "ct": 0.0,
+                        "power_mode": mode,
+                    },
                 )
         results.append(signals)
-    nonlinear, linear, restored = results
+    (
+        nonlinear,
+        linear,
+        restored,
+    ) = results
     assert np.all(np.isfinite(nonlinear))
     assert not np.array_equal(nonlinear[1], nonlinear[2])
     assert not np.array_equal(nonlinear[1:], linear[1:])

@@ -27,14 +27,26 @@ def test_observables_hold_the_joint_vector_and_follow_parameters():
     nw.configure(yaml="EXAMPLE_EVALUATE3.yaml", threads=2)
 
     labels, values = nw.datavector()
-    theta, xi_plus, xi_minus = nw.xi()
-    radii, triplets, map3 = nw.map3()
+    (
+        theta,
+        xi_plus,
+        xi_minus,
+    ) = nw.xi()
+    (
+        radii,
+        triplets,
+        map3,
+    ) = nw.map3()
 
     # The xi tables hold exactly the values of the xi rows (each off-diagonal
     # pair appears in both bin orders), and map3 those of the Map3 rows.
     is_xi = np.char.startswith(labels.astype(str), "xi")
-    tables = np.concatenate((xi_plus[np.isfinite(xi_plus)],
-                             xi_minus[np.isfinite(xi_minus)]))
+    tables = np.concatenate(
+        (
+            xi_plus[np.isfinite(xi_plus)],
+            xi_minus[np.isfinite(xi_minus)],
+        ),
+    )
     np.testing.assert_array_equal(np.unique(tables), np.unique(values[is_xi]))
     np.testing.assert_array_equal(np.unique(map3), np.unique(values[~is_xi]))
     assert map3.size == np.count_nonzero(~is_xi)
@@ -42,7 +54,11 @@ def test_observables_hold_the_joint_vector_and_follow_parameters():
     assert radii.size * triplets.shape[0] == map3.size
 
     # A different amplitude 10^9 A_s reaches every Map3 entry.
-    _, _, changed = nw.map3(As_1e9=2.0)
+    (
+        _,
+        _,
+        changed,
+    ) = nw.map3(As_1e9=2.0)
     assert np.all(changed != map3)
 
     # chi2 is the compiled joint chi2 of the same vector.
@@ -79,8 +95,10 @@ def test_defaults_follow_the_configured_yaml():
     info = yaml_load_file(str(nw.PROJECT / "EXAMPLE_EVALUATE4.yaml"))
     override = info["sampler"]["evaluate"]["override"]
     _, values = nw.datavector()
-    _, explicit = nw.datavector(A2=[override["DES_A2_1"], override["DES_A2_2"]],
-                                BTA=override["DES_BTA_1"])
+    _, explicit = nw.datavector(
+        A2=[override["DES_A2_1"], override["DES_A2_2"]],
+        BTA=override["DES_BTA_1"],
+    )
     np.testing.assert_array_equal(values, explicit)
     _, nla = nw.datavector(A2=[0.0, 0.0], BTA=0.0)
     assert np.any(values != nla)

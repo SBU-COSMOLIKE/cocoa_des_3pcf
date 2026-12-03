@@ -68,7 +68,11 @@ def load_footprint(folder):
     longitude, latitude = healpix.healpix_to_lonlat(healpix_index=indices)
     ra_deg = longitude.to_value(unit=u.deg)
     dec_deg = latitude.to_value(unit=u.deg)
-    return indices, ra_deg, dec_deg
+    return (
+        indices,
+        ra_deg,
+        dec_deg,
+    )
 
 
 def released_bins(data):
@@ -98,11 +102,18 @@ def released_bins(data):
     if not np.array_equal(angular_bins, np.arange(12, 16)):
         raise ValueError(
             f"Released source-bin-four angular rows are bins {angular_bins}, "
-            "expected 12..15; inspect the released FITS file.")
+            "expected 12..15; inspect the released FITS file.",
+        )
     return rows, selected
 
 
-def shear_catalog(ra_deg, dec_deg, g1, g2, flip_g2=False):
+def shear_catalog(
+    ra_deg,  # right ascensions of the footprint pixels in degrees
+    dec_deg,  # declinations of the footprint pixels in degrees
+    g1,  # first component of the catalog shear
+    g2,  # second component of the catalog shear
+    flip_g2=False,  # reverse the second shear component for the TreeCorr basis
+):
     """Build one TreeCorr catalogue of the whole footprint.
 
     Arguments:
@@ -126,7 +137,11 @@ def shear_catalog(ra_deg, dec_deg, g1, g2, flip_g2=False):
     )
 
 
-def exact_correlation(theta_min_arcmin, theta_max_arcmin, brute=False):
+def exact_correlation(
+    theta_min_arcmin,  # smallest pair separation in arcminutes
+    theta_max_arcmin,  # largest pair separation in arcminutes
+    brute=False,  # True for the direct-pair reference estimator
+):
     """Build the four-bin shear correlation with every approximation off.
 
     bin_slop=0 and angle_slop=0 make the tree traversal place every pair
@@ -153,8 +168,15 @@ def exact_correlation(theta_min_arcmin, theta_max_arcmin, brute=False):
     )
 
 
-def check_tree_against_pairs(catalog, partner, theta_min, theta_max,
-                             output_path, header, rtol):
+def check_tree_against_pairs(
+    catalog,  # the first (subset) catalogue
+    partner,  # optional second catalog for a cross-correlation
+    theta_min,  # lower limit of the angular separation range
+    theta_max,  # upper limit of the angular separation range
+    output_path,  # text file receiving the compared values
+    header,  # the saved file's column description
+    rtol,  # relative tolerance of both comparisons
+):
     """Verify the tree estimator against direct pair enumeration on a subset.
 
     Both estimators run on the same catalogues; the tree result must equal
@@ -178,27 +200,61 @@ def check_tree_against_pairs(catalog, partner, theta_min, theta_max,
       writes output_path (tree xi-plus, brute xi-plus, pair count).
     """
     tree = exact_correlation(theta_min, theta_max)
-    tree.process(cat1=catalog, cat2=partner, num_threads=TREECORR_THREADS)
-    direct = exact_correlation(theta_min, theta_max, brute=True)
-    direct.process(cat1=catalog, cat2=partner, num_threads=TREECORR_THREADS)
-    xi_close = np.allclose(tree.xip, direct.xip, rtol=rtol, atol=1.e-16)
-    pairs_close = np.allclose(tree.npairs, direct.npairs, rtol=rtol, atol=0.)
+    tree.process(
+        cat1=catalog,
+        cat2=partner,
+        num_threads=TREECORR_THREADS,
+    )
+    direct = exact_correlation(
+        theta_min,
+        theta_max,
+        brute=True,
+    )
+    direct.process(
+        cat1=catalog,
+        cat2=partner,
+        num_threads=TREECORR_THREADS,
+    )
+    xi_close = np.allclose(
+        tree.xip,
+        direct.xip,
+        rtol=rtol,
+        atol=1.e-16,
+    )
+    pairs_close = np.allclose(
+        tree.npairs,
+        direct.npairs,
+        rtol=rtol,
+        atol=0.,
+    )
     if not (xi_close and pairs_close):
         largest = np.max(np.abs(tree.xip - direct.xip))
         raise ValueError(
             f"Tree and direct-pair estimates disagree (largest xi-plus "
             f"difference {largest:.3e}; pair counts {tree.npairs} versus "
             f"{direct.npairs}): exact binning is broken in this TreeCorr "
-            "build; reinstall TreeCorr 5.1.2.")
+            "build; reinstall TreeCorr 5.1.2.",
+        )
     np.savetxt(
         fname=output_path,
-        X=np.column_stack((tree.xip, direct.xip, tree.npairs)),
+        X=np.column_stack((
+            tree.xip,
+            direct.xip,
+            tree.npairs,
+        )),
         header=header,
     )
 
 
-def measure_primaries(paths, indices, ra_deg, dec_deg, theta_min_edges,
-                      theta_max_edges, output):
+def measure_primaries(
+    paths,  # the primary map files (run label varies; cut 0, draw 0)
+    indices,  # indices of the retained survey footprint pixels
+    ra_deg,  # right ascensions of the footprint pixels in degrees
+    dec_deg,  # declinations of the footprint pixels in degrees
+    theta_min_edges,  # lower edge of each angular separation interval
+    theta_max_edges,  # upper edge of each angular separation interval
+    output,  # the output folder
+):
     """Measure xi-plus of every primary map and run the first-map checks.
 
     The first map is measured with both g2 signs, recording the unresolved
@@ -221,41 +277,66 @@ def measure_primaries(paths, indices, ra_deg, dec_deg, theta_min_edges,
         stream.write("# run flip_g2 followed by four xi-plus entries\n")
         for number, path in enumerate(paths):
             run = int(path.name.split("_run_")[1].split("_")[0])
-            shear = np.load(file=path, mmap_mode="r", allow_pickle=False)
-            if shear.shape != (4, 2, len(indices)):
+            shear = np.load(
+                file=path,
+                mmap_mode="r",
+                allow_pickle=False,
+            )
+            if shear.shape != (
+                4,
+                2,
+                len(indices),
+            ):
                 raise ValueError(
                     f"{path.name}: shape {shear.shape}, expected "
-                    f"(4, 2, {len(indices)}); the download is damaged.")
+                    f"(4, 2, {len(indices)}); the download is damaged.",
+                )
             # Record both sign conventions once; the main sample then uses
             # the explicit east/north assumption only.
             flips = (True,)
             if number == 0:
                 flips = (False, True)
             for flip in flips:
-                catalog = shear_catalog(ra_deg, dec_deg,
-                                        g1=shear[3, 0], g2=shear[3, 1],
-                                        flip_g2=flip)
+                catalog = shear_catalog(
+                    ra_deg,
+                    dec_deg,
+                    g1=shear[3, 0],
+                    g2=shear[3, 1],
+                    flip_g2=flip,
+                )
                 correlation = exact_correlation(theta_min_edges[0],
                                                 theta_max_edges[-1])
                 correlation.process(cat1=catalog,
                                     num_threads=TREECORR_THREADS)
-                if not np.allclose(correlation.left_edges, theta_min_edges,
-                                   rtol=1.e-12, atol=0.):
+                if not np.allclose(
+                    correlation.left_edges,
+                    theta_min_edges,
+                    rtol=1.e-12,
+                    atol=0.,
+                ):
                     raise ValueError(
                         f"Measured bin edges {correlation.left_edges} differ "
                         f"from the released edges {theta_min_edges}; "
-                        "check the TreeCorr version.")
+                        "check the TreeCorr version.",
+                    )
                 text = " ".join(f"{x:.17e}" for x in correlation.xip)
                 stream.write(f"{run} {int(flip)} " + text + "\n")
                 if number == 0:
                     # Evenly spaced subset of the footprint, chosen from
                     # geometry alone (never from map values).
-                    sample = np.linspace(0, len(indices) - 1, CHECK_PIXELS,
-                                         dtype=int)
-                    small = shear_catalog(ra_deg[sample], dec_deg[sample],
-                                          g1=shear[3, 0, sample],
-                                          g2=shear[3, 1, sample],
-                                          flip_g2=flip)
+                    sample = np.linspace(
+                        0,
+                        len(indices) - 1,
+                        CHECK_PIXELS,
+                        dtype=int,
+                    )
+                    small = shear_catalog(
+                        ra_deg[sample],
+                        dec_deg[sample],
+                        g1=shear[3, 0, sample],
+                        g2=shear[3, 1, sample],
+                        flip_g2=flip,
+                    )
                     check_tree_against_pairs(
                         catalog=small,
                         partner=None,
@@ -273,8 +354,15 @@ def measure_primaries(paths, indices, ra_deg, dec_deg, theta_min_edges,
             print(f"Measured {number + 1}/{len(paths)} parents", flush=True)
 
 
-def check_self_cross(catalog, ra_deg, dec_deg, theta_min, theta_max, run,
-                     output):
+def check_self_cross(
+    catalog,  # the first primary map's catalogue (flip_g2=True applied)
+    ra_deg,  # right ascensions of the footprint pixels in degrees
+    dec_deg,  # declinations of the footprint pixels in degrees
+    theta_min,  # lower limit of the angular separation range
+    theta_max,  # upper limit of the angular separation range
+    run,  # the primary map's run label, used to find its saved auto row
+    output,  # the output folder holding xip.txt
+):
     """Positive control: crossing two copies of one field recovers its auto.
 
     Two distinct catalogue objects holding the same shear field must give
@@ -303,16 +391,25 @@ def check_self_cross(catalog, ra_deg, dec_deg, theta_min, theta_max, run,
         g2=catalog.g2.copy(),
     )
     self_cross = exact_correlation(theta_min, theta_max)
-    self_cross.process(cat1=catalog, cat2=copied,
-                       num_threads=TREECORR_THREADS)
+    self_cross.process(
+        cat1=catalog,
+        cat2=copied,
+        num_threads=TREECORR_THREADS,
+    )
     primary = np.loadtxt(fname=output / "xip.txt")
     selected = (primary[:, 0] == run) & (primary[:, 1] == 1)
     auto = primary[selected, 2:][0]
-    if not np.allclose(self_cross.xip, auto, rtol=0., atol=1.e-16):
+    if not np.allclose(
+        self_cross.xip,
+        auto,
+        rtol=0.,
+        atol=1.e-16,
+    ):
         raise ValueError(
             f"Cross-correlating two copies of one field gave {self_cross.xip}, "
             f"not its auto-correlation {auto}; the cross route of this "
-            "TreeCorr build is not normalized like the auto route.")
+            "TreeCorr build is not normalized like the auto route.",
+        )
     np.savetxt(
         fname=output / "self_cross_check.txt",
         X=np.column_stack((auto, self_cross.xip)),
@@ -320,8 +417,15 @@ def check_self_cross(catalog, ra_deg, dec_deg, theta_min, theta_max, run,
     )
 
 
-def measure_cross_pairs(paths, indices, ra_deg, dec_deg, theta_min_edges,
-                        theta_max_edges, output):
+def measure_cross_pairs(
+    paths,  # the primary map files
+    indices,  # indices of the retained survey footprint pixels
+    ra_deg,  # right ascensions of the footprint pixels in degrees
+    dec_deg,  # declinations of the footprint pixels in degrees
+    theta_min_edges,  # lower edge of each angular separation interval
+    theta_max_edges,  # upper edge of each angular separation interval
+    output,  # destination for the calculation results
+):
     """Cross-correlate same-run draws and different-run pairs as controls.
 
     If the draw label (nreal) changes only independent shape noise,
@@ -347,10 +451,18 @@ def measure_cross_pairs(paths, indices, ra_deg, dec_deg, theta_min_edges,
         for number in range(pair_count):
             path = paths[number]
             run = int(path.name.split("_run_")[1].split("_")[0])
-            shear = np.load(file=path, mmap_mode="r", allow_pickle=False)
-            catalog = shear_catalog(ra_deg, dec_deg,
-                                    g1=shear[3, 0], g2=shear[3, 1],
-                                    flip_g2=True)
+            shear = np.load(
+                file=path,
+                mmap_mode="r",
+                allow_pickle=False,
+            )
+            catalog = shear_catalog(
+                ra_deg,
+                dec_deg,
+                g1=shear[3, 0],
+                g2=shear[3, 1],
+                flip_g2=True,
+            )
             del shear
             partners = (
                 path.with_name(path.name.replace("_nreal0.npy", "_nreal1.npy")),
@@ -359,28 +471,47 @@ def measure_cross_pairs(paths, indices, ra_deg, dec_deg, theta_min_edges,
             for partner_path in partners:
                 partner_run = int(partner_path.name.split("_run_")[1].split("_")[0])
                 partner_draw = int(partner_path.stem.split("_nreal")[1])
-                partner = np.load(file=partner_path, mmap_mode="r",
-                                  allow_pickle=False)
-                partner_catalog = shear_catalog(ra_deg, dec_deg,
-                                                g1=partner[3, 0],
-                                                g2=partner[3, 1],
-                                                flip_g2=True)
+                partner = np.load(
+                    file=partner_path,
+                    mmap_mode="r",
+                    allow_pickle=False,
+                )
+                partner_catalog = shear_catalog(
+                    ra_deg,
+                    dec_deg,
+                    g1=partner[3, 0],
+                    g2=partner[3, 1],
+                    flip_g2=True,
+                )
                 correlation = exact_correlation(theta_min_edges[0],
                                                 theta_max_edges[-1])
-                correlation.process(cat1=catalog, cat2=partner_catalog,
-                                    num_threads=TREECORR_THREADS)
+                correlation.process(
+                    cat1=catalog,
+                    cat2=partner_catalog,
+                    num_threads=TREECORR_THREADS,
+                )
                 text = " ".join(f"{x:.17e}" for x in correlation.xip)
                 stream.write(f"{run} {partner_run} {partner_draw} "
                              + text + "\n")
                 if number == 0 and partner_draw == 1:
-                    check_self_cross(catalog, ra_deg, dec_deg,
-                                     theta_min_edges[0], theta_max_edges[-1],
-                                     run, output)
+                    check_self_cross(
+                        catalog,
+                        ra_deg,
+                        dec_deg,
+                        theta_min_edges[0],
+                        theta_max_edges[-1],
+                        run,
+                        output,
+                    )
                     # The different-map cross route also gets a direct-pair
                     # check. The catalogue g2 values are already in
                     # TreeCorr's basis: they must not be flipped again.
-                    subset = np.linspace(0, len(indices) - 1, CHECK_PIXELS,
-                                         dtype=int)
+                    subset = np.linspace(
+                        0,
+                        len(indices) - 1,
+                        CHECK_PIXELS,
+                        dtype=int,
+                    )
                     small_first = treecorr.Catalog(
                         ra=ra_deg[subset],
                         dec=dec_deg[subset],
@@ -434,18 +565,27 @@ def main():
       under chains/covariance_xip_comparison. Never changes input arrays.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runs", type=int, default=32,
-                        help="Number of primary parent maps to measure.")
+    parser.add_argument(
+        "--runs",
+        type=int,
+        default=32,
+        help="Number of primary parent maps to measure.",
+    )
     args = parser.parse_args()
     if args.runs < 1:
         raise ValueError(
             f"Requested {args.runs} runs; choose at least one for a "
-            "measurement and more than one for a covariance.")
+            "measurement and more than one for a covariance.",
+        )
     project = Path(__file__).resolve().parents[1]
     folder = project / "chains/rafael/maps_cov_512_v2"
     data = project / "data" / "upstream_y3_observed" / "data"
     output = project / "chains" / "covariance_xip_comparison"
-    indices, ra_deg, dec_deg = load_footprint(folder)
+    (
+        indices,
+        ra_deg,
+        dec_deg,
+    ) = load_footprint(folder)
     rows, selected = released_bins(data)
     theta_min_edges = rows["ANGLEMIN"][selected]
     theta_max_edges = rows["ANGLEMAX"][selected]
@@ -453,21 +593,41 @@ def main():
     if len(paths) != args.runs:
         raise ValueError(
             f"Requested {args.runs} primary maps; found {len(paths)} in "
-            f"{folder}; download more runs or lower --runs.")
+            f"{folder}; download more runs or lower --runs.",
+        )
     output.mkdir(exist_ok=True, parents=True)
     np.savetxt(
         fname=output / "rows.txt",
-        X=np.column_stack((np.flatnonzero(a=selected), theta_min_edges,
-                           theta_max_edges, rows["ANG"][selected])),
+        X=np.column_stack(
+            (
+                np.flatnonzero(a=selected),
+                theta_min_edges,
+                theta_max_edges,
+                rows["ANG"][selected],
+            ),
+        ),
         header="joint_row theta_min_arcmin theta_max_arcmin published_mean_theta",
     )
     start = time.monotonic()
     with threadpool_limits(limits=1, user_api="blas"):
-        measure_primaries(paths, indices, ra_deg, dec_deg,
-                          theta_min_edges, theta_max_edges, output)
-        pair_count = measure_cross_pairs(paths, indices, ra_deg, dec_deg,
-                                         theta_min_edges, theta_max_edges,
-                                         output)
+        measure_primaries(
+            paths,
+            indices,
+            ra_deg,
+            dec_deg,
+            theta_min_edges,
+            theta_max_edges,
+            output,
+        )
+        pair_count = measure_cross_pairs(
+            paths,
+            indices,
+            ra_deg,
+            dec_deg,
+            theta_min_edges,
+            theta_max_edges,
+            output,
+        )
     record = (
         f"Parents: {len(paths)}\nCut: 0\nDraw: 0\nSource-bin slot: 4\n"
         f"TreeCorr version: {treecorr.__version__}\n"

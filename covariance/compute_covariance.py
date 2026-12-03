@@ -76,27 +76,48 @@ def main(argv=None):
     """
     # --- 1. Arguments, build and YAML, checked before any numerical work ---
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("input", type=Path, help="covariance evaluate YAML")
-    parser.add_argument("--output", type=Path, help="override the YAML output")
-    parser.add_argument("--overwrite", action="store_true",
-                        help="replace an existing output archive")
-    parser.add_argument("--save-terms", action="store_true",
-                        help="also store the six covariance terms")
-    parser.add_argument("--xi-only", action="store_true",
-                        help="compute only the xi rows (required for now)")
+    parser.add_argument(
+        "input",
+        type=Path,
+        help="covariance evaluate YAML",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        help="override the YAML output",
+    )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="replace an existing output archive",
+    )
+    parser.add_argument(
+        "--save-terms",
+        action="store_true",
+        help="also store the six covariance terms",
+    )
+    parser.add_argument(
+        "--xi-only",
+        action="store_true",
+        help="compute only the xi rows (required for now)",
+    )
     args = parser.parse_args(args=argv)
 
     # The Map3 rows are refused before any numerical work: the likelihood's
     # Map3 mean uses the finite-SAS estimator, the C covariance codes only
     # the full-filter one (des_3pcf_covariance.compute explains).
     if not args.xi_only:
-        parser.error("the Map3 covariance is refused for now (finite-SAS mean, "
-                     "full-filter covariance); pass --xi-only")
+        parser.error(
+            "the Map3 covariance is refused for now (finite-SAS mean, "
+            "full-filter covariance); pass --xi-only",
+        )
     # shape_noise is one of the covariance functions; the covariance-off
     # build (COSMOLIKE_NO_COVARIANCE) does not define it.
     if not hasattr(ci, "shape_noise"):
-        parser.error(f"{ci.__file__} is the covariance-off build; unset "
-                     f"IGNORE_COSMOLIKE_DES_3PCF_COVARIANCE and recompile")
+        parser.error(
+            f"{ci.__file__} is the covariance-off build; unset "
+            f"IGNORE_COSMOLIKE_DES_3PCF_COVARIANCE and recompile",
+        )
     threads = os.environ.get("OMP_NUM_THREADS", "")
     if not threads.isdigit() or int(threads) < 1:
         parser.error(f"OMP_NUM_THREADS = {threads!r}; set a positive integer")
@@ -107,8 +128,10 @@ def main(argv=None):
     block = info.pop("covariance", None) or {}
     output = info.pop("output", None)
     if set(block) - {"neutrino_model"}:
-        parser.error(f"covariance block keys {sorted(block)}; only "
-                     f"neutrino_model is accepted")
+        parser.error(
+            f"covariance block keys {sorted(block)}; only "
+            f"neutrino_model is accepted",
+        )
     if args.output is not None:
         output = args.output
     if output is None or Path(output).suffix != ".npz":
@@ -124,12 +147,19 @@ def main(argv=None):
         parser.error("sampler.evaluate.override must give the fiducial point")
 
     # to_input resolves fixed values and value expressions at the override.
-    settings = survey.configuration(neutrino_model=block.get(
-        "neutrino_model", "massless"))
+    settings = survey.configuration(
+        neutrino_model=block.get(
+        "neutrino_model", "massless"),
+    )
     parameters = Parameterization(info_params=info["params"]).to_input(
-        sampled_params_values=override)
+        sampled_params_values=override,
+    )
     nbin = len(settings["source_density_arcmin2"])
-    survey.check_point(settings=settings, parameters=parameters, nbin=nbin)
+    survey.check_point(
+        settings=settings,
+        parameters=parameters,
+        nbin=nbin,
+    )
 
     # --- 2. The fiducial likelihood: CAMB, BiHalofit and one evaluation ---
     started = time.perf_counter()
@@ -147,8 +177,12 @@ def main(argv=None):
     ci.set_omp_threads(n=int(threads))
     # --xi-only: the xi_+ and xi_- rows, every row whose kind is not map3.
     xi_rows = np.flatnonzero(likelihood.rows.kind != "map3")
-    result = survey.compute(interface=ci, likelihood=likelihood,
-                            settings=settings, indices=xi_rows)
+    result = survey.compute(
+        interface=ci,
+        likelihood=likelihood,
+        settings=settings,
+        indices=xi_rows,
+    )
     finished = time.perf_counter()
 
     # --- 4. The archive and its input files ---
@@ -159,23 +193,34 @@ def main(argv=None):
         folder = Path(likelihood.path)
     dataset = IniFile(str(folder/likelihood.data_file))
     files = {"evaluate_yaml": args.input.resolve()}
-    for key in ("data_file", "cov_file", "nz_source_file"):
+    for key in (
+        "data_file",
+        "cov_file",
+        "nz_source_file",
+    ):
         files[key] = Path(dataset.relativeFileName(key)).resolve()
     files["dataset"] = (folder/likelihood.data_file).resolve()
     named = {}
     for key in files:
         named[os.path.relpath(files[key], project)] = files[key]
-    survey.save(path=output, result=result, settings=settings,
-                input_files=named, save_terms=args.save_terms,
-                overwrite=args.overwrite)
+    survey.save(
+        path=output,
+        result=result,
+        settings=settings,
+        input_files=named,
+        save_terms=args.save_terms,
+        overwrite=args.overwrite,
+    )
 
     # --- 5. Summary ---
     eigenvalues = np.linalg.eigvalsh(result["covariance"])
     size = result["covariance"].shape[0]
     print(f"Saved the {size} x {size} covariance to {output}")
     print(f"Minimum eigenvalue: {eigenvalues[0]:.6e}")
-    print(f"Likelihood evaluation: {evaluated - started:.2f} s; covariance: "
-          f"{finished - evaluated:.2f} s ({threads} threads)")
+    print(
+        f"Likelihood evaluation: {evaluated - started:.2f} s; covariance: "
+        f"{finished - evaluated:.2f} s ({threads} threads)",
+    )
     return output
 
 

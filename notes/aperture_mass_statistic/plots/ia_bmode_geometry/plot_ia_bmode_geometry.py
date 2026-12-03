@@ -49,12 +49,26 @@ rows = np.asarray(data['rows'])                # y offsets of the rows
 amplitude = np.cos(2.0 * np.pi * positions / float(data['wavelength']))
 half = float(data['stick_half_length'])
 
-fig, axes = plt.subplots(1, 2, figsize=(8.6, 3.4))
+fig, axes = plt.subplots(
+    1,
+    2,
+    figsize=(8.6, 3.4),
+)
 fig.subplots_adjust(wspace=0.08)
 titles = ['E-type stretch', 'B-type stretch']
 colors = [BLUE, ORANGE]
 tilts = [0.0, np.pi / 4.0]             # stick angle at positive phase
-for ax, title, color, tilt in zip(axes, titles, colors, tilts):
+for (
+    ax,
+    title,
+    color,
+    tilt,
+) in zip(
+    axes,
+    titles,
+    colors,
+    tilts,
+):
     for y in rows:
         for x, value in zip(positions, amplitude):
             # Positive phase: stretch at the tilt angle; negative
@@ -64,16 +78,32 @@ for ax, title, color, tilt in zip(axes, titles, colors, tilts):
             length = half * abs(value)
             dx = length * np.cos(angle)
             dy = length * np.sin(angle)
-            ax.plot([x - dx, x + dx], [y - dy, y + dy], color=color,
-                    linewidth=2.2, solid_capstyle='round')
+            ax.plot(
+                [x - dx, x + dx],
+                [y - dy, y + dy],
+                color=color,
+                linewidth=2.2,
+                solid_capstyle='round',
+            )
     # The wavevector arrow below the sticks.
     arrow_y = float(rows.min()) - 3.2 * half
-    ax.annotate('', xy=(positions.max(), arrow_y),
-                xytext=(positions.min(), arrow_y),
-                arrowprops=dict(arrowstyle='->', color='black',
-                                linewidth=1.4))
-    ax.annotate(r'$k$', (positions.max(), arrow_y),
-                textcoords='offset points', xytext=(2, 8), fontsize=13)
+    ax.annotate(
+        '',
+        xy=(positions.max(), arrow_y),
+        xytext=(positions.min(), arrow_y),
+        arrowprops=dict(
+            arrowstyle='->',
+            color='black',
+            linewidth=1.4,
+        ),
+    )
+    ax.annotate(
+        r'$k$',
+        (positions.max(), arrow_y),
+        textcoords='offset points',
+        xytext=(2, 8),
+        fontsize=13,
+    )
     ax.set_title(title, fontsize=12)
     ax.set_aspect('equal')
     ax.set_xticks([])

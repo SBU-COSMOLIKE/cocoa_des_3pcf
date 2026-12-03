@@ -32,14 +32,26 @@ def test_stable_inverse_keeps_the_constrained_direction():
     the second coordinate axis.
     """
     inverse, null = cnu.stable_inverse(np.diag([4.0, 0.0]), 1.0e-12)
-    np.testing.assert_allclose(inverse, [[0.25, 0.0], [0.0, 0.0]], atol=1.0e-15)
+    np.testing.assert_allclose(
+        inverse,
+        [[0.25, 0.0], [0.0, 0.0]],
+        atol=1.0e-15,
+    )
     assert null.shape == (2, 1)
-    np.testing.assert_allclose(np.abs(null[:, 0]), [0.0, 1.0], atol=1.0e-15)
+    np.testing.assert_allclose(
+        np.abs(null[:, 0]),
+        [0.0, 1.0],
+        atol=1.0e-15,
+    )
 
     # A positive definite matrix is inverted as usual.
     fisher = np.array([[2.0, 0.5], [0.5, 1.0]])
     inverse, null = cnu.stable_inverse(fisher, 1.0e-12)
-    np.testing.assert_allclose(inverse, np.linalg.inv(fisher), rtol=1.0e-13)
+    np.testing.assert_allclose(
+        inverse,
+        np.linalg.inv(fisher),
+        rtol=1.0e-13,
+    )
     assert null.shape == (2, 0)
 
     # A negative diagonal is not a Fisher matrix.
@@ -58,8 +70,10 @@ def test_cache_record_keeps_every_checksum():
     assert record["data_files"] == {"x.txt": "h1"}
 
     # Step 2: two datasets with the same file name keep both checksums.
-    settings = {"lsst": {"data_files": {"mask.txt": "first"}},
-                "desi": {"data_files": {"mask.txt": "second"}}}
+    settings = {
+        "lsst": {"data_files": {"mask.txt": "first"}},
+        "desi": {"data_files": {"mask.txt": "second"}},
+    }
     record = cache_record(name="t", settings=settings)
     assert sorted(record["data_files"].values()) == ["first", "second"]
 
@@ -78,11 +92,31 @@ def test_get_fom_refuses_a_fisher_that_is_not_positive_definite():
     """
     # For diag(4, 9, 1) the pair covariance is diag(1/4, 1/9), so
     # FoM = 1/sqrt(det) = sqrt(4 * 9) = 6.
-    good = np.diag([4.0, 9.0, 1.0])
-    np.testing.assert_allclose(cnu.get_FoM(i=0, j=1, F=good), 6.0, rtol=1.0e-14)
-    bad = np.diag([4.0, 9.0, -1.0])
+    good = np.diag([
+        4.0,
+        9.0,
+        1.0,
+    ])
+    np.testing.assert_allclose(
+        cnu.get_FoM(
+            i=0,
+            j=1,
+            F=good,
+        ),
+        6.0,
+        rtol=1.0e-14,
+    )
+    bad = np.diag([
+        4.0,
+        9.0,
+        -1.0,
+    ])
     with pytest.raises(ValueError, match="not positive definite"):
-        cnu.get_FoM(i=0, j=1, F=bad)
+        cnu.get_FoM(
+            i=0,
+            j=1,
+            F=bad,
+        )
 
 
 def test_old_record_with_a_now_shared_name_is_refused():

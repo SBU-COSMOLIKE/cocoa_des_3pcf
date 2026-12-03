@@ -34,7 +34,11 @@ calibration = np.array([0.01, -0.02])
 """
 
 
-def xi(route, sign, bins):
+def xi(
+    route,  # public interface supplying the xi calculation
+    sign,  # +1 for a xi+ row and -1 for a xi- row
+    bins,  # the two source bins of each row
+):
     """Evaluate xi_from_power on one route with the shared inputs.
 
     Arguments:
@@ -49,23 +53,46 @@ def xi(route, sign, bins):
     # with namespace as its globals; the arrays it assigns stay there.
     exec(INPUTS, namespace)
     return route.xi_from_power(
-        ell=namespace["ell"], dell=namespace["dell"], theta=namespace["theta"],
-        theta_weight=namespace["weight"], spectra_e=namespace["spectra_e"],
-        spectra_b=namespace["spectra_b"], sign=sign, bins=bins,
-        calibration=namespace["calibration"])
+        ell=namespace["ell"],
+        dell=namespace["dell"],
+        theta=namespace["theta"],
+        theta_weight=namespace["weight"],
+        spectra_e=namespace["spectra_e"],
+        spectra_b=namespace["spectra_b"],
+        sign=sign,
+        bins=bins,
+        calibration=namespace["calibration"],
+    )
 
 
 def test_notebook_route_converts_int64(compiled):
     """int64 sign and bins give the int32 result bit for bit."""
     sign = np.array([1, -1])
     bins = np.array([[0, 1], [1, 1]])
-    reference = xi(compiled.notebook, sign.astype(np.int32), bins.astype(np.int32))
-    converted = xi(compiled.notebook, sign.astype(np.int64), bins.astype(np.int64))
+    reference = xi(
+        compiled.notebook,
+        sign.astype(np.int32),
+        bins.astype(np.int32),
+    )
+    converted = xi(
+        compiled.notebook,
+        sign.astype(np.int64),
+        bins.astype(np.int64),
+    )
     assert np.array_equal(reference.view(np.uint64), converted.view(np.uint64))
     # The production route gives the same numbers for int32 inputs, to
     # rounding (rtol 1e-14).
-    production = xi(compiled.production, sign.astype(np.int32), bins.astype(np.int32))
-    assert np.allclose(production, reference, rtol=1.0e-14, atol=0.0)
+    production = xi(
+        compiled.production,
+        sign.astype(np.int32),
+        bins.astype(np.int32),
+    )
+    assert np.allclose(
+        production,
+        reference,
+        rtol=1.0e-14,
+        atol=0.0,
+    )
 
 
 CHILD = """
@@ -80,17 +107,50 @@ print("evaluated")
 """
 
 
-@pytest.mark.parametrize("route,sign,dtype,message", [
+@pytest.mark.parametrize(
+    "route,sign,dtype,message",
+    [
     # Production borrows the buffer: int64 stays refused.
-    ("production", [1, -1], "int64", "wrong dtype"),
+        (
+            "production",
+            [1, -1],
+            "int64",
+            "wrong dtype",
+        ),
     # Notebook converts only values the C int can hold.
-    ("notebook", [1, 2**40], "int64", "exceeds the range"),
-])
-def test_integer_refusals(route, sign, dtype, message):
+        (
+            "notebook",
+            [1, 2**40],
+            "int64",
+            "exceeds the range",
+        ),
+    ],
+)
+def test_integer_refusals(
+    route,  # public interface supplying the xi calculation
+    sign,  # +1 for a xi+ row and -1 for a xi- row
+    dtype,  # array element type tested at the integer interface
+    message,  # expected diagnostic fragment for the rejected input
+):
     """The refusal names the dtype or the range problem."""
-    program = CHILD.format(inputs=INPUTS, route=route, sign=sign, dtype=dtype)
-    result = subprocess.run(args=[sys.executable, "-B", "-c", program],
-                            capture_output=True, text=True, check=False, timeout=120)
+    program = CHILD.format(
+        inputs=INPUTS,
+        route=route,
+        sign=sign,
+        dtype=dtype,
+    )
+    result = subprocess.run(
+        args=[
+            sys.executable,
+            "-B",
+            "-c",
+            program,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
     output = result.stdout + result.stderr
     assert 0 != result.returncode, output
     assert "evaluated" not in output

@@ -39,14 +39,31 @@ RECORD = PROJECT / "tests/studies/results/emul2_route_accuracy.json"
 # (case, parameter changes from its fiducial): the five fiducials, then a
 # low-H0, high-Omega_m and a high-H0, low-Omega_m case-3 cosmology.
 POINTS = (
-    (1, {}), (2, {}), (3, {}), (4, {}), (5, {}),
-    (3, {"H0": 62.0, "omegam": 0.34, "As_1e9": 1.6, "ns": 0.99}),
-    (3, {"H0": 78.0, "omegam": 0.24, "As_1e9": 2.6, "ns": 0.93,
-         "omegab": 0.055}),
+    (1, {}),
+    (2, {}),
+    (3, {}),
+    (4, {}),
+    (5, {}),
+    (3, {
+        "H0": 62.0,
+        "omegam": 0.34,
+        "As_1e9": 1.6,
+        "ns": 0.99,
+    }),
+    (3, {
+        "H0": 78.0,
+        "omegam": 0.24,
+        "As_1e9": 2.6,
+        "ns": 0.93,
+        "omegab": 0.055,
+    }),
 )
 
 
-def prediction(info, point):
+def prediction(
+    info,  # Cobaya configuration (sampler and output already removed)
+    point,  # values of the sampled parameters (extra entries are ignored)
+):
     """Evaluate one configuration at one point; return its full data vector.
 
     Arguments:
@@ -61,10 +78,15 @@ def prediction(info, point):
         model.logposterior(params_values={k: point[k] for k in sampled},
                            cached=False)
         return np.array(
-            model.likelihood["des_3pcf.joint_shear"].last_datavector, copy=True)
+            model.likelihood["des_3pcf.joint_shear"].last_datavector,
+            copy=True,
+        )
 
 
-def delta_chi2(first, second):
+def delta_chi2(
+    first,  # first prediction in survey data-vector order
+    second,  # second prediction in the same survey row order
+):
     """Return d^T C^-1 d with the mask, compression and covariance loaded last.
 
     Arguments:
@@ -103,8 +125,13 @@ def run(points=POINTS):
         # compiled interface holds this case's mask and covariance.
         reference = prediction(camb, point)
         candidate = prediction(emul2, point)
-        rows.append({"case": case, "changes": changes,
-                     "delta_chi2": delta_chi2(candidate, reference)})
+        rows.append(
+            {
+                "case": case,
+                "changes": changes,
+                "delta_chi2": delta_chi2(candidate, reference),
+            },
+        )
         print(rows[-1], flush=True)
     return rows
 

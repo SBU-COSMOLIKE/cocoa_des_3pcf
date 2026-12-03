@@ -50,7 +50,10 @@ if HARNESS_NAME not in sys.modules:
 u = sys.modules[HARNESS_NAME]
 
 
-def mixed_settings(scale, reference_mode=0):
+def mixed_settings(
+    scale,  # stretch applied to the angular interpolation coordinate
+    reference_mode=0,  # selector for the reference interpolation used in the comparison
+):
     """Keep physical projection choices fixed and change only the PSI chart."""
     settings = u.settings_for_test(
         reference_mode=reference_mode,
@@ -62,7 +65,11 @@ def mixed_settings(scale, reference_mode=0):
     return settings
 
 
-def angular_reference(mu, values, lmax):
+def angular_reference(
+    mu,  # cosine of the opening angle at the projection samples
+    values,  # bispectrum sampled at the supplied angular cosines
+    lmax,  # largest spherical harmonic degree retained
+):
     """Integrate each linear B segment against P_L without prepared b_L values.
 
     A linear polynomial times degree L has degree L+1. The chosen Gauss
@@ -97,7 +104,12 @@ def angular_reference(mu, values, lmax):
     return result, 0.5 * absolute_integral
 
 
-def multipoles(grid, adapter, ell, component):
+def multipoles(
+    grid,  # prepared bispectrum projection grid used for interpolation
+    adapter,  # public interface to exercise (production or notebook)
+    ell,  # angular multipole values used by the calculation
+    component,  # bispectrum or projected component to query
+):
     """Exercise the array conversion of the selected public reader."""
     if adapter == "notebook":
         backing = np.empty(shape=2 * ell.size, dtype=np.float64)
@@ -110,7 +122,10 @@ def multipoles(grid, adapter, ell, component):
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
-def test_mixed_psi_axis_and_coarse_angular_integral(compiled, adapter):
+def test_mixed_psi_axis_and_coarse_angular_integral(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+):
     """Check that physical exports and chart coordinates describe one grid."""
     compiled.set_omp_threads(nthreads=1)
     model = u.make_model(compiled=compiled, adapter=adapter)
@@ -128,7 +143,7 @@ def test_mixed_psi_axis_and_coarse_angular_integral(compiled, adapter):
         [
             math.log(math.atan2(settings["ell_min"], settings["ell_max"])),
             math.log(math.pi / 4.0),
-        ]
+        ],
     )
     np.testing.assert_allclose(
         actual=logarithms[[0, -1]],
@@ -164,7 +179,7 @@ def test_mixed_psi_axis_and_coarse_angular_integral(compiled, adapter):
                     np.full(shape=mu.size, fill_value=ell[0]),
                     np.full(shape=mu.size, fill_value=ell[1]),
                     closing,
-                )
+                ),
             )
             for component in (1, 2):
                 sampled = u.read_grid(
@@ -196,7 +211,9 @@ def test_mixed_psi_axis_and_coarse_angular_integral(compiled, adapter):
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
 @pytest.mark.parametrize("reference_mode", [0, 1])
 def test_mixed_psi_default_and_reference_bits(
-    compiled, adapter, reference_mode,
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+    reference_mode,  # selector for the reference interpolation used in the comparison
 ):
     """Keep default bits and leave reference grids independent of the scale."""
     compiled.set_omp_threads(nthreads=1)
@@ -214,13 +231,19 @@ def test_mixed_psi_default_and_reference_bits(
     )
     grids = []
     for settings in settings_bank:
-        grids.append(u.make_grid(
-            model=model,
-            adapter=adapter,
-            parameters=u.alignment_parameters(),
-            settings=settings,
-        ))
-    ell = np.asarray([37.0, 190.0, 930.0], dtype=np.float64)
+        grids.append(
+            u.make_grid(
+                model=model,
+                adapter=adapter,
+                parameters=u.alignment_parameters(),
+                settings=settings,
+            ),
+        )
+    ell = np.asarray([
+        37.0,
+        190.0,
+        930.0,
+    ], dtype=np.float64)
     first_axes = grids[0].axes()
     for grid in grids[1:]:
         current_axes = grid.axes()
@@ -230,12 +253,22 @@ def test_mixed_psi_default_and_reference_bits(
                 expected=first_axes[name],
                 context=f"Default/reference physical axis changed: {name}",
             )
-        for component in (0, 1, 2):
+        for component in (
+            0,
+            1,
+            2,
+        ):
             expected = multipoles(
-                grid=grids[0], adapter=adapter, ell=ell, component=component,
+                grid=grids[0],
+                adapter=adapter,
+                ell=ell,
+                component=component,
             )
             actual = multipoles(
-                grid=grid, adapter=adapter, ell=ell, component=component,
+                grid=grid,
+                adapter=adapter,
+                ell=ell,
+                component=component,
             )
             u.assert_bits(
                 actual=actual,
@@ -245,7 +278,10 @@ def test_mixed_psi_default_and_reference_bits(
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
-def test_mixed_psi_retained_query_equal_physical_axes(compiled, adapter):
+def test_mixed_psi_retained_query_equal_physical_axes(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+):
     """A new coordinate needs new weights even with identical physical axes.
 
     With two coarse angular nodes and no dense upsampling, both charts expose
@@ -277,7 +313,11 @@ def test_mixed_psi_retained_query_equal_physical_axes(compiled, adapter):
     )
     assert not np.array_equal(references[0], references[1])
     try:
-        for workers in (1, 2, 4):
+        for workers in (
+            1,
+            2,
+            4,
+        ):
             compiled.set_omp_threads(nthreads=workers)
             settings = mixed_settings(scale=0.02)
             settings["npsi"] = 2
@@ -288,12 +328,28 @@ def test_mixed_psi_retained_query_equal_physical_axes(compiled, adapter):
                 parameters=u.alignment_parameters(),
                 settings=settings,
             )
-            plan, _, weights = u.plan_and_weights(
+            (
+                plan,
+                _,
+                weights,
+            ) = u.plan_and_weights(
                 compiled=compiled,
                 workers=workers,
             )
-            sequence = (grids[0], threaded, grids[0], grids[1], grids[0])
-            expected_indices = (0, 1, 0, 1, 0)
+            sequence = (
+                grids[0],
+                threaded,
+                grids[0],
+                grids[1],
+                grids[0],
+            )
+            expected_indices = (
+                0,
+                1,
+                0,
+                1,
+                0,
+            )
             for grid, index in zip(sequence, expected_indices):
                 actual = u.retained_route(
                     compiled=compiled,

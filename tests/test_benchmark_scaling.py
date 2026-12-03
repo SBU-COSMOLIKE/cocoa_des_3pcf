@@ -52,14 +52,23 @@ def test_summary_rejects_nonfinite_predictions(tmp_path):
     import benchmark_scaling
 
     for threads in (1, 2):
-        np.savez(tmp_path / f"threads_{threads}.npz", names=["camb"],
-                 full=[1.0, 1.0], spent=[[0.5], [0.5]], calls=[[1], [1]],
-                 datavector=[[np.nan, 1.0], [np.nan, 2.0]])
+        np.savez(
+            tmp_path / f"threads_{threads}.npz",
+            names=["camb"],
+            full=[1.0, 1.0],
+            spent=[[0.5], [0.5]],
+            calls=[[1], [1]],
+            datavector=[[np.nan, 1.0], [np.nan, 2.0]],
+        )
     # SimpleNamespace stands in for the parsed command-line arguments:
     # summary() reads exactly these four attribute names, so this stub
     # and the driver's argparse definition stay in step.
-    arguments = SimpleNamespace(output=tmp_path, threads=[1, 2], tolerance=1.0e-12,
-                                npoints=2)
+    arguments = SimpleNamespace(
+        output=tmp_path,
+        threads=[1, 2],
+        tolerance=1.0e-12,
+        npoints=2,
+    )
     with pytest.raises(ValueError, match="nonfinite data vectors"):
         benchmark_scaling.summary(arguments)
 
@@ -67,17 +76,39 @@ def test_summary_rejects_nonfinite_predictions(tmp_path):
 def test_driver_records_boundaries_recomputation_and_agreement(tmp_path):
     """Two points, one and two threads: every check of the driver passes."""
     result = subprocess.run(
-        args=[sys.executable, "-B", str(PROJECT / "tests/benchmark_scaling.py"),
-              "--yaml", str(PROJECT / "EXAMPLE_EVALUATE3.yaml"),
-              "--output", str(tmp_path), "--threads", "1", "2",
-              "--npoints", "2"],
-        cwd=COCOA, capture_output=True, text=True, check=False, timeout=900,
+        args=[
+            sys.executable,
+            "-B",
+            str(PROJECT / "tests/benchmark_scaling.py"),
+            "--yaml",
+            str(PROJECT / "EXAMPLE_EVALUATE3.yaml"),
+            "--output",
+            str(tmp_path),
+            "--threads",
+            "1",
+            "2",
+            "--npoints",
+            "2",
+        ],
+        cwd=COCOA,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=900,
     )
     assert 0 == result.returncode, result.stdout + result.stderr
 
     summary = json.loads((tmp_path / "summary.json").read_text())
-    assert {"camb", "camb.transfers", "bihalofit"} <= set(summary["components"])
-    assert set(summary["boundaries"]) == {"full", "camb", "other"}
+    assert {
+        "camb",
+        "camb.transfers",
+        "bihalofit",
+    } <= set(summary["components"])
+    assert set(summary["boundaries"]) == {
+        "full",
+        "camb",
+        "other",
+    }
     for threads in ("1", "2"):
         difference = summary["max_relative_difference_to_first_thread_count"][threads]
         assert difference <= 1.0e-12, f"{threads} threads: difference {difference}"
@@ -85,5 +116,8 @@ def test_driver_records_boundaries_recomputation_and_agreement(tmp_path):
         with np.load(tmp_path / f"threads_{threads}.npz") as record:
             assert np.all(1 == record["calls"])
             assert not np.array_equal(record["datavector"][0], record["datavector"][1])
-            np.testing.assert_allclose(np.sum(record["spent"], axis=1),
-                                       record["full"], rtol=0.02)
+            np.testing.assert_allclose(
+                np.sum(record["spent"], axis=1),
+                record["full"],
+                rtol=0.02,
+            )

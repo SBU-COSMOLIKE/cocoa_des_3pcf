@@ -44,7 +44,8 @@ import yaml
 HARNESS_NAME = "des_3pcf_cocoa_test_utils"
 if HARNESS_NAME not in sys.modules:
     harness_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+        os.path.dirname(os.path.abspath(__file__)),
+        "cocoa_test_utils.py",
     )
     harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
     sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
@@ -118,7 +119,13 @@ class BackgroundObserver:
     it does not replace executable functions or modify the extension.
     """
 
-    def __init__(self, *, compiled, library, command):
+    def __init__(
+        self,
+        *,
+        compiled,  # the already imported project extension
+        library,  # temporary observer library built from OBSERVER_SOURCE
+        command,  # exact compiler command, retained for reproduction
+    ):
         """Retain libraries and source identities for the test report.
 
         Arguments:
@@ -175,8 +182,11 @@ class BackgroundObserver:
         # A C function has positional arguments. The compiler, rather than
         # Python, interprets the returned public-struct pointer.
         status = self.copy(
-            self.refresh(), count, redshift.ctypes.data_as(pointer),
-            distance.ctypes.data_as(pointer), jacobian.ctypes.data_as(pointer),
+            self.refresh(),
+            count,
+            redshift.ctypes.data_as(pointer),
+            distance.ctypes.data_as(pointer),
+            jacobian.ctypes.data_as(pointer),
         )
         reasons = {
             1: "missing input or output pointer",
@@ -188,11 +198,18 @@ class BackgroundObserver:
             f"(status={status}, expected nodes={count}). Check the installed "
             "tables and that the extension was built from these public headers."
         )
-        return redshift, distance, jacobian
+        return (
+            redshift,
+            distance,
+            jacobian,
+        )
 
 
 @pytest.fixture(scope="module")
-def background_observer(compiled, tmp_path_factory):
+def background_observer(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    tmp_path_factory,  # allocator for a temporary directory shared by this test group
+):
     """Compile the read-only observer in pytest's temporary directory.
 
     The helper needs a C compiler and the public project headers, but no
@@ -204,7 +221,7 @@ def background_observer(compiled, tmp_path_factory):
     if not command or shutil.which(cmd=command[0]) is None:
         raise FileNotFoundError(
             f"C compiler {compiler!r} is unavailable; set C_COMPILER to an installed "
-            "compiler before running the analytic bridge test."
+            "compiler before running the analytic bridge test.",
         )
     header = CORE / "cosmolike/3pcf/threepcf_core_bridge.h"
     if not header.is_file():
@@ -229,8 +246,17 @@ def background_observer(compiled, tmp_path_factory):
         "-o",
         str(library),
     ])
-    subprocess.run(args=command, check=True, capture_output=True, text=True)
-    return BackgroundObserver(compiled=compiled, library=library, command=command)
+    subprocess.run(
+        args=command,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return BackgroundObserver(
+        compiled=compiled,
+        library=library,
+        command=command,
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -240,8 +266,15 @@ def clear_bridge_after_test(compiled):
     compiled.core.initial_setup()
 
 
-def analytic_inputs(*, count, maximum=2.0, curvature=CURVATURE,
-                    source_count=801, kernel_count=401, los_count=129):
+def analytic_inputs(
+    *,
+    count,  # number of background redshift samples
+    maximum=2.0,  # upper redshift of the background table
+    curvature=CURVATURE,  # q in chi=L*z/(1+q*z); zero gives an exactly linear distance
+    source_count=801,  # number of samples along the source redshift axis
+    kernel_count=401,  # number of samples for the source kernel
+    los_count=129,  # number of line-of-sight quadrature points
+):
     """Sample analytic inputs while keeping source/LOS grids independent.
 
     Arguments:
@@ -257,12 +290,24 @@ def analytic_inputs(*, count, maximum=2.0, curvature=CURVATURE,
     unchanged when the background grid is refined. P and D are positive
     toy functions used solely to give the IA kernels a finite projection.
     """
-    redshift = np.linspace(start=0.0, stop=maximum, num=count)
-    wave = np.geomspace(start=1.0e-5, stop=1.0e3, num=96)
+    redshift = np.linspace(
+        start=0.0,
+        stop=maximum,
+        num=count,
+    )
+    wave = np.geomspace(
+        start=1.0e-5,
+        stop=1.0e3,
+        num=96,
+    )
     linear = 2.0e4 * wave / (1.0 + (wave / 0.15)**2)**1.8
     growth = 1.0 / (1.0 + redshift)
     nonlinear0 = linear * (1.0 + (wave / 0.4)**2)**0.2
-    source_z = np.linspace(start=0.0, stop=maximum, num=source_count)
+    source_z = np.linspace(
+        start=0.0,
+        stop=maximum,
+        num=source_count,
+    )
     density = 30.0 * source_z**2 * (maximum - source_z)**2 / maximum**5
     return {
         "k": wave,
@@ -280,7 +325,11 @@ def analytic_inputs(*, count, maximum=2.0, curvature=CURVATURE,
         "wa": 0.0,
         "ns": 0.965,
         "sigma8": 0.8,
-        "los_z": np.linspace(start=0.005, stop=maximum, num=los_count),
+        "los_z": np.linspace(
+            start=0.005,
+            stop=maximum,
+            num=los_count,
+        ),
         "kernel_nz": kernel_count,
         "source_readers": False,
         "table_boost": 8,
@@ -298,7 +347,10 @@ def bridge_parameters(*, inputs):
     }
 
 
-def background_baseline(compiled, inputs):
+def background_baseline(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    inputs,  # background, power and source arrays for this comparison
+):
     """Supply a physical B so the Jacobian test retains its radial weights.
 
     A constant B overweights the observer endpoint and defines a different
@@ -308,19 +360,49 @@ def background_baseline(compiled, inputs):
     from theory.bihalofit.model import BiHalofitProducer, bispectrum_axes
 
     snapshot = compiled.core.variance_snapshot(
-        z=np.linspace(start=0.0, stop=inputs["z"][-1], num=33),
+        z=np.linspace(
+            start=0.0,
+            stop=inputs["z"][-1],
+            num=33,
+        ),
     )
-    fit = {name: snapshot[name] for name in ("z", "rnl", "neff", "sigma8")}
+    fit = {
+        name: snapshot[name]
+        for name in (
+            "z",
+            "rnl",
+            "neff",
+            "sigma8",
+        )
+    }
     tables = dict(inputs)
     tables["omega_m_z"] = np.full(inputs["z"].shape, 0.3)
-    producer = BiHalofitProducer(**bispectrum_axes(
-        zmax=inputs["z"][-1], counts=(9, 65, 33, 17),
-    ))
-    return dict(producer.prepare(tables=tables, variance=fit,
-                                 source_readers=True)["native"])
+    producer = BiHalofitProducer(
+        **bispectrum_axes(
+            zmax=inputs["z"][-1],
+            counts=(
+                9,
+                65,
+                33,
+                17,
+            ),
+        ),
+    )
+    return dict(
+        producer.prepare(
+            tables=tables,
+            variance=fit,
+            source_readers=True,
+        )["native"],
+    )
 
 
-def install_background(*, compiled, inputs, construct_model=True):
+def install_background(
+    *,
+    compiled,  # extension whose global core state is reset here
+    inputs,  # analytic_inputs output; its exact dz/dchi is not installed
+    construct_model=True,  # false reserves the first refresh for the C observer
+):
     """Build the bridge model using public setters and ordinary h units.
 
     Arguments:
@@ -342,10 +424,13 @@ def install_background(*, compiled, inputs, construct_model=True):
     logwave = np.log10(inputs["k"])
     linear = inputs["growth"][:, None]**2 * inputs["p_linear0"][None, :]
     core.set_linear_power_spectrum(
-        log10k=logwave, z=inputs["z"], lnP=np.log(linear).ravel(order="F"),
+        log10k=logwave,
+        z=inputs["z"],
+        lnP=np.log(linear).ravel(order="F"),
     )
     core.set_non_linear_power_spectrum(
-        log10k=logwave, z=inputs["z"],
+        log10k=logwave,
+        z=inputs["z"],
         lnP=np.log(inputs["p_nonlinear"]).ravel(order="F"),
     )
     core.set_distances(z=inputs["z"], chi=inputs["chi"])
@@ -353,13 +438,21 @@ def install_background(*, compiled, inputs, construct_model=True):
     core.set_sources(source_z=inputs["source_z"], sources=inputs["sources"])
     core.set_los(z=inputs["los_z"])
     core.set_resolution(
-        kernel_nz=inputs["kernel_nz"], source_readers=inputs["source_readers"],
-        table_boost=inputs["table_boost"], fit_nz=inputs["fit_nz"],
+        kernel_nz=inputs["kernel_nz"],
+        source_readers=inputs["source_readers"],
+        table_boost=inputs["table_boost"],
+        fit_nz=inputs["fit_nz"],
     )
-    core.set_scalars(ns=0.965, sigma8=0.8, w0=-1.0, wa=0.0)
+    core.set_scalars(
+        ns=0.965,
+        sigma8=0.8,
+        w0=-1.0,
+        wa=0.0,
+    )
     core.set_baseline_bispectrum(
         baseline=background_baseline(compiled=compiled, inputs=inputs),
-        omega_m_z=np.full(inputs["z"].shape, 0.3), sigma8=0.8,
+        omega_m_z=np.full(inputs["z"].shape, 0.3),
+        sigma8=0.8,
     )
     if construct_model:
         return core.model_from_core()
@@ -369,11 +462,31 @@ def install_background(*, compiled, inputs, construct_model=True):
 def observable_inputs():
     """Return every query array and IA control for the saved input record."""
     return {
-        "ell": np.array([50.0, 200.0, 800.0]),
+        "ell": np.array([
+            50.0,
+            200.0,
+            800.0,
+        ]),
         "pair": np.array([0, 0], dtype=np.int32),
-        "sides": np.array([[80.0, 120.0, 150.0], [200.0, 300.0, 400.0]]),
-        "triplet": np.array([0, 0, 0], dtype=np.int32),
-        "nla_amplitudes": np.array([0.0, 2.0, -2.0]),
+        "sides": np.array([[
+            80.0,
+            120.0,
+            150.0,
+        ], [
+            200.0,
+            300.0,
+            400.0,
+        ]]),
+        "triplet": np.array([
+            0,
+            0,
+            0,
+        ], dtype=np.int32),
+        "nla_amplitudes": np.array([
+            0.0,
+            2.0,
+            -2.0,
+        ]),
         "placement_amplitude": 2.0,
         "placement_operator": 1,
         "placement_masks": np.array([4, 7], dtype=np.int32),
@@ -385,7 +498,11 @@ def observable_inputs():
     }
 
 
-def freeze_case(*, path, inputs):
+def freeze_case(
+    *,
+    path,  # archive receiving the numerical inputs for the isolated run
+    inputs,  # background, power and source arrays for this comparison
+):
     """Save and reload every physical input and query before either model runs.
 
     Returns:
@@ -398,7 +515,11 @@ def freeze_case(*, path, inputs):
         "query": observable_inputs(),
         "bridge": bridge_parameters(inputs=inputs),
     }
-    restored = u.pin_inputs(path=path, dictionaries=dictionaries, numpy=np)
+    restored = u.pin_inputs(
+        path=path,
+        dictionaries=dictionaries,
+        numpy=np,
+    )
     record = {
         "file": str(path),
         "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
@@ -406,10 +527,18 @@ def freeze_case(*, path, inputs):
         "query_fields": sorted(restored["query"]),
         "bridge_scalars": restored["bridge"],
     }
-    return restored["physical"], restored["query"], record
+    return (
+        restored["physical"],
+        restored["query"],
+        record,
+    )
 
 
-def ia_observables(*, model, query):
+def ia_observables(
+    *,
+    model,  # one owned physical model on the fixed source/LOS grids
+    query,  # reloaded output of observable_inputs, including all IA controls
+):
     """Evaluate small II, GGI, III and quadratic-TATT projections.
 
     Arguments:
@@ -427,9 +556,21 @@ def ia_observables(*, model, query):
     ell = query["ell"]
     pair = query["pair"]
     amplitudes = query["nla_amplitudes"]
-    gg = model.nla_power(ell=ell, bins=pair, parameters={"a1": amplitudes[0]})
-    plus = model.nla_power(ell=ell, bins=pair, parameters={"a1": amplitudes[1]})
-    minus = model.nla_power(ell=ell, bins=pair, parameters={"a1": amplitudes[2]})
+    gg = model.nla_power(
+        ell=ell,
+        bins=pair,
+        parameters={"a1": amplitudes[0]},
+    )
+    plus = model.nla_power(
+        ell=ell,
+        bins=pair,
+        parameters={"a1": amplitudes[1]},
+    )
+    minus = model.nla_power(
+        ell=ell,
+        bins=pair,
+        parameters={"a1": amplitudes[2]},
+    )
     result = {
         "gg": gg,
         "ii": 0.5 * (plus + minus) - gg,
@@ -444,7 +585,9 @@ def ia_observables(*, model, query):
             "intrinsic_legs": int(legs),
         }
         result[name] = model.projected(
-            sides=sides, bins=triplet, parameters=parameters,
+            sides=sides,
+            bins=triplet,
+            parameters=parameters,
         )
     parameters = {
         "a1": query["tatt_a1"],
@@ -454,12 +597,20 @@ def ia_observables(*, model, query):
         "power_mode": query["tatt_power_mode"],
     }
     result["quadratic_tatt"] = model.projected(
-        sides=sides, bins=triplet, parameters=parameters, component=2,
+        sides=sides,
+        bins=triplet,
+        parameters=parameters,
+        component=2,
     )
     return result
 
 
-def compare_ia(*, compiled, inputs, query):
+def compare_ia(
+    *,
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    inputs,  # background, power and source arrays for this comparison
+    query,  # projection query shared by the alignment comparisons
+):
     """Compare matched models; only one receives the analytic Jacobian.
 
     Returns:
@@ -475,12 +626,23 @@ def compare_ia(*, compiled, inputs, query):
     # Match smoothing explicitly so this comparison isolates the distance
     # derivative, rather than comparing two variance prescriptions.
     snapshot = compiled.core.variance_snapshot(
-        z=np.linspace(start=0.0, stop=inputs["z"][-1], num=33))
+        z=np.linspace(
+            start=0.0,
+            stop=inputs["z"][-1],
+            num=33,
+        ),
+    )
     fit = {}
-    for name in ("z", "rnl", "neff", "sigma8"):
+    for name in (
+        "z",
+        "rnl",
+        "neff",
+        "sigma8",
+    ):
         fit[name] = snapshot[name]
     direct = compiled.production.PhysicsModel(
-        **inputs, baseline=background_baseline(compiled=compiled, inputs=inputs),
+        **inputs,
+        baseline=background_baseline(compiled=compiled, inputs=inputs),
         omega_m_z=np.full(inputs["z"].shape, 0.3),
     )
     actual = ia_observables(model=bridged, query=query)
@@ -499,7 +661,12 @@ def compare_ia(*, compiled, inputs, query):
     return result
 
 
-def save_record(*, path, identity, measurements):
+def save_record(
+    *,
+    path,  # destination for the JSON measurement record
+    identity,  # identifying information for the native binary and its headers
+    measurements,  # numerical measurements associated with that identity
+):
     """Save finite JSON measurements with their binary/header identities."""
     record = {
         "scope": "analytic toy geometry; no bound on DES survey IA errors",
@@ -507,33 +674,67 @@ def save_record(*, path, identity, measurements):
         "identity": identity,
         "measurements": measurements,
     }
-    path.write_text(json.dumps(record, indent=2, allow_nan=False) + "\n")
+    path.write_text(json.dumps(
+        record,
+        indent=2,
+        allow_nan=False,
+    ) + "\n")
 
 
-def test_linear_distance_has_exact_inverse_units(compiled, background_observer,
-                                               tmp_path):
+def test_linear_distance_has_exact_inverse_units(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    background_observer,  # executable for fresh-process background queries
+    tmp_path,  # temporary directory owned by this test
+):
     """A linear distance checks absolute scale, including both endpoints."""
     inputs = analytic_inputs(count=41, curvature=0.0)
-    inputs, query, pinned = freeze_case(path=tmp_path / "linear_inputs.npz",
+    (
+        inputs,
+        query,
+        pinned,
+    ) = freeze_case(path=tmp_path / "linear_inputs.npz",
                                        inputs=inputs)
-    install_background(compiled=compiled, inputs=inputs, construct_model=False)
-    redshift, distance, jacobian = background_observer.read(count=41)
+    install_background(
+        compiled=compiled,
+        inputs=inputs,
+        construct_model=False,
+    )
+    (
+        redshift,
+        distance,
+        jacobian,
+    ) = background_observer.read(count=41)
     compiled.core.initial_setup()
     np.testing.assert_array_equal(x=redshift, y=inputs["z"])
     np.testing.assert_array_equal(x=distance, y=inputs["chi"])
-    np.testing.assert_allclose(actual=jacobian, desired=1.0 / DISTANCE_SCALE,
-                               rtol=2.0e-12, atol=0.0)
+    np.testing.assert_allclose(
+        actual=jacobian,
+        desired=1.0 / DISTANCE_SCALE,
+        rtol=2.0e-12,
+        atol=0.0,
+    )
     # The bridge has already been reset. These independent NumPy arrays
     # therefore cannot accidentally keep reading its released scratch space.
-    observables = compare_ia(compiled=compiled, inputs=inputs, query=query)
+    observables = compare_ia(
+        compiled=compiled,
+        inputs=inputs,
+        query=query,
+    )
     measurements = {"inputs": pinned, "observables": observables}
-    save_record(path=tmp_path / "linear.json", identity=background_observer.identity,
-                measurements=measurements)
+    save_record(
+        path=tmp_path / "linear.json",
+        identity=background_observer.identity,
+        measurements=measurements,
+    )
     for values in observables.values():
         assert values["relative_error"] < 3.0e-11
 
 
-def test_curved_distance_derivative_refines(compiled, background_observer, tmp_path):
+def test_curved_distance_derivative_refines(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    background_observer,  # executable for fresh-process background queries
+    tmp_path,  # temporary directory owned by this test
+):
     """Interior errors decrease quadratically; the observer is only first order.
 
     The last endpoint uses the core's continued derivative rather than the
@@ -541,27 +742,50 @@ def test_curved_distance_derivative_refines(compiled, background_observer, tmp_p
     nodes into one maximum would hide interior convergence behind z=0.
     """
     measurements = []
-    for count in (41, 81, 161, 321):
+    for count in (
+        41,
+        81,
+        161,
+        321,
+    ):
         inputs = analytic_inputs(count=count)
-        inputs, unused_query, pinned = freeze_case(
-            path=tmp_path / f"jacobian_inputs_{count}.npz", inputs=inputs,
+        (
+            inputs,
+            unused_query,
+            pinned,
+        ) = freeze_case(
+            path=tmp_path / f"jacobian_inputs_{count}.npz",
+            inputs=inputs,
         )
-        install_background(compiled=compiled, inputs=inputs, construct_model=False)
-        redshift, distance, jacobian = background_observer.read(count=count)
+        install_background(
+            compiled=compiled,
+            inputs=inputs,
+            construct_model=False,
+        )
+        (
+            redshift,
+            distance,
+            jacobian,
+        ) = background_observer.read(count=count)
         compiled.core.initial_setup()
         np.testing.assert_array_equal(x=redshift, y=inputs["z"])
         np.testing.assert_array_equal(x=distance, y=inputs["chi"])
         exact = (1.0 + CURVATURE * redshift)**2 / DISTANCE_SCALE
         relative = np.abs(jacobian / exact - 1.0)
-        measurements.append({
-            "inputs": pinned,
-            "background_count": count,
-            "interior_maximum": float(np.max(relative[1:-1])),
-            "observer": float(relative[0]),
-            "upper_endpoint": float(relative[-1]),
-        })
-    save_record(path=tmp_path / "jacobian.json", identity=background_observer.identity,
-                measurements=measurements)
+        measurements.append(
+            {
+                "inputs": pinned,
+                "background_count": count,
+                "interior_maximum": float(np.max(relative[1:-1])),
+                "observer": float(relative[0]),
+                "upper_endpoint": float(relative[-1]),
+            },
+        )
+    save_record(
+        path=tmp_path / "jacobian.json",
+        identity=background_observer.identity,
+        measurements=measurements,
+    )
     # Doubling the node count must shrink a second-order interior error
     # by 4; 0.3 leaves room for finite-grid departure. The observer
     # endpoint uses a first-order one-sided stencil, so its factor is 2
@@ -574,23 +798,50 @@ def test_curved_distance_derivative_refines(compiled, background_observer, tmp_p
     assert measurements[-1]["upper_endpoint"] < 1.0e-5
 
 
-def test_ia_projection_refines_with_the_background(compiled, background_observer,
-                                                 tmp_path):
+def test_ia_projection_refines_with_the_background(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    background_observer,  # executable for fresh-process background queries
+    tmp_path,  # temporary directory owned by this test
+):
     """Fixed source and LOS grids isolate the Jacobian's IA effect."""
     measurements = []
-    for count in (41, 81, 161, 321):
+    for count in (
+        41,
+        81,
+        161,
+        321,
+    ):
         inputs = analytic_inputs(count=count)
-        inputs, query, pinned = freeze_case(
-            path=tmp_path / f"ia_inputs_{count}.npz", inputs=inputs,
+        (
+            inputs,
+            query,
+            pinned,
+        ) = freeze_case(
+            path=tmp_path / f"ia_inputs_{count}.npz",
+            inputs=inputs,
         )
-        measurements.append({
-            "inputs": pinned,
-            "background_count": count,
-            "observables": compare_ia(compiled=compiled, inputs=inputs, query=query),
-        })
-    save_record(path=tmp_path / "ia_refinement.json",
-                identity=background_observer.identity, measurements=measurements)
-    for name in ("ii", "ggi", "iii", "quadratic_tatt"):
+        measurements.append(
+            {
+                "inputs": pinned,
+                "background_count": count,
+                "observables": compare_ia(
+                    compiled=compiled,
+                    inputs=inputs,
+                    query=query,
+                ),
+            },
+        )
+    save_record(
+        path=tmp_path / "ia_refinement.json",
+        identity=background_observer.identity,
+        measurements=measurements,
+    )
+    for name in (
+        "ii",
+        "ggi",
+        "iii",
+        "quadratic_tatt",
+    ):
         errors = []
         for measurement in measurements:
             errors.append(measurement["observables"][name]["relative_error"])
@@ -605,8 +856,11 @@ def test_ia_projection_refines_with_the_background(compiled, background_observer
         assert errors[-1] < 5.0e-6, (name, errors)
 
 
-def test_production_like_background_sampling(compiled, background_observer,
-                                             tmp_path):
+def test_production_like_background_sampling(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    background_observer,  # executable for fresh-process background queries
+    tmp_path,  # temporary directory owned by this test
+):
     """Quantify the likelihood's background sampling on the analytic toy.
 
     The counts and endpoint come from likelihood/joint_shear.yaml: power_nz
@@ -623,28 +877,54 @@ def test_production_like_background_sampling(compiled, background_observer,
     initial = settings["power_nz"]
     source_count = settings["source_nz"]
     measurements = []
-    for factor in (1, 2, 4):
+    for factor in (
+        1,
+        2,
+        4,
+    ):
         count = factor * (initial - 1) + 1
         inputs = analytic_inputs(
-            count=count, maximum=settings["zmax"], source_count=source_count,
-            kernel_count=settings["kernel_nz"], los_count=settings["los_nz"],
+            count=count,
+            maximum=settings["zmax"],
+            source_count=source_count,
+            kernel_count=settings["kernel_nz"],
+            los_count=settings["los_nz"],
         )
-        inputs, query, pinned = freeze_case(
-            path=tmp_path / f"production_inputs_{count}.npz", inputs=inputs,
+        (
+            inputs,
+            query,
+            pinned,
+        ) = freeze_case(
+            path=tmp_path / f"production_inputs_{count}.npz",
+            inputs=inputs,
         )
-        measurements.append({
-            "inputs": pinned,
-            "configuration": configuration,
-            "background_count": count,
-            "background_upper": settings["zmax"],
-            "source_count": source_count,
-            "kernel_count": settings["kernel_nz"],
-            "los_count": settings["los_nz"],
-            "observables": compare_ia(compiled=compiled, inputs=inputs, query=query),
-        })
-    save_record(path=tmp_path / "production_sampling.json",
-                identity=background_observer.identity, measurements=measurements)
-    for name in ("ii", "ggi", "iii", "quadratic_tatt"):
+        measurements.append(
+            {
+                "inputs": pinned,
+                "configuration": configuration,
+                "background_count": count,
+                "background_upper": settings["zmax"],
+                "source_count": source_count,
+                "kernel_count": settings["kernel_nz"],
+                "los_count": settings["los_nz"],
+                "observables": compare_ia(
+                    compiled=compiled,
+                    inputs=inputs,
+                    query=query,
+                ),
+            },
+        )
+    save_record(
+        path=tmp_path / "production_sampling.json",
+        identity=background_observer.identity,
+        measurements=measurements,
+    )
+    for name in (
+        "ii",
+        "ggi",
+        "iii",
+        "quadratic_tatt",
+    ):
         coarse = measurements[0]["observables"][name]["relative_error"]
         fine = measurements[-1]["observables"][name]["relative_error"]
         # The coarse relative errors measured when these bounds were set

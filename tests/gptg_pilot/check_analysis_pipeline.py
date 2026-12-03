@@ -60,5 +60,9 @@ DEFINITION_CELLS = ("2b49b53d", "6ced6e3f")
 namespace = {"np": np, "PROJECT": u.PROJECT_DIR}
 for identifier in DEFINITION_CELLS:
     source = u.notebook_cell(filename=NOTEBOOK, identifier=identifier)
-    exec(compile(source, "companion notebook", "exec"), namespace)
+    exec(compile(
+        source,
+        "companion notebook",
+        "exec",
+    ), namespace)
 namespace["check_fixed_block"]()

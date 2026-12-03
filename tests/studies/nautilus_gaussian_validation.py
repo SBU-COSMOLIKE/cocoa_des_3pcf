@@ -19,9 +19,14 @@ import json
 import os
 from pathlib import Path
 
-for variable in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
-                 "VECLIB_MAXIMUM_THREADS", "BLIS_NUM_THREADS",
-                 "NUMEXPR_NUM_THREADS", "OMP_NUM_THREADS"):
+for variable in (
+    "OPENBLAS_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "VECLIB_MAXIMUM_THREADS",
+    "BLIS_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS",
+    "OMP_NUM_THREADS",
+):
     os.environ[variable] = "1"
 
 import numpy as np
@@ -44,22 +49,37 @@ def run(output):
     prior.add_parameter(key="first", dist=(-5.0, 5.0))
     prior.add_parameter(key="second", dist=(-5.0, 5.0))
     settings = {
-        "prior": prior, "likelihood": gaussian_loglike, "pass_dict": False,
-        "n_live": 100, "n_networks": 1, "n_batch": 50, "seed": 23719,
+        "prior": prior,
+        "likelihood": gaussian_loglike,
+        "pass_dict": False,
+        "n_live": 100,
+        "n_networks": 1,
+        "n_batch": 50,
+        "seed": 23719,
         "filepath": checkpoint,
     }
     initial = Sampler(**settings, resume=False)
     initial_converged = initial.run(
-        n_eff=1000, n_like_max=200, discard_exploration=True, verbose=False,
+        n_eff=1000,
+        n_like_max=200,
+        discard_exploration=True,
+        verbose=False,
     )
     first_count = int(initial.n_like)
     assert not initial_converged, "The intended interrupted run already converged."
     resumed = Sampler(**settings, resume=True)
     assert resumed.n_like == first_count
     converged = resumed.run(
-        n_eff=1000, n_like_max=10000, discard_exploration=True, verbose=False,
+        n_eff=1000,
+        n_like_max=10000,
+        discard_exploration=True,
+        verbose=False,
     )
-    points, log_weights, log_likes = resumed.posterior()
+    (
+        points,
+        log_weights,
+        log_likes,
+    ) = resumed.posterior()
     weights = np.exp(log_weights)
     mean = np.sum(weights[:, None] * points, axis=0)
     centered = points - mean
@@ -75,7 +95,8 @@ def run(output):
         "converged": bool(converged),
         "total_evaluations": int(resumed.n_like),
         "effective_samples": float(resumed.n_eff),
-        "mean": mean.tolist(), "covariance": covariance.tolist(),
+        "mean": mean.tolist(),
+        "covariance": covariance.tolist(),
         "expected_variance": float(expected_variance),
         "log_evidence": float(resumed.log_z),
         "expected_log_evidence": float(expected_log_evidence),
@@ -83,7 +104,11 @@ def run(output):
     # These tolerances are fixed before running the seeded experiment. They
     # test units, weights and resume behavior, not exact Monte Carlo equality.
     assert converged
-    np.testing.assert_allclose(actual=np.sum(weights), desired=1.0, atol=1e-12)
+    np.testing.assert_allclose(
+        actual=np.sum(weights),
+        desired=1.0,
+        atol=1e-12,
+    )
     # The true mean is zero; with about 1000 effective samples the Monte
     # Carlo scatter per coordinate is near 1/sqrt(1000), about 0.03, so
     # 0.15 fails a real bias (wrong weights or coordinates), not noise.
@@ -99,13 +124,22 @@ def run(output):
     expected_likes = -0.5 * np.sum(points**2, axis=1) - np.log(2.0 * np.pi)
     np.testing.assert_allclose(actual=log_likes, desired=expected_likes)
     (output / "summary.json").write_text(
-        json.dumps(record, indent=2, allow_nan=False) + "\n", encoding="utf-8",
+        json.dumps(
+            record,
+            indent=2,
+            allow_nan=False,
+        ) + "\n",
+        encoding="utf-8",
     )
     print(json.dumps(record, indent=2), flush=True)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument(
+        "--output",
+        required=True,
+        type=Path,
+    )
     arguments = parser.parse_args()
     run(output=arguments.output)

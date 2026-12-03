@@ -36,11 +36,18 @@ def consume_baseline(_self):
     return 0.0
 
 
-def run(output, threads):
+def run(
+    output,  # destination for the calculation results
+    threads,  # number of threads requested for the calculation
+):
     """Resolve actual requirements and evaluate A, cached A, B, then A again."""
-    for name in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
-                 "VECLIB_MAXIMUM_THREADS", "BLIS_NUM_THREADS",
-                 "NUMEXPR_NUM_THREADS"):
+    for name in (
+        "OPENBLAS_NUM_THREADS",
+        "MKL_NUM_THREADS",
+        "VECLIB_MAXIMUM_THREADS",
+        "BLIS_NUM_THREADS",
+        "NUMEXPR_NUM_THREADS",
+    ):
         os.environ[name] = "1"
     os.environ["OMP_NUM_THREADS"] = str(threads)
     # The test environment allows at most four OpenMP workers
@@ -57,11 +64,31 @@ def run(output, threads):
 
     component = "bihalofit"
     settings = {
-        "baseline_z": np.linspace(start=0.0, stop=1.5, num=4).tolist(),
-        "baseline_logk": np.linspace(start=-4.0, stop=2.0, num=4).tolist(),
-        "baseline_logu": np.linspace(start=-6.0, stop=0.0, num=4).tolist(),
-        "baseline_v": np.linspace(start=0.0, stop=1.0, num=4).tolist(),
-        "power_k": np.geomspace(start=1.0e-5, stop=1.0e3, num=96).tolist(),
+        "baseline_z": np.linspace(
+            start=0.0,
+            stop=1.5,
+            num=4,
+        ).tolist(),
+        "baseline_logk": np.linspace(
+            start=-4.0,
+            stop=2.0,
+            num=4,
+        ).tolist(),
+        "baseline_logu": np.linspace(
+            start=-6.0,
+            stop=0.0,
+            num=4,
+        ).tolist(),
+        "baseline_v": np.linspace(
+            start=0.0,
+            stop=1.0,
+            num=4,
+        ).tolist(),
+        "power_k": np.geomspace(
+            start=1.0e-5,
+            stop=1.0e3,
+            num=96,
+        ).tolist(),
         "fit_nz": 9,
         "table_boost": 2,
         "kmax_boltzmann": 5.0,
@@ -112,8 +139,12 @@ def run(output, threads):
         assert kmax == 5.0, f"BiHalofit requested P(k) to k_max = {kmax}, not 5.0"
         old = None
         first = None
-        for label, amplitude in (("A", 2.1e-9), ("A_cached", 2.1e-9),
-                                  ("B", 2.15e-9), ("A_restored", 2.1e-9)):
+        for label, amplitude in (
+            ("A", 2.1e-9),
+            ("A_cached", 2.1e-9),
+            ("B", 2.15e-9),
+            ("A_restored", 2.1e-9),
+        ):
             loglike = model.loglike(params_values={"As": amplitude},
                                     return_derived=False)
             assert loglike == 0.0, f"{label}: the consumer returned {loglike}"
@@ -124,26 +155,37 @@ def run(output, threads):
                 assert baseline is old, "the cached A evaluation rebuilt the table"
             elif label == "B":
                 assert baseline is not old, "a new A_s reused the cached table"
-                assert not np.array_equal(baseline["native"]["log_bispectrum"],
-                                          old["native"]["log_bispectrum"]), (
+                assert not np.array_equal(
+                    baseline["native"]["log_bispectrum"],
+                    old["native"]["log_bispectrum"],
+                ), (
                     "a new A_s left the bispectrum table unchanged")
             else:
                 np.testing.assert_array_equal(
                     baseline["native"]["log_bispectrum"],
-                    first["native"]["log_bispectrum"])
+                    first["native"]["log_bispectrum"],
+                )
             for name, value in baseline["native"].items():
                 arrays[label + "__" + name] = value
             arrays[label + "__background_z"] = baseline["background_z"]
             arrays[label + "__omega_m_z"] = baseline["background_omega_m_z"]
-            records.append({
-                "label": label,
-                "As": amplitude,
-                "loglike": float(loglike),
-                "baseline": baseline["metadata"],
-            })
+            records.append(
+                {
+                    "label": label,
+                    "As": amplitude,
+                    "loglike": float(loglike),
+                    "baseline": baseline["metadata"],
+                },
+            )
             old = baseline
-        wave, redshift, power = model.theory["camb"].get_Pk_grid(
-            var_pair=("delta_tot", "delta_tot"), nonlinear=False)
+        (
+            wave,
+            redshift,
+            power,
+        ) = model.theory["camb"].get_Pk_grid(
+            var_pair=("delta_tot", "delta_tot"),
+            nonlinear=False,
+        )
         assert wave[-1] < 10.0, f"CAMB returned P(k) up to k = {wave[-1]} 1/Mpc"
         arrays["physical_power_k"] = wave
         arrays["physical_power_z"] = redshift
@@ -169,13 +211,27 @@ def run(output, threads):
         "evaluations": records,
     }
     (output / "report.json").write_text(
-        json.dumps(report, indent=2, allow_nan=False) + "\n")
+        json.dumps(
+            report,
+            indent=2,
+            allow_nan=False,
+        ) + "\n",
+    )
     print("Actual Cobaya/CAMB/BiHalofit A/A/B/A provider check passed.")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--threads", type=int, choices=range(1, 5), default=1)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        required=True,
+    )
+    parser.add_argument(
+        "--threads",
+        type=int,
+        choices=range(1, 5),
+        default=1,
+    )
     options = parser.parse_args()
     run(output=options.output, threads=options.threads)

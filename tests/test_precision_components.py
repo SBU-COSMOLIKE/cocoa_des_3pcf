@@ -34,19 +34,51 @@ from cosmolike_notebook_utils.covariance.precision import precision_expansion
 
 def component_example():
     """Return positive 3D known/model/true components with different modes."""
-    known = np.diag([1.8, 1.4, 1.1])
+    known = np.diag([
+        1.8,
+        1.4,
+        1.1,
+    ])
     factor = np.array([
-        [0.6, 0.0, 0.0],
-        [0.2, 0.7, 0.0],
-        [-0.1, 0.3, 0.5],
+        [
+            0.6,
+            0.0,
+            0.0,
+        ],
+        [
+            0.2,
+            0.7,
+            0.0,
+        ],
+        [
+            -0.1,
+            0.3,
+            0.5,
+        ],
     ])
     component = factor @ factor.T
     baseline = np.array([
-        [0.5, 0.06, -0.02],
-        [0.06, 0.6, 0.04],
-        [-0.02, 0.04, 0.4],
+        [
+            0.5,
+            0.06,
+            -0.02,
+        ],
+        [
+            0.06,
+            0.6,
+            0.04,
+        ],
+        [
+            -0.02,
+            0.04,
+            0.4,
+        ],
     ])
-    return known, baseline, component
+    return (
+        known,
+        baseline,
+        component,
+    )
 
 
 def test_component_pme_reduces_to_whole_covariance_estimator():
@@ -56,17 +88,32 @@ def test_component_pme_reduces_to_whole_covariance_estimator():
     known-component expansion must give exactly the existing
     whole-covariance polynomial of precision_expansion.
     """
-    known, baseline, component = component_example()
+    (
+        known,
+        baseline,
+        component,
+    ) = component_example()
     model = known + baseline
     for order in (1, 2):
         actual, _ = component_precision_expansion(
-            analytic=model, component_model=model, component_sample=component,
-            independent_count=7, order=order,
+            analytic=model,
+            component_model=model,
+            component_sample=component,
+            independent_count=7,
+            order=order,
         )
         expected, _ = precision_expansion(
-            analytic=model, sample=component, independent_count=7, order=order,
+            analytic=model,
+            sample=component,
+            independent_count=7,
+            order=order,
         )
-        np.testing.assert_allclose(actual, expected, rtol=2.0e-14, atol=1.0e-15)
+        np.testing.assert_allclose(
+            actual,
+            expected,
+            rtol=2.0e-14,
+            atol=1.0e-15,
+        )
 
 
 def test_component_pme_noncommuting_cross_products_and_infinite_sample_limit():
@@ -78,7 +125,11 @@ def test_component_pme_noncommuting_cross_products_and_infinite_sample_limit():
     would be caught. The huge-count case must approach the
     infinite-sample limit, where the Wishart bias term vanishes.
     """
-    known, baseline, component = component_example()
+    (
+        known,
+        baseline,
+        component,
+    ) = component_example()
     model = known + baseline
     inverse = np.linalg.inv(model)
     assert not np.allclose(component @ inverse @ baseline,
@@ -94,20 +145,36 @@ def test_component_pme_noncommuting_cross_products_and_infinite_sample_limit():
         expected -= inverse @ baseline @ inverse @ component @ inverse
         expected += inverse @ correction @ inverse
         actual, _ = component_precision_expansion(
-            analytic=model, component_model=baseline,
-            component_sample=component, independent_count=count,
+            analytic=model,
+            component_model=baseline,
+            component_sample=component,
+            independent_count=count,
         )
-        np.testing.assert_allclose(actual, expected, rtol=2.0e-14, atol=1.0e-15)
+        np.testing.assert_allclose(
+            actual,
+            expected,
+            rtol=2.0e-14,
+            atol=1.0e-15,
+        )
     residual = component - baseline
     limit = inverse - inverse @ residual @ inverse
     limit += inverse @ residual @ inverse @ residual @ inverse
-    np.testing.assert_allclose(actual, limit, rtol=2.0e-12, atol=1.0e-13)
+    np.testing.assert_allclose(
+        actual,
+        limit,
+        rtol=2.0e-12,
+        atol=1.0e-13,
+    )
     assert not np.allclose(limit, np.linalg.inv(known + component))
 
 
 def test_gaussian_component_ensemble_targets_truncation_not_exact_inverse():
     """Small groups test the Wishart bias subtraction in expectation."""
-    known, baseline, component = component_example()
+    (
+        known,
+        baseline,
+        component,
+    ) = component_example()
     model = known + baseline
     inverse = np.linalg.inv(model)
     residual = component - baseline
@@ -119,21 +186,37 @@ def test_gaussian_component_ensemble_targets_truncation_not_exact_inverse():
     # singular. The mean-of-estimates test never inverts those covariances.
     for repeat in range(2400):
         draws = rng.multivariate_normal(
-            mean=np.zeros(3), cov=component, size=3,
+            mean=np.zeros(3),
+            cov=component,
+            size=3,
         )
-        measured = np.cov(draws, rowvar=False, ddof=1)
+        measured = np.cov(
+            draws,
+            rowvar=False,
+            ddof=1,
+        )
         precision, _ = component_precision_expansion(
-            analytic=model, component_model=baseline,
-            component_sample=measured, independent_count=3,
+            analytic=model,
+            component_model=baseline,
+            component_sample=measured,
+            independent_count=3,
         )
         estimates.append(precision)
     estimates = np.asarray(estimates)
-    error = np.std(estimates, axis=0, ddof=1) / np.sqrt(len(estimates))
+    error = np.std(
+        estimates,
+        axis=0,
+        ddof=1,
+    ) / np.sqrt(len(estimates))
     difference = np.abs(np.mean(estimates, axis=0) - target)
     assert np.all(difference < 6.0 * error)
 
 
-@pytest.mark.parametrize("component", ["known", "modeled", "sample"])
+@pytest.mark.parametrize("component", [
+    "known",
+    "modeled",
+    "sample",
+])
 def test_component_pme_refuses_indefinite_components(component):
     """A cross block with zero variance cannot serve as a covariance B."""
     model = np.eye(2)
@@ -147,6 +230,8 @@ def test_component_pme_refuses_indefinite_components(component):
         sample = np.array([[0.0, 0.2], [0.2, 0.0]])
     with pytest.raises(ValueError, match="positive semidefinite"):
         component_precision_expansion(
-            analytic=model, component_model=baseline,
-            component_sample=sample, independent_count=5,
+            analytic=model,
+            component_model=baseline,
+            component_sample=sample,
+            independent_count=5,
         )

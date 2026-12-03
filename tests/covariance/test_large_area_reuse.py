@@ -46,17 +46,30 @@ def model(compiled):
 @pytest.mark.parametrize("adapter_name", ["production", "notebook"])
 @pytest.mark.parametrize("selection", ["joint", "quadratic"])
 def test_large_area_profile_lookup_settings_are_irrelevant(
-    compiled, model, adapter_name, selection
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    model,  # prepared physical model supplying the requested predictions
+    adapter_name,  # name of the production or notebook interface to exercise
+    selection,  # subset of survey observables to retain in the calculation
 ):
     """Changing an unused profile reader leaves every covariance term exact."""
     adapter = getattr(compiled, adapter_name)
     inputs = u.covariance_arguments()
     if selection == "quadratic":
-        for name in ("row_kind", "row_fields", "theta", "theta_weight"):
+        for name in (
+            "row_kind",
+            "row_fields",
+            "theta",
+            "theta_weight",
+        ):
             inputs[name] = np.ascontiguousarray(inputs[name][1:])
     expected = adapter.physical_covariance(model=model, inputs=inputs)
     changed = dict(inputs)
-    changed["profile_radius"] = np.asarray([0.0, 1.e-6, 0.01, 0.08])
+    changed["profile_radius"] = np.asarray([
+        0.0,
+        1.e-6,
+        0.01,
+        0.08,
+    ])
     changed["profile_upsample"] = 3
     actual = adapter.physical_covariance(model=model, inputs=changed)
     # view(np.uint64) reinterprets the eight bytes of each float64 as an
@@ -67,7 +80,11 @@ def test_large_area_profile_lookup_settings_are_irrelevant(
 
 
 @pytest.mark.parametrize("adapter_name", ["production", "notebook"])
-def test_large_area_quadratic_offsets_are_irrelevant(compiled, model, adapter_name):
+def test_large_area_quadratic_offsets_are_irrelevant(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    model,  # prepared physical model supplying the requested predictions
+    adapter_name,  # name of the production or notebook interface to exercise
+):
     """Quadratic-only rows need no finite halo-offset Hankel quadrature.
 
     The independent long-mode window integral remains present and unchanged;
@@ -76,12 +93,25 @@ def test_large_area_quadratic_offsets_are_irrelevant(compiled, model, adapter_na
     """
     adapter = getattr(compiled, adapter_name)
     inputs = u.covariance_arguments()
-    for name in ("row_kind", "row_fields", "theta", "theta_weight"):
+    for name in (
+        "row_kind",
+        "row_fields",
+        "theta",
+        "theta_weight",
+    ):
         inputs[name] = np.ascontiguousarray(inputs[name][1:])
     expected = adapter.physical_covariance(model=model, inputs=inputs)
     changed = dict(inputs)
-    changed["radius"] = np.asarray([1.e-7, 1.e-4, 0.02])
-    changed["dr"] = np.asarray([1.e-7, 2.e-4, 0.01])
+    changed["radius"] = np.asarray([
+        1.e-7,
+        1.e-4,
+        0.02,
+    ])
+    changed["dr"] = np.asarray([
+        1.e-7,
+        2.e-4,
+        0.01,
+    ])
     actual = adapter.physical_covariance(model=model, inputs=changed)
     # Bit-for-bit comparison through the integer view, as in the test above.
     for value, reference in zip(actual, expected):

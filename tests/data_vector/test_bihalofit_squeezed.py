@@ -55,16 +55,35 @@ def squeezed_queries():
     """Include soft, nonlinear and large k with resolved nonzero side gaps."""
     sides = []
     coordinates = []
-    for middle in (1.0e-6, 0.1, 1.0e4):
+    for middle in (
+        1.0e-6,
+        0.1,
+        1.0e4,
+    ):
         for ratio in (1.0e-10, 1.0e-11):
-            for gap in (0.3, 0.7, 1.0):
+            for gap in (
+                0.3,
+                0.7,
+                1.0,
+            ):
                 short = middle * ratio
-                sides.append([short, middle, middle + short * gap])
-                coordinates.append([middle, ratio, gap])
+                sides.append([
+                    short,
+                    middle,
+                    middle + short * gap,
+                ])
+                coordinates.append([
+                    middle,
+                    ratio,
+                    gap,
+                ])
     return np.asarray(sides), np.asarray(coordinates)
 
 
-def decimal_tree(sides, powers):
+def decimal_tree(
+    sides,  # side lengths of the triangles to evaluate
+    powers,  # power spectrum evaluated on the three sides of the triangle
+):
     """Return an independent F2 sum and the absolute sizes of its terms.
 
     Decimal.from_float preserves the actual supplied binary input values.
@@ -83,7 +102,27 @@ def decimal_tree(sides, powers):
         total = Decimal(0)
         size = Decimal(0)
         kernels = []
-        for first, second, opposite in ((0, 1, 2), (1, 2, 0), (2, 0, 1)):
+        for (
+            first,
+            second,
+            opposite,
+        ) in (
+            (
+                0,
+                1,
+                2,
+            ),
+            (
+                1,
+                2,
+                0,
+            ),
+            (
+                2,
+                0,
+                1,
+            ),
+        ):
             a = lengths[first]
             b = lengths[second]
             c = lengths[opposite]
@@ -94,10 +133,18 @@ def decimal_tree(sides, powers):
             total += term
             size += abs(term)
             kernels.append(kernel)
-        return float(total), float(size), kernels
+        return (
+            float(total),
+            float(size),
+            kernels,
+        )
 
 
-def propagated_power_error(kernels, actual, reference):
+def propagated_power_error(
+    kernels,  # second-order density kernels multiplying the powers in the cyclic sum
+    actual,  # power spectrum values under test on the triangle sides
+    reference,  # reference powers on the same triangle sides
+):
     """Bound |2 F2 (Pa Pb-Qa Qb)| without subtracting near-equal products."""
     with localcontext() as context:
         context.prec = 80
@@ -108,7 +155,11 @@ def propagated_power_error(kernels, actual, reference):
         for value in reference:
             second_power.append(Decimal.from_float(float(value)))
         bound = Decimal(0)
-        for kernel, pair in zip(kernels, ((0, 1), (1, 2), (2, 0))):
+        for kernel, pair in zip(kernels, (
+            (0, 1),
+            (1, 2),
+            (2, 0),
+        )):
             first, second = pair
             first_error = abs(first_power[first] - second_power[first])
             second_error = abs(first_power[second] - second_power[second])
@@ -120,7 +171,11 @@ def propagated_power_error(kernels, actual, reference):
 
 
 @pytest.mark.parametrize("source_readers", [False, True])
-def test_nonzero_gap_squeezed_conditioning(compiled, tmp_path, source_readers):
+def test_nonzero_gap_squeezed_conditioning(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    tmp_path,  # temporary directory owned by this test
+    source_readers,  # upstream spline readers used for the independent comparison
+):
     """Keep the tight ordinary gate; explain this conditioned stress case."""
     native, supplied = u.comparison_inputs(source_readers=source_readers)
     sides, coordinates = squeezed_queries()
@@ -128,10 +183,18 @@ def test_nonzero_gap_squeezed_conditioning(compiled, tmp_path, source_readers):
     dictionaries = {
         "native": native,
         "supplied": supplied,
-        "query": {"sides": sides, "z": redshift, "coordinates": coordinates},
+        "query": {
+            "sides": sides,
+            "z": redshift,
+            "coordinates": coordinates,
+        },
     }
     path = tmp_path / "frozen_inputs.npz"
-    loaded = u.pin_inputs(path=path, dictionaries=dictionaries, numpy=np)
+    loaded = u.pin_inputs(
+        path=path,
+        dictionaries=dictionaries,
+        numpy=np,
+    )
     native = loaded["native"]
     supplied = loaded["supplied"]
     sides = loaded["query"]["sides"]
@@ -141,12 +204,19 @@ def test_nonzero_gap_squeezed_conditioning(compiled, tmp_path, source_readers):
     # python._linear and python._growth are the model's private readers.
     # Reading them pins the exact interpolated powers this route
     # consumed, which the error propagation below needs.
-    actual_power = np.exp(python._linear.read(
-        coordinates=np.log(sides), endpoint_power=True))
+    actual_power = np.exp(
+        python._linear.read(
+            coordinates=np.log(sides),
+            endpoint_power=True,
+        ),
+    )
     growth = python._growth.read(coordinates=redshift)
     actual_power *= growth[:, None] * growth[:, None]
-    native_power = reference.power(k=sides.ravel(),
-                                   z=np.repeat(redshift, repeats=3), mode=0)
+    native_power = reference.power(
+        k=sides.ravel(),
+        z=np.repeat(redshift, repeats=3),
+        mode=0,
+    )
     native_power = native_power.reshape(sides.shape)
     report = {
         "inputs_npz_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
@@ -159,27 +229,50 @@ def test_nonzero_gap_squeezed_conditioning(compiled, tmp_path, source_readers):
         "tree_roundoff_bounds": [],
     }
     for component in range(4):
-        actual = python.evaluate(k1=sides[:, 0], k2=sides[:, 1],
-                                 k3=sides[:, 2], z=redshift,
-                                 component=component)
-        expected = u.retired_matter(case=f"squeezed_{int(source_readers)}",
-                                   component=component)
+        actual = python.evaluate(
+            k1=sides[:, 0],
+            k2=sides[:, 1],
+            k3=sides[:, 2],
+            z=redshift,
+            component=component,
+        )
+        expected = u.retired_matter(
+            case=f"squeezed_{int(source_readers)}",
+            component=component,
+        )
         assert np.all(np.isfinite(actual))
         assert np.all(np.isfinite(expected))
         if component == 0:
             assert np.all(actual > 0.0)
             assert np.all(expected > 0.0)
         if component == 2:
-            np.testing.assert_allclose(actual, expected, rtol=2.0e-11, atol=0.0)
+            np.testing.assert_allclose(
+                actual,
+                expected,
+                rtol=2.0e-11,
+                atol=0.0,
+            )
         report["relative_errors"][str(component)] = (
             actual / expected - 1.0).tolist()
         if component != 1:
             continue
         for row in range(sides.shape[0]):
-            high_actual, size_actual, kernels = decimal_tree(
-                sides=sides[row], powers=actual_power[row])
-            high_native, size_native, unused = decimal_tree(
-                sides=sides[row], powers=native_power[row])
+            (
+                high_actual,
+                size_actual,
+                kernels,
+            ) = decimal_tree(
+                sides=sides[row],
+                powers=actual_power[row],
+            )
+            (
+                high_native,
+                size_native,
+                unused,
+            ) = decimal_tree(
+                sides=sides[row],
+                powers=native_power[row],
+            )
             # Sixty-four epsilon covers the short floating sequence of
             # products, ratios and additions for three terms. Its scale is
             # the unsubtracted terms, not their much smaller final sum.
@@ -189,10 +282,17 @@ def test_nonzero_gap_squeezed_conditioning(compiled, tmp_path, source_readers):
             assert abs(actual[row] - high_actual) <= bound_actual
             assert abs(expected[row] - high_native) <= bound_native
             power_error = propagated_power_error(
-                kernels=kernels, actual=actual_power[row],
-                reference=native_power[row])
+                kernels=kernels,
+                actual=actual_power[row],
+                reference=native_power[row],
+            )
             bound = power_error + bound_actual + bound_native
             assert abs(actual[row] - expected[row]) <= bound
             report["tree_roundoff_bounds"].append(bound)
     (tmp_path / "comparison.json").write_text(
-        json.dumps(report, indent=2, allow_nan=False) + "\n")
+        json.dumps(
+            report,
+            indent=2,
+            allow_nan=False,
+        ) + "\n",
+    )

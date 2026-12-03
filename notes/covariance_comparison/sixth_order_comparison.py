@@ -42,7 +42,11 @@ def main():
     output = PROJECT / 'chains/covariance_sixth_order'
     output.mkdir(parents=True, exist_ok=True)
     rows = []
-    for order, polynomial in zip((2, 4, 6), polynomials):
+    for order, polynomial in zip((
+        2,
+        4,
+        6,
+    ), polynomials):
         assert np.linalg.eigvalsh(polynomial)[0] > 0.
         precision = inverse.T @ polynomial @ inverse
         corrected = np.linalg.solve(a=precision, b=np.eye(16))
@@ -51,14 +55,16 @@ def main():
         corrected_correlation /= corrected_scale[None, :]
         deviation = corrected_scale / scale - 1.
         relative_precision = sample_factor.T @ precision @ sample_factor
-        rows.append([
-            order,
-            deviation[:8].min(),
-            deviation[:8].max(),
-            np.max(np.abs(corrected_correlation-correlation)),
-            np.linalg.eigvalsh(relative_precision)[0],
-            np.trace(precision @ covariance) / 16.,
-        ])
+        rows.append(
+            [
+                order,
+                deviation[:8].min(),
+                deviation[:8].max(),
+                np.max(np.abs(corrected_correlation-correlation)),
+                np.linalg.eigvalsh(relative_precision)[0],
+                np.trace(precision @ covariance) / 16.,
+            ],
+        )
         np.savetxt(
             fname=output / f'all_covariance_order{order}.txt',
             X=corrected,
@@ -70,7 +76,9 @@ def main():
                 'max_correlation_difference min_relative_precision trace_per_row'),
     )
     print(np.asarray(rows))
-    print('Nominal Gaussian count only; neither independence nor exact truth established.')
+    print(
+        'Nominal Gaussian count only; neither independence nor exact truth established.',
+    )
 
 
 if __name__ == '__main__':

@@ -9,8 +9,14 @@ from theory_inputs import owned_tables
 
 
 def init_two_point(
-    core, nbin, threads=1, interpolation_type=0, accuracy_boost=1.0,
-    integration_accuracy=0, fpt_internal_boost=0.5, ell_internal=192,
+    core,  # compiled interface for the two-point survey calculation
+    nbin,  # number of tomographic source bins
+    threads=1,  # number of threads requested for the calculation
+    interpolation_type=0,  # interpolation rule for the two-point tables
+    accuracy_boost=1.0,  # multiplier of the ordinary two-point sampling density
+    integration_accuracy=0,  # numerical integration setting of the two-point calculation
+    fpt_internal_boost=0.5,  # multiplier on the FAST-PT sampling grid
+    ell_internal=192,  # multipole resolution of the two-point calculation
 ):
     """Set the two-point selectors using the ordinary project interface."""
     core.initial_setup()
@@ -28,20 +34,36 @@ def init_two_point(
     core.init_include_halo_IA(include_halo_IA=0)
     core.init_photoz_histogram_akima(enabled=0, preparation_factor=3)
     core.init_photoz_conventions(
-        interpolation_type=interpolation_type, zmid_convention=1,
+        interpolation_type=interpolation_type,
+        zmid_convention=1,
     )
     core.init_source_sample_size(Ntomo=nbin)
     # One unused lens bin permits the shared pair bookkeeping to be
     # initialized. Only source-source spectra are ever requested here.
     core.init_lens_sample_size(Ntomo=1)
-    core.init_IA(ia_model=1, ia_redshift_evolution=3, ia_code=0)
+    core.init_IA(
+        ia_model=1,
+        ia_redshift_evolution=3,
+        ia_code=0,
+    )
     core.reset_bary_struct()
 
 
 def two_point_spectra(
-    parameters, tables, metadata, ia, ell, bins,
-    core, nbin, threads=1, interpolation_type=0, accuracy_boost=1.0,
-    integration_accuracy=0, fpt_internal_boost=0.5, ell_internal=192,
+    parameters,  # physical parameters supplied to the projected model
+    tables,  # input power, background and source tables for the model
+    metadata,  # cosmological metadata associated with the matter and source tables
+    ia,  # intrinsic-alignment settings for the two-point spectra
+    ell,  # multipoles at which the spectra are read
+    bins,  # (i, j) source-bin pairs, one row per requested spectrum
+    core,  # compiled interface for the two-point survey calculation
+    nbin,  # number of tomographic source bins
+    threads=1,  # OpenMP workers for the core calculation
+    interpolation_type=0,  # interpolation rule for the two-point tables
+    accuracy_boost=1.0,  # multiplier of the ordinary two-point sampling density
+    integration_accuracy=0,  # numerical integration setting of the two-point calculation
+    fpt_internal_boost=0.5,  # multiplier on the FAST-PT sampling grid
+    ell_internal=192,  # multipole resolution of the two-point calculation
 ):
     """Supply cosmology and nuisance arrays to the ordinary two-point core.
 
@@ -81,7 +103,7 @@ def two_point_spectra(
     if metadata.get("paired_feedback_amplitude", 0.0) != amplitude:
         raise ValueError(
             "Two-point nonlinear P and IA dictionary name different "
-            "paired_feedback_amplitude values; prepare matching tables."
+            "paired_feedback_amplitude values; prepare matching tables.",
         )
     if "p_linear" not in checked:
         raise ValueError(
@@ -110,17 +132,30 @@ def two_point_spectra(
     # The ordinary midpoint reader reconstructs uniform coordinates
     # from the endpoint spacing. Refuse an irregular independent axis
     # instead of silently passing coordinates that reader would move.
-    uniform = np.linspace(start=source_z[0], stop=source_z[-1],
-                          num=source_z.size)
+    uniform = np.linspace(
+        start=source_z[0],
+        stop=source_z[-1],
+        num=source_z.size,
+    )
     tolerance = 32.0 * np.finfo(float).eps * source_z[-1]
-    if not np.allclose(source_z, uniform, rtol=0.0, atol=tolerance):
+    if not np.allclose(
+        source_z,
+        uniform,
+        rtol=0.0,
+        atol=tolerance,
+    ):
         raise ValueError("The two-point bridge requires a uniform source_z grid.")
     source_table = np.column_stack((source_z, checked["sources"].T))
     lens_table = source_table[:, :2].copy()
     init_two_point(
-        core=core, nbin=nbin, threads=threads, interpolation_type=interpolation_type,
-        accuracy_boost=accuracy_boost, integration_accuracy=integration_accuracy,
-        fpt_internal_boost=fpt_internal_boost, ell_internal=ell_internal,
+        core=core,
+        nbin=nbin,
+        threads=threads,
+        interpolation_type=interpolation_type,
+        accuracy_boost=accuracy_boost,
+        integration_accuracy=integration_accuracy,
+        fpt_internal_boost=fpt_internal_boost,
+        ell_internal=ell_internal,
     )
     core.set_source_sample(nofz=source_table)
     core.set_lens_sample(nofz=lens_table)
@@ -148,12 +183,23 @@ def two_point_spectra(
     )
     core.set_nuisance_shear_photoz(bias=np.zeros(nbin))
     core.set_nuisance_shear_calib(M=np.zeros(nbin))
-    core.set_nuisance_ia(A1=first, A2=second, B_TA=density)
+    core.set_nuisance_ia(
+        A1=first,
+        A2=second,
+        B_TA=density,
+    )
     core.set_omp_threads(n=threads)
-    return core_power_rows(core=core, ell=ell, bins=bins)
+    return core_power_rows(
+        core=core,
+        ell=ell,
+        bins=bins,
+    )
 
 
-def check_bispectrum(baseline, tables=None):
+def check_bispectrum(
+    baseline,  # supplied bispectrum and accompanying background to validate
+    tables=None,  # input power, background and source tables for the model
+):
     """Check the theory arrays before sending them to the C projection.
 
     The native dictionary holds z, ln(middle k), ln(short/middle),
@@ -162,7 +208,13 @@ def check_bispectrum(baseline, tables=None):
     When background arrays are provided, they must match the prediction.
     """
     native = baseline["native"]
-    names = ("z", "logk", "logu", "v", "log_bispectrum")
+    names = (
+        "z",
+        "logk",
+        "logu",
+        "v",
+        "log_bispectrum",
+    )
     if set(native) != set(names) | {"boost", "clamp"}:
         raise ValueError("Bispectrum requires five arrays, boost and clamp.")
     size = 1
@@ -175,21 +227,33 @@ def check_bispectrum(baseline, tables=None):
                 f"Bispectrum {name} must be a finite C-contiguous float64 vector; "
                 f"received {type(values).__name__} "
                 f"dtype={getattr(values, 'dtype', None)} "
-                f"ndim={getattr(values, 'ndim', None)}.")
+                f"ndim={getattr(values, 'ndim', None)}.",
+            )
         if name != "log_bispectrum":
             if values.size < 4 or np.any(np.diff(values) <= 0.0):
                 raise ValueError(
                     f"Bispectrum {name} needs four increasing nodes; it has "
-                    f"{values.size}.")
-            regular = np.linspace(start=values[0], stop=values[-1], num=values.size)
+                    f"{values.size}.",
+                )
+            regular = np.linspace(
+                start=values[0],
+                stop=values[-1],
+                num=values.size,
+            )
             tolerance = 64.0 * np.finfo(float).eps * max(1.0, np.max(np.abs(values)))
-            if not np.allclose(values, regular, rtol=0.0, atol=tolerance):
+            if not np.allclose(
+                values,
+                regular,
+                rtol=0.0,
+                atol=tolerance,
+            ):
                 raise ValueError(f"Bispectrum {name} must be uniformly sampled.")
             size *= values.size
     if native["log_bispectrum"].size != size:
         raise ValueError(
             f"Bispectrum has {native['log_bispectrum'].size} values; "
-            f"the four axes need {size}.")
+            f"the four axes need {size}.",
+        )
     if (native["z"][0] < 0.0 or native["logu"][-1] > 0.0
             or native["v"][0] < 0.0 or native["v"][-1] > 1.0):
         raise ValueError("Bispectrum requires z>=0, logu<=0 and v in [0,1].")
@@ -198,16 +262,24 @@ def check_bispectrum(baseline, tables=None):
             or native["clamp"] not in (0, 1)):
         raise ValueError(
             "Bispectrum boost must be a positive integer; clamp is 0 or 1. "
-            f"Received boost={boost}, clamp={native['clamp']}.")
+            f"Received boost={boost}, clamp={native['clamp']}.",
+        )
     if tables is not None and baseline.get("background_z") is not None:
         if (not np.array_equal(baseline["background_z"], tables["z"])
-                or not np.array_equal(baseline["background_omega_m_z"],
-                                      tables["omega_m_z"])):
+                or not np.array_equal(
+                    baseline["background_omega_m_z"],
+                    tables["omega_m_z"],
+                )):
             raise ValueError(
-                "Bispectrum and projection have different background arrays.")
+                "Bispectrum and projection have different background arrays.",
+            )
 
 
-def core_power_rows(core, ell, bins):
+def core_power_rows(
+    core,  # configured project extension exposing C_ss_tomo_limber(l=...)
+    ell,  # positive 1D multipoles
+    bins,  # zero-based [nrow,2] source pairs in the requested row order
+):
     """Read full E/B power from an already prepared ordinary CosmoLike module.
 
     The existing CFASTPT calculation supplies the two-point TATT model.
@@ -233,7 +305,7 @@ def core_power_rows(core, ell, bins):
     if (pairs.ndim != 2 or pairs.shape[1] != 2 or pairs.dtype.kind not in "iu"
             or np.any(pairs < 0)):
         raise ValueError(
-            "Core shear projection requires nonnegative integer source pairs."
+            "Core shear projection requires nonnegative integer source pairs.",
         )
     even_cube, odd_cube = core.C_ss_tomo_limber(l=ell)
     even_cube = np.asarray(even_cube, dtype=np.float64)
@@ -242,7 +314,7 @@ def core_power_rows(core, ell, bins):
             or even_cube.shape[0] != ell.size or even_cube.shape[1] != even_cube.shape[2]
             or np.any(pairs >= even_cube.shape[1])):
         raise ValueError(
-            "Existing core's [ell,source,source] spectra do not match these rows."
+            "Existing core's [ell,source,source] spectra do not match these rows.",
         )
     even = np.empty((pairs.shape[0], ell.size), dtype=np.float64)
     odd = np.empty_like(even)

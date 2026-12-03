@@ -38,15 +38,30 @@ from compare_emulator_camb import main
 # values (raising them to 3-4 costs minutes per evaluation). The driver
 # merges each rung's threepcf_accuracy into the configuration's.
 JOINT_LADDER = [
-    ({"accuracyboost": 2.0, "integration_accuracy": 1,
-      "threepcf_accuracy": {"triangle_boost": 1.25}},
-     {"AccuracyBoost": 2.0, "k_per_logint": 50}),
-    ({"accuracyboost": 3.0, "integration_accuracy": 2,
-      "threepcf_accuracy": {"triangle_boost": 1.5}},
-     {"AccuracyBoost": 3.0, "k_per_logint": 75}),
-    ({"accuracyboost": 4.0, "integration_accuracy": 3,
-      "threepcf_accuracy": {"triangle_boost": 1.75}},
-     {"AccuracyBoost": 4.0, "k_per_logint": 100}),
+    (
+        {
+            "accuracyboost": 2.0,
+            "integration_accuracy": 1,
+            "threepcf_accuracy": {"triangle_boost": 1.25},
+        },
+        {"AccuracyBoost": 2.0, "k_per_logint": 50},
+    ),
+    (
+        {
+            "accuracyboost": 3.0,
+            "integration_accuracy": 2,
+            "threepcf_accuracy": {"triangle_boost": 1.5},
+        },
+        {"AccuracyBoost": 3.0, "k_per_logint": 75},
+    ),
+    (
+        {
+            "accuracyboost": 4.0,
+            "integration_accuracy": 3,
+            "threepcf_accuracy": {"triangle_boost": 1.75},
+        },
+        {"AccuracyBoost": 4.0, "k_per_logint": 100},
+    ),
 ]
 LADDERS = {"joint": JOINT_LADDER}
 

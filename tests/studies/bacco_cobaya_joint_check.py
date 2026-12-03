@@ -48,7 +48,11 @@ def bacco_example(example):
             if line.startswith("  # " + name + ":"):
                 parameter = True
         if theory_block or parameter or "# external_baryon_response:" in line:
-            line = line.replace("# ", "", 1)
+            line = line.replace(
+                "# ",
+                "",
+                1,
+            )
         enabled.append(line)
     info = yaml.safe_load("\n".join(enabled))
     # The un-commenting above matches the yaml's comment layout. If that
@@ -67,7 +71,7 @@ def bacco_example(example):
         raise RuntimeError(
             f"{example.name}: these commented BACCO options were not enabled: "
             f"{', '.join(missing)}. The yaml's commented block changed; update "
-            "the un-commenting rules of this study to match it."
+            "the un-commenting rules of this study to match it.",
         )
     return info
 
@@ -113,10 +117,12 @@ def main():
                 )
                 changed = likelihood.get_datavector(**displaced)
                 assert not np.array_equal(
-                    first[likelihood.xi_indices], changed[likelihood.xi_indices],
+                    first[likelihood.xi_indices],
+                    changed[likelihood.xi_indices],
                 ), f"{mode} {parameter}: xi did not change"
                 assert not np.array_equal(
-                    first[likelihood.map_indices], changed[likelihood.map_indices],
+                    first[likelihood.map_indices],
+                    changed[likelihood.map_indices],
                 ), f"{mode} {parameter}: Map3 did not change"
                 if parameter == "eta_baccoemu":
                     reused = model.provider.get_result("matter_bispectrum")
@@ -124,7 +130,8 @@ def main():
                         f"{mode}: eta_baccoemu rebuilt the gravity-only bispectrum"
                     )
                     np.testing.assert_array_equal(
-                        baseline["native"]["log_bispectrum"], saved_baseline,
+                        baseline["native"]["log_bispectrum"],
+                        saved_baseline,
                     )
                 model.logposterior(params_values=point)
                 restored = likelihood.get_datavector(**point)
@@ -166,7 +173,7 @@ def main():
                     )
             np.testing.assert_array_equal(first, likelihood.get_datavector(**point))
             records.append(
-                f"{mode} power response: applied once; squared response differs"
+                f"{mode} power response: applied once; squared response differs",
             )
             print("\n".join(records[-5:]), flush=True)
     output = PROJECT / "chains/bacco_cobaya_joint_check.txt"

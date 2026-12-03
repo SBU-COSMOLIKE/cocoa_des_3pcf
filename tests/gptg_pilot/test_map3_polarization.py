@@ -58,10 +58,24 @@ if HARNESS_NAME not in sys.modules:
 u = sys.modules[HARNESS_NAME]
 
 TRIPLES = list(combinations_with_replacement(range(4), 3))
-RADII = np.array([7.0, 14.0, 25.0, 40.0])
-SIDE_EDGES = np.geomspace(0.5, 80.0, 21)
+RADII = np.array([
+    7.0,
+    14.0,
+    25.0,
+    40.0,
+])
+SIDE_EDGES = np.geomspace(
+    0.5,
+    80.0,
+    21,
+)
 FIRST_SIDE = np.flatnonzero(SIDE_EDGES >= 8.0)[0]
-ANGULAR = dict(min_phi=0.016, max_phi=3.126, nphi_bins=63, phi_units="radians")
+ANGULAR = dict(
+    min_phi=0.016,
+    max_phi=3.126,
+    nphi_bins=63,
+    phi_units="radians",
+)
 
 
 @pytest.fixture(scope="module")
@@ -80,18 +94,46 @@ def sky():
       shears of the same shape.
     """
     rng = np.random.default_rng(221129)
-    ra = rng.uniform(-45, 45, 24) / (60 * np.cos(np.deg2rad(-35)))
-    dec = -35 + rng.uniform(-45, 45, 24) / 60
+    ra = rng.uniform(
+        -45,
+        45,
+        24,
+    ) / (60 * np.cos(np.deg2rad(-35)))
+    dec = -35 + rng.uniform(
+        -45,
+        45,
+        24,
+    ) / 60
     # TreeCorr stores weighted shears as complex<float>. Dyadic inputs and
     # their small integer sums are exactly representable, separating algebra
     # errors from the rounding introduced by constructing a combined shear
     # catalogue.
-    dyadic = rng.integers(-32, 33, size=(4, 2, 24)) / 1024.0
-    random = np.random.default_rng(39211).normal(0.0, 0.03, dyadic.shape)
-    return {"ra": ra, "dec": dec, "dyadic": dyadic, "random": random}
+    dyadic = rng.integers(
+        -32,
+        33,
+        size=(
+            4,
+            2,
+            24,
+        ),
+    ) / 1024.0
+    random = np.random.default_rng(39211).normal(
+        0.0,
+        0.03,
+        dyadic.shape,
+    )
+    return {
+        "ra": ra,
+        "dec": dec,
+        "dyadic": dyadic,
+        "random": random,
+    }
 
 
-def catalog(sky, values):
+def catalog(
+    sky,  # synthetic sky positions and shear arrays used for the measurement
+    values,  # shear values attached to the test sky positions
+):
     """Return a TreeCorr catalogue of one shear field at the sky positions."""
     return treecorr.Catalog(
         ra=sky["ra"],
@@ -133,32 +175,72 @@ def combination_keys():
     for i, j in combinations(range(4), 2):
         keys.append(tuple(unit[i] + unit[j]))
         keys.append(tuple(unit[i] - unit[j]))
-    for i, j, k in combinations(range(4), 3):
+    for (
+        i,
+        j,
+        k,
+    ) in combinations(range(4), 3):
         keys.append(tuple(unit[i] + unit[j] + unit[k]))
     assert len(keys) == 20, len(keys)
     return keys
 
 
-def direct_map3(catalogs, triple):
+def direct_map3(
+    catalogs,  # source-bin shear catalogs used for the aperture measurement
+    triple,  # three source-bin indices selecting the measured aperture product
+):
     """Measure Map3 of one source triple by explicit triangle enumeration."""
-    i, j, k = triple
-    corr = treecorr.GGGCorrelation(bin_type="LogSAS", **sas_configuration(), **ANGULAR)
+    (
+        i,
+        j,
+        k,
+    ) = triple
+    corr = treecorr.GGGCorrelation(
+        bin_type="LogSAS",
+        **sas_configuration(),
+        **ANGULAR,
+    )
     if i == k:
-        corr.process(catalogs[i], num_threads=1, algo="triangle")
+        corr.process(
+            catalogs[i],
+            num_threads=1,
+            algo="triangle",
+        )
     elif i == j:
-        corr.process(catalogs[k], catalogs[i], ordered=False,
-                     num_threads=1, algo="triangle")
+        corr.process(
+            catalogs[k],
+            catalogs[i],
+            ordered=False,
+            num_threads=1,
+            algo="triangle",
+        )
     elif j == k:
-        corr.process(catalogs[i], catalogs[j], ordered=False,
-                     num_threads=1, algo="triangle")
+        corr.process(
+            catalogs[i],
+            catalogs[j],
+            ordered=False,
+            num_threads=1,
+            algo="triangle",
+        )
     else:
-        corr.process(catalogs[i], catalogs[j], catalogs[k], ordered=False,
-                     num_threads=1, algo="triangle")
+        corr.process(
+            catalogs[i],
+            catalogs[j],
+            catalogs[k],
+            ordered=False,
+            num_threads=1,
+            algo="triangle",
+        )
     return corr.calculateMap3(R=RADII)[0]
 
 
 @pytest.mark.parametrize("shear_name, tolerance", [("dyadic", 2e-12), ("random", 3e-7)])
-def test_polarization_matches_direct_triangles(measure, sky, shear_name, tolerance):
+def test_polarization_matches_direct_triangles(
+    measure,  # module implementing the map measurement
+    sky,  # synthetic sky positions and shear arrays used for the measurement
+    shear_name,  # key selecting the synthetic shear field
+    tolerance,  # absolute or relative comparison tolerance used in this test
+):
     """Fill the cache with direct-SAS auto measurements of the 20 sums.
 
     The production polarization coefficients must then reproduce explicit
@@ -175,23 +257,47 @@ def test_polarization_matches_direct_triangles(measure, sky, shear_name, toleran
     cache = {}
     for key in combination_keys():
         corr = treecorr.GGGCorrelation(
-            bin_type="LogSAS", **sas_configuration(), **ANGULAR
+            bin_type="LogSAS",
+            **sas_configuration(),
+            **ANGULAR,
         )
-        combined = np.einsum("i,ijk->jk", key, shear)
-        corr.process(catalog(sky, combined), num_threads=1, algo="triangle")
+        combined = np.einsum(
+            "i,ijk->jk",
+            key,
+            shear,
+        )
+        corr.process(
+            catalog(sky, combined),
+            num_threads=1,
+            algo="triangle",
+        )
         cache[key] = corr.calculateMap3(R=RADII)[0]
     predictions = []
     references = []
     for triple in TRIPLES:
-        predictions.append(measure(catalogs, triple, RADII, {}, cache))
+        predictions.append(measure(
+            catalogs,
+            triple,
+            RADII,
+            {},
+            cache,
+        ))
         references.append(direct_map3(catalogs, triple))
     difference = np.linalg.norm(np.array(predictions) - references)
     error = difference / np.linalg.norm(references)
-    print("Direct spherical SAS relative difference:", error, "tolerance:", tolerance)
+    print(
+        "Direct spherical SAS relative difference:",
+        error,
+        "tolerance:",
+        tolerance,
+    )
     assert error < tolerance, error
 
 
-def test_multipole_cubic_reconstruction(measure, sky):
+def test_multipole_cubic_reconstruction(
+    measure,  # module implementing the map measurement
+    sky,  # synthetic sky positions and shear arrays used for the measurement
+):
     """The 20 cached auto calls predict a fresh measurement of any sum.
 
     This also tests the radian coordinates and shear sign used when
@@ -205,13 +311,33 @@ def test_multipole_cubic_reconstruction(measure, sky):
     cache = {}
     values = []
     for triple in TRIPLES:
-        values.append(measure(catalogs, triple, RADII, configuration, cache))
+        values.append(measure(
+            catalogs,
+            triple,
+            RADII,
+            configuration,
+            cache,
+        ))
     assert len(cache) == 20, len(cache)
     for cached in cache.values():
         assert cached.shape == (4,), cached.shape
-    for coefficients in (np.array([1, 2, -1, 1]), np.array([2, -1, 3, -2])):
+    for coefficients in (np.array([
+        1,
+        2,
+        -1,
+        1,
+    ]), np.array([
+        2,
+        -1,
+        3,
+        -2,
+    ])):
         predicted = np.zeros(4)
-        for (i, j, k), value in zip(TRIPLES, values):
+        for (
+            i,
+            j,
+            k,
+        ), value in zip(TRIPLES, values):
             # Number of distinct orderings of the triple (i, j, k).
             if i == k:
                 multiplicity = 1
@@ -222,7 +348,11 @@ def test_multipole_cubic_reconstruction(measure, sky):
             product = coefficients[i] * coefficients[j] * coefficients[k]
             predicted += multiplicity * product * value
         corr = treecorr.GGGCorrelation(**configuration)
-        combined = np.einsum("i,ijk->jk", coefficients, shear)
+        combined = np.einsum(
+            "i,ijk->jk",
+            coefficients,
+            shear,
+        )
         corr.process(catalog(sky, combined), num_threads=1)
         actual = corr.toSAS(**ANGULAR).calculateMap3(R=RADII)[0]
         error = np.linalg.norm(predicted - actual) / np.linalg.norm(actual)
@@ -230,18 +360,30 @@ def test_multipole_cubic_reconstruction(measure, sky):
         assert error < 2e-11, error
 
 
-def uninterrupted(measure, catalogs):
+def uninterrupted(
+    measure,  # module implementing the map measurement
+    catalogs,  # source-bin shear catalogs used for the aperture measurement
+):
     """Measure every triple in order with a fresh cache."""
     configuration = multipole_configuration()
     cache = {}
     full = []
     for triple in TRIPLES:
-        full.append(measure(catalogs, triple, RADII, configuration, cache))
+        full.append(measure(
+            catalogs,
+            triple,
+            RADII,
+            configuration,
+            cache,
+        ))
     assert len(cache) == 20, len(cache)
     return np.array(full)
 
 
-def test_resumed_requests_reproduce_the_uninterrupted_values(measure, sky):
+def test_resumed_requests_reproduce_the_uninterrupted_values(
+    measure,  # module implementing the map measurement
+    sky,  # synthetic sky positions and shear arrays used for the measurement
+):
     """Shuffled or partial requests through the cache match bit for bit.
 
     A resumed map can request only a subset of triples and can reach cached
@@ -255,20 +397,44 @@ def test_resumed_requests_reproduce_the_uninterrupted_values(measure, sky):
     cache = {}
     shuffled = np.empty_like(full)
     for index in np.random.default_rng(923).permutation(len(TRIPLES)):
-        shuffled[index] = measure(catalogs, TRIPLES[index], RADII, configuration, cache)
+        shuffled[index] = measure(
+            catalogs,
+            TRIPLES[index],
+            RADII,
+            configuration,
+            cache,
+        )
     np.testing.assert_array_equal(shuffled, full)
     assert len(cache) == 20, len(cache)
-    for unfinished in ([1], [5, 19], [19, 18, 4, 11]):
+    for unfinished in (
+        [1],
+        [5, 19],
+        [
+            19,
+            18,
+            4,
+            11,
+        ],
+    ):
         cache = {}
         partial = []
         for index in unfinished:
             partial.append(
-                measure(catalogs, TRIPLES[index], RADII, configuration, cache)
+                measure(
+                    catalogs,
+                    TRIPLES[index],
+                    RADII,
+                    configuration,
+                    cache,
+                )
             )
         np.testing.assert_array_equal(np.array(partial), full[unfinished])
 
 
-def test_new_map_does_not_reuse_cached_values(measure, sky):
+def test_new_map_does_not_reuse_cached_values(
+    measure,  # module implementing the map measurement
+    sky,  # synthetic sky positions and shear arrays used for the measurement
+):
     """Doubling every shear multiplies every cubic moment by exactly eight.
 
     A worker clears its dictionary when it loads the next map; no value of

@@ -65,19 +65,39 @@ artist = ax.imshow(
     vmax=1.,
     interpolation="nearest",
 )
-fig.colorbar(mappable=artist, ax=ax, label="Correlation coefficient")
+fig.colorbar(
+    mappable=artist,
+    ax=ax,
+    label="Correlation coefficient",
+)
 # With origin='lower', row 0 is at the bottom, so an entry with
 # row > column appears above and left of the diagonal on the displayed
 # image: the first matrix fills the upper-left half and the second the
 # lower-right half. The title names these visible halves, not the
 # matrix-index halves.
-ax.set_title(label="Upper-left: Second-order Eifler\nLower-right: Direct simulations", fontsize=12)
-ax.set_xticks(ticks=[3.5, 11.5], labels=['Squared apertures', 'Cubed apertures'], rotation=35, ha="right")
+ax.set_title(
+    label="Upper-left: Second-order Eifler\nLower-right: Direct simulations",
+    fontsize=12,
+)
+ax.set_xticks(
+    ticks=[3.5, 11.5],
+    labels=['Squared apertures', 'Cubed apertures'],
+    rotation=35,
+    ha="right",
+)
 ax.set_yticks(ticks=[3.5, 11.5], labels=['Squared apertures', 'Cubed apertures'])
 # Eight squared-moment rows precede eight cubed-moment rows. The boundary
 # marks a change of observable, not a change of matrix normalization.
-ax.axhline(y=7.5, color="0.25", linewidth=0.6)
-ax.axvline(x=7.5, color="0.25", linewidth=0.6)
+ax.axhline(
+    y=7.5,
+    color="0.25",
+    linewidth=0.6,
+)
+ax.axvline(
+    x=7.5,
+    color="0.25",
+    linewidth=0.6,
+)
 ax.tick_params(axis="both", labelsize=11)
 fig.savefig(fname=folder / "all_triangles.pdf")
 fig.savefig(fname=folder / "all_triangles.png", dpi=300)

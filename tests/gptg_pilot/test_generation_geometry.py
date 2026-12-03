@@ -52,7 +52,12 @@ if HARNESS_NAME not in sys.modules:
 u = sys.modules[HARNESS_NAME]
 
 # Four parent pixels (RING indices at NSIDE 4) spread over the sphere.
-PARENTS = np.array([0, 1, 20, 101], dtype=np.int64)
+PARENTS = np.array([
+    0,
+    1,
+    20,
+    101,
+], dtype=np.int64)
 
 # A child interpreter imports the two production modules with one OpenMP
 # thread requested and prints the value left afterwards.
@@ -89,7 +94,11 @@ def test_imports_keep_the_requested_thread_count():
     environment["OMP_NUM_THREADS"] = "1"
     program = THREAD_PROGRAM.format(scripts=str(u.PROJECT_DIR / "scripts"))
     result = subprocess.run(
-        args=[sys.executable, "-c", program],
+        args=[
+            sys.executable,
+            "-c",
+            program,
+        ],
         env=environment,
         capture_output=True,
         text=True,
@@ -104,7 +113,14 @@ def test_refined_children_map_back_to_their_parents(map_setup):
     """Children at NSIDE 16 are distinct, sorted, and nest into the parents."""
     import ducc0
 
-    children, geometry, ell, factor, nodes, weights = map_setup(
+    (
+        children,
+        geometry,
+        ell,
+        factor,
+        nodes,
+        weights,
+    ) = map_setup(
         lmax=3,
         nside=16,
         indices=PARENTS,
@@ -127,15 +143,32 @@ def test_refined_children_map_back_to_their_parents(map_setup):
 
 def test_unchanged_resolution_keeps_the_pixel_list(map_setup):
     """Requesting the index resolution itself returns the parents as given."""
-    unchanged = map_setup(lmax=3, nside=4, indices=PARENTS, index_nside=4)[0]
+    unchanged = map_setup(
+        lmax=3,
+        nside=4,
+        indices=PARENTS,
+        index_nside=4,
+    )[0]
     np.testing.assert_array_equal(unchanged, PARENTS)
 
 
-@pytest.mark.parametrize("invalid", [0, 2, 6])
-def test_invalid_resolution_is_refused(map_setup, invalid):
+@pytest.mark.parametrize("invalid", [
+    0,
+    2,
+    6,
+])
+def test_invalid_resolution_is_refused(
+    map_setup,  # map geometry setup callable used by the generator
+    invalid,  # HEALPix resolution incompatible with the input footprint
+):
     """Refuse 0 and 2 (below the NSIDE-4 index list) and the non-multiple 6."""
     with pytest.raises(ValueError):
-        map_setup(lmax=3, nside=invalid, indices=PARENTS, index_nside=4)
+        map_setup(
+            lmax=3,
+            nside=invalid,
+            indices=PARENTS,
+            index_nside=4,
+        )
 
 
 def test_noise_scaling_keeps_the_angular_noise_power():
@@ -150,9 +183,18 @@ def test_noise_scaling_keeps_the_angular_noise_power():
     )
 
 
-def test_verify_ensemble_audits_every_group(tmp_path, map_setup, verify_ensemble):
+def test_verify_ensemble_audits_every_group(
+    tmp_path,  # temporary directory owned by this test
+    map_setup,  # map geometry setup callable used by the generator
+    verify_ensemble,  # callable checking each group's saved maps and journal
+):
     """Accept one journaled map; refuse rows in a group configured empty."""
-    children = map_setup(lmax=3, nside=16, indices=PARENTS, index_nside=4)[0]
+    children = map_setup(
+        lmax=3,
+        nside=16,
+        indices=PARENTS,
+        index_nside=4,
+    )[0]
     metadata = {
         "indices_file": "indices_16.npy",
         "comparison_count": 1,
@@ -167,7 +209,11 @@ def test_verify_ensemble_audits_every_group(tmp_path, map_setup, verify_ensemble
         (tmp_path / f"{group}_measurements.txt").write_text("# journal\n")
     np.save(
         tmp_path / "comparison" / "GPTG_DES_000000.npy",
-        np.ones((4, 2, len(children)), dtype=np.float32),
+        np.ones((
+            4,
+            2,
+            len(children),
+        ), dtype=np.float32),
     )
     row = np.zeros((1, 20))
     row[0, 1] = metadata["comparison_seed_start"]

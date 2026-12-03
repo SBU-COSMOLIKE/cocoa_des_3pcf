@@ -49,13 +49,31 @@ def test_filtered_white_noise(compiled):
     ell_max = 12000.0  # The smallest filter suppresses the omitted tail.
     ell = np.ascontiguousarray(0.5 * ell_max * (nodes + 1.0))
     ell_weights = np.ascontiguousarray(0.5 * ell_max * weights)
-    radii = np.array([0.002, 0.003, 0.005])
-    separation = np.array([0.0, 0.0007, 0.002, 0.004, 0.008])
+    radii = np.array([
+        0.002,
+        0.003,
+        0.005,
+    ])
+    separation = np.array([
+        0.0,
+        0.0007,
+        0.002,
+        0.004,
+        0.008,
+    ])
     argument = radii[:, None] * ell[None, :]
     filters = 0.5 * argument**2 * np.exp(-0.5 * argument**2)
     noise = np.eye(3) + 0.2 * np.ones((3, 3))
-    power = np.repeat(noise[:, :, None], ell.size, axis=2)
-    expected = np.empty((3, 3, separation.size))
+    power = np.repeat(
+        noise[:, :, None],
+        ell.size,
+        axis=2,
+    )
+    expected = np.empty((
+        3,
+        3,
+        separation.size,
+    ))
     for first in range(3):
         for second in range(3):
             radius_a = radii[first]
@@ -72,10 +90,18 @@ def test_filtered_white_noise(compiled):
 
     for adapter in (compiled.production, compiled.notebook):
         actual = adapter.filtered_pair(
-            ell=ell, ell_weights=ell_weights, r=separation,
-            filters=filters, power=power
+            ell=ell,
+            ell_weights=ell_weights,
+            r=separation,
+            filters=filters,
+            power=power,
         )
-        np.testing.assert_allclose(actual, expected, rtol=3.0e-10, atol=1.0e-8)
+        np.testing.assert_allclose(
+            actual,
+            expected,
+            rtol=3.0e-10,
+            atol=1.0e-8,
+        )
 
 
 def test_all_wick_pairings(compiled):
@@ -83,10 +109,38 @@ def test_all_wick_pairings(compiled):
     rng = np.random.default_rng(seed=4710)
     basis = rng.normal(size=(5, 5))
     pair_zero = basis @ basis.T
-    radial_shape = np.array([0.9, 0.7, 0.4, 0.2, 0.05])
+    radial_shape = np.array([
+        0.9,
+        0.7,
+        0.4,
+        0.2,
+        0.05,
+    ])
     pair = pair_zero[:, :, None] * radial_shape[None, None, :]
-    radial_weights = np.array([0.1, 0.25, 0.3, 0.2, 0.15])
-    triplets = np.array([[0, 1, 2], [1, 3, 4], [0, 0, 0]], dtype=np.int32)
+    radial_weights = np.array([
+        0.1,
+        0.25,
+        0.3,
+        0.2,
+        0.15,
+    ])
+    triplets = np.array([
+        [
+            0,
+            1,
+            2,
+        ],
+        [
+            1,
+            3,
+            4,
+        ],
+        [
+            0,
+            0,
+            0,
+        ],
+    ], dtype=np.int32)
     matchings = pairings(labels=tuple(range(6)))
     assert len(matchings) == 15
     expected = np.zeros((3, 3))
@@ -111,39 +165,102 @@ def test_all_wick_pairings(compiled):
 
     for adapter in (compiled.production, compiled.notebook):
         actual = adapter.gaussian_aperture_covariance(
-            triplets=triplets, pair=pair, pair_zero=pair_zero,
-            radial_weights=radial_weights
+            triplets=triplets,
+            pair=pair,
+            pair_zero=pair_zero,
+            radial_weights=radial_weights,
         )
-        np.testing.assert_allclose(actual, expected, rtol=2.0e-13, atol=1.0e-12)
+        np.testing.assert_allclose(
+            actual,
+            expected,
+            rtol=2.0e-13,
+            atol=1.0e-12,
+        )
         np.testing.assert_array_equal(actual, actual.T)
 
 
 def test_identical_field_gaussian_moment(compiled):
     """For one field the integrand is 6 K(r)^3 + 9 K(0)^2 K(r)."""
-    correlation = np.array([0.7, 0.2, -0.1, 0.05, 0.01])
+    correlation = np.array([
+        0.7,
+        0.2,
+        -0.1,
+        0.05,
+        0.01,
+    ])
     variance = 1.3
-    weights = np.array([0.4, 0.3, 0.2, 0.08, 0.02])
+    weights = np.array([
+        0.4,
+        0.3,
+        0.2,
+        0.08,
+        0.02,
+    ])
     expected = np.dot(weights, 6.0 * correlation**3 + 9.0 * variance**2 * correlation)
     actual = compiled.production.gaussian_aperture_covariance(
-        triplets=np.array([[0, 0, 0]], dtype=np.int32),
-        pair=correlation.reshape(1, 1, -1),
-        pair_zero=np.array([[variance]]), radial_weights=weights
+        triplets=np.array([[
+            0,
+            0,
+            0,
+        ]], dtype=np.int32),
+        pair=correlation.reshape(
+            1,
+            1,
+            -1,
+        ),
+        pair_zero=np.array([[variance]]),
+        radial_weights=weights,
     )
-    np.testing.assert_allclose(actual[0, 0], expected, rtol=2.0e-14)
+    np.testing.assert_allclose(
+        actual[0, 0],
+        expected,
+        rtol=2.0e-14,
+    )
 
 
 def test_connected_gram_rank_and_sign(compiled):
     """Check rank two, signed cross entries and nonnegative variances."""
-    responses = np.array([
-        [1.0, -2.0, 0.5, 1.0, -0.7],
-        [-1.0, 2.0, -0.5, -1.0, 0.7],
-        [0.2, 0.3, -0.7, 1.1, 0.4],
+    responses = np.array(
+        [
+            [
+                1.0,
+                -2.0,
+                0.5,
+                1.0,
+                -0.7,
+            ],
+            [
+                -1.0,
+                2.0,
+                -0.5,
+                -1.0,
+                0.7,
+            ],
+            [
+                0.2,
+                0.3,
+                -0.7,
+                1.1,
+                0.4,
+            ],
+        ],
+    )
+    weights = np.array([
+        0.2,
+        0.4,
+        0.3,
+        0.0,
+        0.1,
     ])
-    weights = np.array([0.2, 0.4, 0.3, 0.0, 0.1])
     expected = (responses * weights[None, :]) @ responses.T
     for adapter in (compiled.production, compiled.notebook):
         actual = adapter.connected_gram(responses=responses, weights=weights)
-        np.testing.assert_allclose(actual, expected, rtol=2.0e-14, atol=1.0e-15)
+        np.testing.assert_allclose(
+            actual,
+            expected,
+            rtol=2.0e-14,
+            atol=1.0e-15,
+        )
         np.testing.assert_array_equal(actual, actual.T)
         assert actual[0, 1] < 0.0
         assert np.linalg.matrix_rank(actual, tol=1.0e-12) == 2
@@ -157,36 +274,63 @@ def test_covariance_threads_and_reuse(compiled):
     weights = rng.uniform(size=13)
     expected = compiled.production.connected_gram(responses=responses, weights=weights)
     pair_inputs = {
-        "ell": np.linspace(1.0, 7.0, num=7),
+        "ell": np.linspace(
+            1.0,
+            7.0,
+            num=7,
+        ),
         "ell_weights": np.ones(7),
-        "r": np.linspace(0.0, 0.4, num=5),
+        "r": np.linspace(
+            0.0,
+            0.4,
+            num=5,
+        ),
         "filters": rng.uniform(size=(3, 7)),
-        "power": np.ones((3, 3, 7)),
+        "power": np.ones((
+            3,
+            3,
+            7,
+        )),
     }
     expected_pair = compiled.production.filtered_pair(**pair_inputs)
     gaussian_inputs = {
-        "triplets": np.array([[0, 1, 2], [1, 1, 0]], dtype=np.int32),
+        "triplets": np.array([[
+            0,
+            1,
+            2,
+        ], [
+            1,
+            1,
+            0,
+        ]], dtype=np.int32),
         "pair": expected_pair,
         "pair_zero": np.ascontiguousarray(expected_pair[:, :, 0]),
         "radial_weights": np.ones(5) / 5.0,
     }
     expected_gaussian = compiled.production.gaussian_aperture_covariance(
-        **gaussian_inputs
+        **gaussian_inputs,
     )
-    for nthreads in (2, 3, 4, 1):
+    for nthreads in (
+        2,
+        3,
+        4,
+        1,
+    ):
         compiled.set_omp_threads(nthreads=nthreads)
         actual = compiled.production.connected_gram(responses=responses, weights=weights)
         np.testing.assert_array_equal(actual, expected)
         compiled.production.connected_gram(
-            responses=responses[:3].copy(), weights=weights * 2.0
+            responses=responses[:3].copy(),
+            weights=weights * 2.0,
         )
         restored = compiled.production.connected_gram(
-            responses=responses, weights=weights
+            responses=responses,
+            weights=weights,
         )
         np.testing.assert_array_equal(restored, expected)
         actual_pair = compiled.production.filtered_pair(**pair_inputs)
         actual_gaussian = compiled.production.gaussian_aperture_covariance(
-            **gaussian_inputs
+            **gaussian_inputs,
         )
         np.testing.assert_array_equal(actual_pair, expected_pair)
         np.testing.assert_array_equal(actual_gaussian, expected_gaussian)

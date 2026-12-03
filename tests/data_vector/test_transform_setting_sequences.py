@@ -67,19 +67,37 @@ u = sys.modules[HARNESS_NAME]
 PROJECT = Path(__file__).resolve().parents[2]
 
 
-def adapter_array(values, adapter):
+def adapter_array(
+    values,  # array values to present in the tested memory layout
+    adapter,  # public interface to exercise (production or notebook)
+):
     """Borrow C-order arrays in production and test copies in notebooks."""
     if adapter == "notebook":
         return u.notebook_view(values=values)
     return np.ascontiguousarray(values)
 
 
-def multipole_values(settings, variant):
+def multipole_values(
+    settings,  # numerical settings used to prepare this calculation
+    variant,  # selector for the alternative signed multipole pattern
+):
     """Supply signed ordered b_L values, changing more than their amplitude."""
     count = settings["nell"]
-    first = np.linspace(start=0.1, stop=1.0, num=count)
-    second = np.linspace(start=0.2, stop=1.3, num=count)
-    output = np.empty((settings["lmax"] + 1, count, count))
+    first = np.linspace(
+        start=0.1,
+        stop=1.0,
+        num=count,
+    )
+    second = np.linspace(
+        start=0.2,
+        stop=1.3,
+        num=count,
+    )
+    output = np.empty((
+        settings["lmax"] + 1,
+        count,
+        count,
+    ))
     for degree in range(settings["lmax"] + 1):
         shape = np.exp(-first[:, None] - 0.7 * second[None, :])
         shape *= np.cos((degree + 1) * first[:, None])
@@ -90,15 +108,29 @@ def multipole_values(settings, variant):
     return output
 
 
-def weights(compiled, adapter, arguments):
+def weights(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+    arguments,  # options passed to the calculation
+):
     """Apply notebook copying to every array, retaining scalar widths."""
     supplied = dict(arguments)
-    for name in ("d2", "d3", "phi", "filters"):
+    for name in (
+        "d2",
+        "d3",
+        "phi",
+        "filters",
+    ):
         supplied[name] = adapter_array(values=arguments[name], adapter=adapter)
     return getattr(compiled, adapter).aperture_weights(**supplied)
 
 
-def plan_snapshot(compiled, adapter, plan, settings):
+def plan_snapshot(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+    plan,  # owned shear three-point transform plan with its angular geometry
+    settings,  # numerical settings used to prepare this calculation
+):
     """Collect independent owned outputs after repeated samples/weight calls.
 
     The alternative b_L is followed by the original b_L, so incomplete
@@ -106,8 +138,12 @@ def plan_snapshot(compiled, adapter, plan, settings):
     dictionary contains copies; later scratch writes must not change them.
     """
     multipoles = multipole_values(settings=settings, variant=False)
-    real, imag = u.natural(compiled=compiled, adapter=adapter, plan=plan,
-                         multipoles=multipoles)
+    real, imag = u.natural(
+        compiled=compiled,
+        adapter=adapter,
+        plan=plan,
+        multipoles=multipoles,
+    )
     result = {
         "theta": plan.theta.copy(),
         "theta_full": plan.theta_full.copy(),
@@ -115,25 +151,52 @@ def plan_snapshot(compiled, adapter, plan, settings):
         "imag": np.array(imag, copy=True),
     }
     alternate = multipole_values(settings=settings, variant=True)
-    other = u.natural(compiled=compiled, adapter=adapter, plan=plan,
-                    multipoles=alternate)
+    other = u.natural(
+        compiled=compiled,
+        adapter=adapter,
+        plan=plan,
+        multipoles=alternate,
+    )
     result["alternate_real"] = np.array(other[0], copy=True)
     result["alternate_imag"] = np.array(other[1], copy=True)
-    u.assert_bits(actual=real, expected=result["real"], context="old real output")
-    u.assert_bits(actual=imag, expected=result["imag"], context="old imag output")
-    restored = u.natural(compiled=compiled, adapter=adapter, plan=plan,
-                       multipoles=multipoles)
+    u.assert_bits(
+        actual=real,
+        expected=result["real"],
+        context="old real output",
+    )
+    u.assert_bits(
+        actual=imag,
+        expected=result["imag"],
+        context="old imag output",
+    )
+    restored = u.natural(
+        compiled=compiled,
+        adapter=adapter,
+        plan=plan,
+        multipoles=multipoles,
+    )
     np.testing.assert_array_equal(restored[0], real)
     np.testing.assert_array_equal(restored[1], imag)
     arguments = u.aperture_arguments(plan=plan, settings=settings)
-    real_weight, imag_weight = weights(compiled=compiled, adapter=adapter,
-                                      arguments=arguments)
+    real_weight, imag_weight = weights(
+        compiled=compiled,
+        adapter=adapter,
+        arguments=arguments,
+    )
     result["weights_real"] = np.array(real_weight, copy=True)
     result["weights_imag"] = np.array(imag_weight, copy=True)
     triangles = real_weight.shape[2]
     numbers = np.arange(settings["nsample"] * 4 * triangles)
-    gamma_real = np.sin(0.17 * numbers).reshape(-1, 4, triangles)
-    gamma_imag = np.cos(0.09 * numbers).reshape(-1, 4, triangles)
+    gamma_real = np.sin(0.17 * numbers).reshape(
+        -1,
+        4,
+        triangles,
+    )
+    gamma_imag = np.cos(0.09 * numbers).reshape(
+        -1,
+        4,
+        triangles,
+    )
     routine = getattr(compiled, adapter).aperture_apply
     result["samples"] = routine(
         wr=adapter_array(values=real_weight, adapter=adapter),
@@ -162,26 +225,46 @@ def plan_snapshot(compiled, adapter, plan, settings):
     # their owner without corrupting either input or plan-owned storage.
     real[...] = 7.0
     imag[...] = -3.0
-    repeated = u.natural(compiled=compiled, adapter=adapter, plan=plan,
-                       multipoles=multipoles)
+    repeated = u.natural(
+        compiled=compiled,
+        adapter=adapter,
+        plan=plan,
+        multipoles=multipoles,
+    )
     np.testing.assert_array_equal(repeated[0], result["real"])
     np.testing.assert_array_equal(repeated[1], result["imag"])
     real_weight[...] = 17.0
     imag_weight[...] = -11.0
-    repeated_weights = weights(compiled=compiled, adapter=adapter,
-                               arguments=arguments)
+    repeated_weights = weights(
+        compiled=compiled,
+        adapter=adapter,
+        arguments=arguments,
+    )
     np.testing.assert_array_equal(repeated_weights[0], result["weights_real"])
     np.testing.assert_array_equal(repeated_weights[1], result["weights_imag"])
     return result
 
 
-def snapshot(compiled, adapter, settings, plan=None):
+def snapshot(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+    settings,  # numerical settings used to prepare this calculation
+    plan=None,  # owned shear three-point transform plan with its angular geometry
+):
     """Include stateless FFT/coupling calls around the retained plan route."""
     if plan is None:
         plan, _ = u.make_plan(compiled=compiled, settings=settings)
-    result = plan_snapshot(compiled=compiled, adapter=adapter, plan=plan,
-                           settings=settings)
-    ell = np.geomspace(start=20.0, stop=2000.0, num=settings["nell"])
+    result = plan_snapshot(
+        compiled=compiled,
+        adapter=adapter,
+        plan=plan,
+        settings=settings,
+    )
+    ell = np.geomspace(
+        start=20.0,
+        stop=2000.0,
+        num=settings["nell"],
+    )
     ell *= settings["ell_scale"]
     logarithm = np.log(ell / 100)
     integrand = np.outer(np.cos(logarithm), np.exp(-0.2 * logarithm**2))
@@ -198,7 +281,12 @@ def snapshot(compiled, adapter, settings, plan=None):
         window=settings["window"],
         window_width=settings["window_width"],
     )
-    queries = np.array([0.21, 0.47, 0.9, 1.1]) + settings["query_shift"]
+    queries = np.array([
+        0.21,
+        0.47,
+        0.9,
+        1.1,
+    ]) + settings["query_shift"]
     result["coupling"] = getattr(compiled, adapter).legendre_coupling(
         psi=adapter_array(values=queries, adapter=adapter),
         lmax=settings["lmax"],
@@ -208,28 +296,88 @@ def snapshot(compiled, adapter, settings, plan=None):
     return result
 
 
-def aperture_snapshot(compiled, adapter, case):
+def aperture_snapshot(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+    case,  # named input configuration selected for this comparison
+):
     """Exercise independent first/second-side lengths and sample/filter axes."""
     sizes = {
-        "aperture_base": (2, 3, 3, 3, 2),
-        "aperture_grow": (4, 5, 4, 4, 3),
-        "aperture_shrink": (1, 2, 1, 1, 1),
-        "aperture_values": (2, 3, 3, 3, 2),
-        "aperture_widths": (2, 3, 3, 3, 2),
+        "aperture_base": (
+            2,
+            3,
+            3,
+            3,
+            2,
+        ),
+        "aperture_grow": (
+            4,
+            5,
+            4,
+            4,
+            3,
+        ),
+        "aperture_shrink": (
+            1,
+            2,
+            1,
+            1,
+            1,
+        ),
+        "aperture_values": (
+            2,
+            3,
+            3,
+            3,
+            2,
+        ),
+        "aperture_widths": (
+            2,
+            3,
+            3,
+            3,
+            2,
+        ),
     }
-    nd2, nd3, nphi, nfilter, nsample = sizes[case]
+    (
+        nd2,
+        nd3,
+        nphi,
+        nfilter,
+        nsample,
+    ) = sizes[case]
     filters = np.empty((nfilter, 3))
     for index in range(nfilter):
-        filters[index] = (1 + 0.1 * index) * np.array([0.7, 0.9, 1.2])
+        filters[index] = (1 + 0.1 * index) * np.array([
+            0.7,
+            0.9,
+            1.2,
+        ])
     arguments = {
-        "d2": np.geomspace(start=0.8, stop=1.5, num=nd2),
-        "d3": np.geomspace(start=0.7, stop=1.7, num=nd3),
-        "phi": np.linspace(start=0.4, stop=2.1, num=nphi),
+        "d2": np.geomspace(
+            start=0.8,
+            stop=1.5,
+            num=nd2,
+        ),
+        "d3": np.geomspace(
+            start=0.7,
+            stop=1.7,
+            num=nd3,
+        ),
+        "phi": np.linspace(
+            start=0.4,
+            stop=2.1,
+            num=nphi,
+        ),
         "dlnd": 0.12,
         "dphi": 0.2,
         "filters": filters,
     }
-    for name in ("d2", "d3", "filters"):
+    for name in (
+        "d2",
+        "d3",
+        "filters",
+    ):
         arguments[name] *= 1.0e-3
     if case == "aperture_values":
         arguments["d2"] *= 1.07
@@ -239,15 +387,27 @@ def aperture_snapshot(compiled, adapter, case):
     elif case == "aperture_widths":
         arguments["dlnd"] = 0.18
         arguments["dphi"] = 0.31
-    wr, wi = weights(compiled=compiled, adapter=adapter, arguments=arguments)
+    wr, wi = weights(
+        compiled=compiled,
+        adapter=adapter,
+        arguments=arguments,
+    )
     result = {
         "weights_real": np.array(wr, copy=True),
         "weights_imag": np.array(wi, copy=True),
     }
     triangles = nd2 * nd3 * nphi
     numbers = np.arange(nsample * 4 * triangles, dtype=np.float64)
-    real = np.sin(0.23 * numbers).reshape(nsample, 4, triangles)
-    imag = np.cos(0.13 * numbers).reshape(nsample, 4, triangles)
+    real = np.sin(0.23 * numbers).reshape(
+        nsample,
+        4,
+        triangles,
+    )
+    imag = np.cos(0.13 * numbers).reshape(
+        nsample,
+        4,
+        triangles,
+    )
     routine = getattr(compiled, adapter).aperture_apply
     supplied = {
         "wr": adapter_array(values=wr, adapter=adapter),
@@ -260,33 +420,63 @@ def aperture_snapshot(compiled, adapter, case):
     supplied["gr"] = adapter_array(values=real + 0.17, adapter=adapter)
     supplied["gi"] = adapter_array(values=-0.91 * imag, adapter=adapter)
     result["new_samples"] = routine(**supplied)
-    u.assert_bits(actual=old_output, expected=result["aperture"],
-                context="aperture output survives new sample")
+    u.assert_bits(
+        actual=old_output,
+        expected=result["aperture"],
+        context="aperture output survives new sample",
+    )
     old_output[:] = 100.0
     supplied["gr"] = adapter_array(values=real, adapter=adapter)
     supplied["gi"] = adapter_array(values=imag, adapter=adapter)
     restored = routine(**supplied)
-    u.assert_bits(actual=restored, expected=result["aperture"],
-                context="aperture output mutation is isolated")
+    u.assert_bits(
+        actual=restored,
+        expected=result["aperture"],
+        context="aperture output mutation is isolated",
+    )
     arguments["d3"] *= 1.03
-    weights(compiled=compiled, adapter=adapter, arguments=arguments)
-    u.assert_bits(actual=wr, expected=result["weights_real"],
-                context="old weights survive another geometry")
-    u.assert_bits(actual=wi, expected=result["weights_imag"],
-                context="old weights survive another geometry")
+    weights(
+        compiled=compiled,
+        adapter=adapter,
+        arguments=arguments,
+    )
+    u.assert_bits(
+        actual=wr,
+        expected=result["weights_real"],
+        context="old weights survive another geometry",
+    )
+    u.assert_bits(
+        actual=wi,
+        expected=result["weights_imag"],
+        context="old weights survive another geometry",
+    )
     return result
 
 
-def fresh_snapshot(adapter, case, directory):
+def fresh_snapshot(
+    adapter,  # public interface to exercise (production or notebook)
+    case,  # named input configuration selected for this comparison
+    directory,  # directory holding the isolated calculation's output
+):
     """Calculate exactly one case in an interpreter without previous plans."""
     output = directory / (adapter + "_" + case + ".npz")
     environment = dict(os.environ)
-    for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS",
-                 "VECLIB_MAXIMUM_THREADS"):
+    for name in (
+        "OMP_NUM_THREADS",
+        "OPENBLAS_NUM_THREADS",
+        "VECLIB_MAXIMUM_THREADS",
+    ):
         environment[name] = "1"
     process = subprocess.run(
-        args=[sys.executable, "-B", str(Path(__file__)),
-              "--snapshot", adapter, case, str(output)],
+        args=[
+            sys.executable,
+            "-B",
+            str(Path(__file__)),
+            "--snapshot",
+            adapter,
+            case,
+            str(output),
+        ],
         env=environment,
         capture_output=True,
         text=True,
@@ -299,17 +489,28 @@ def fresh_snapshot(adapter, case, directory):
         return {name: saved[name].copy() for name in saved.files}
 
 
-def assert_snapshot(actual, expected, context):
+def assert_snapshot(
+    actual,  # result produced by the route under test
+    expected,  # reference result to compare with the calculated values
+    context,  # calculation or comparison named in a failure message
+):
     """Check every element, shape and dtype, naming the retained-state case."""
     assert set(actual) == set(expected), context
     for name in expected:
         assert actual[name].dtype == expected[name].dtype, (context, name)
-        u.assert_bits(actual=actual[name], expected=expected[name],
-                    context=f"{context}: {name}")
+        u.assert_bits(
+            actual=actual[name],
+            expected=expected[name],
+            context=f"{context}: {name}",
+        )
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
-def test_transform_settings_against_fresh_process(compiled, adapter, tmp_path):
+def test_transform_settings_against_fresh_process(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+    tmp_path,  # temporary directory owned by this test
+):
     """Grow/shrink and change retained geometry without restarting Python."""
     cases = (
         "baseline",
@@ -345,13 +546,23 @@ def test_transform_settings_against_fresh_process(compiled, adapter, tmp_path):
     try:
         for case in cases:
             settings, reach = u.configuration(case=case)
-            reference = fresh_snapshot(adapter=adapter, case=case,
-                                       directory=tmp_path)
+            reference = fresh_snapshot(
+                adapter=adapter,
+                case=case,
+                directory=tmp_path,
+            )
             plan, _ = u.make_plan(compiled=compiled, settings=settings)
-            actual = snapshot(compiled=compiled, adapter=adapter,
-                              settings=settings, plan=plan)
-            assert_snapshot(actual=actual, expected=reference,
-                            context=adapter + ":" + case)
+            actual = snapshot(
+                compiled=compiled,
+                adapter=adapter,
+                settings=settings,
+                plan=plan,
+            )
+            assert_snapshot(
+                actual=actual,
+                expected=reference,
+                context=adapter + ":" + case,
+            )
             if baseline is None:
                 baseline = reference
                 retained = plan
@@ -360,23 +571,35 @@ def test_transform_settings_against_fresh_process(compiled, adapter, tmp_path):
                 # demonstrate cache invalidation, even if two runs agree.
                 assert not np.array_equal(actual[reach], baseline[reach]), case
                 original, _ = u.configuration(case="baseline")
-                old = plan_snapshot(compiled=compiled, adapter=adapter,
-                                    plan=retained, settings=original)
+                old = plan_snapshot(
+                    compiled=compiled,
+                    adapter=adapter,
+                    plan=retained,
+                    settings=original,
+                )
                 for name in old:
-                    u.assert_bits(actual=old[name], expected=baseline[name],
-                                context="old plan: " + case)
+                    u.assert_bits(
+                        actual=old[name],
+                        expected=baseline[name],
+                        context="old plan: " + case,
+                    )
     finally:
         compiled.set_omp_threads(nthreads=1)
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
 def test_plan_ownership_and_thread_setting_sequences(
-    compiled, adapter, tmp_path,
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+    tmp_path,  # temporary directory owned by this test
 ):
     """Interleave old plans, caller mutation and 1->2->1 worker changes."""
     base, _ = u.configuration(case="baseline")
-    reference = fresh_snapshot(adapter=adapter, case="baseline",
-                               directory=tmp_path)
+    reference = fresh_snapshot(
+        adapter=adapter,
+        case="baseline",
+        directory=tmp_path,
+    )
     one_worker, arguments = u.make_plan(compiled=compiled, settings=base)
     two_settings = dict(base)
     two_settings["threads"] = 2
@@ -385,7 +608,11 @@ def test_plan_ownership_and_thread_setting_sequences(
     # Both arrays and the caller's options dictionary can subsequently change.
     arguments["ell"] *= 1.31
     arguments["phi"] += 0.07
-    arguments["indices"][:] = [1, 3, 7]
+    arguments["indices"][:] = [
+        1,
+        3,
+        7,
+    ]
     arguments["nu1"] = 1.73
     arguments["window"] = False
     arguments["lmax"] = 8
@@ -394,19 +621,38 @@ def test_plan_ownership_and_thread_setting_sequences(
     public_theta[:] = 100.0
     public_full[:] = 200.0
     try:
-        for workers in (1, 2, 1):
+        for workers in (
+            1,
+            2,
+            1,
+        ):
             compiled.set_omp_threads(nthreads=workers)
-            for plan in (two_workers, one_worker, two_workers):
-                actual = snapshot(compiled=compiled, adapter=adapter,
-                                  settings=base, plan=plan)
-                assert_snapshot(actual=actual, expected=reference,
-                                context=f"{adapter}: workers={workers}")
+            for plan in (
+                two_workers,
+                one_worker,
+                two_workers,
+            ):
+                actual = snapshot(
+                    compiled=compiled,
+                    adapter=adapter,
+                    settings=base,
+                    plan=plan,
+                )
+                assert_snapshot(
+                    actual=actual,
+                    expected=reference,
+                    context=f"{adapter}: workers={workers}",
+                )
     finally:
         compiled.set_omp_threads(nthreads=1)
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
-def test_aperture_setting_sequences(compiled, adapter, tmp_path):
+def test_aperture_setting_sequences(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+    tmp_path,  # temporary directory owned by this test
+):
     """Vary independent side/filter/sample dimensions and physical values."""
     cases = (
         "aperture_base",
@@ -418,14 +664,27 @@ def test_aperture_setting_sequences(compiled, adapter, tmp_path):
     baseline = None
     try:
         for case in cases:
-            reference = fresh_snapshot(adapter=adapter, case=case,
-                                       directory=tmp_path)
-            for workers in (1, 2, 1):
+            reference = fresh_snapshot(
+                adapter=adapter,
+                case=case,
+                directory=tmp_path,
+            )
+            for workers in (
+                1,
+                2,
+                1,
+            ):
                 compiled.set_omp_threads(nthreads=workers)
-                actual = aperture_snapshot(compiled=compiled, adapter=adapter,
-                                           case=case)
-                assert_snapshot(actual=actual, expected=reference,
-                                context=f"{adapter}:{case}:{workers}")
+                actual = aperture_snapshot(
+                    compiled=compiled,
+                    adapter=adapter,
+                    case=case,
+                )
+                assert_snapshot(
+                    actual=actual,
+                    expected=reference,
+                    context=f"{adapter}:{case}:{workers}",
+                )
             if baseline is None:
                 baseline = reference
             else:
@@ -435,23 +694,37 @@ def test_aperture_setting_sequences(compiled, adapter, tmp_path):
         compiled.set_omp_threads(nthreads=1)
 
 
-def write_fresh_snapshot(adapter, case, output):
+def write_fresh_snapshot(
+    adapter,  # public interface to exercise (production or notebook)
+    case,  # named input configuration selected for this comparison
+    output,  # destination for the calculation results
+):
     """Import once, calculate one requested state, then exit the child."""
     sys.path.insert(0, str(PROJECT / "interface"))
     import cosmolike_des_3pcf_interface as compiled
 
     compiled.set_omp_threads(nthreads=1)
     if case.startswith("aperture_"):
-        result = aperture_snapshot(compiled=compiled, adapter=adapter,
-                                   case=case)
+        result = aperture_snapshot(
+            compiled=compiled,
+            adapter=adapter,
+            case=case,
+        )
     else:
         settings, _ = u.configuration(case=case)
-        result = snapshot(compiled=compiled, adapter=adapter, settings=settings)
+        result = snapshot(
+            compiled=compiled,
+            adapter=adapter,
+            settings=settings,
+        )
     np.savez(file=output, **result)
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 5 or sys.argv[1] != "--snapshot":
         raise SystemExit("Use --snapshot ADAPTER CASE OUTPUT.npz.")
-    write_fresh_snapshot(adapter=sys.argv[2], case=sys.argv[3],
-                         output=Path(sys.argv[4]))
+    write_fresh_snapshot(
+        adapter=sys.argv[2],
+        case=sys.argv[3],
+        output=Path(sys.argv[4]),
+    )

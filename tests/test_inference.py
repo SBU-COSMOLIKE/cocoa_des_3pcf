@@ -27,25 +27,69 @@ from cobaya.likelihoods.des_3pcf.survey import SurveyRows
 def rows():
     """Define three labeled measurements with distinguishable numerical units."""
     return SurveyRows(
-        kind=np.array(["xip", "xim", "map3"]),
-        bins=np.array([[0, 0, -1], [0, 0, -1], [0, 0, 0]]),
+        kind=np.array([
+            "xip",
+            "xim",
+            "map3",
+        ]),
+        bins=np.array([
+            [
+                0,
+                0,
+                -1,
+            ],
+            [
+                0,
+                0,
+                -1,
+            ],
+            [
+                0,
+                0,
+                0,
+            ],
+        ]),
         angles=np.ones((3, 3)),
-        values=np.array([4.0, 5.0, 6.0]),
-        labels=np.array(["xip:first", "xim:first", "map3:first"]),
+        values=np.array([
+            4.0,
+            5.0,
+            6.0,
+        ]),
+        labels=np.array([
+            "xip:first",
+            "xim:first",
+            "map3:first",
+        ]),
     )
 
 
 def linear_mean(parameters):
     """Return a linear response whose cross-correlations affect chi squared."""
-    return parameters["amplitude"] * np.array([1.0, 2.0, -1.0])
+    return parameters["amplitude"] * np.array([
+        1.0,
+        2.0,
+        -1.0,
+    ])
 
 
 def covariance():
     """An explicitly positive matrix with a nonzero xi/Map3 cross-covariance."""
     return np.array([
-        [2.0, 0.3, 0.7],
-        [0.3, 1.5, -0.2],
-        [0.7, -0.2, 1.0],
+        [
+            2.0,
+            0.3,
+            0.7,
+        ],
+        [
+            0.3,
+            1.5,
+            -0.2,
+        ],
+        [
+            0.7,
+            -0.2,
+            1.0,
+        ],
     ])
 
 
@@ -58,8 +102,16 @@ def discrete_model_mean(parameters):
     """
     mode = operator.index(parameters["power_mode"])
     patterns = {
-        1: np.array(object=[1.0, 2.0, -1.0]),
-        2: np.array(object=[1.0, -2.0, 3.0]),
+        1: np.array(object=[
+            1.0,
+            2.0,
+            -1.0,
+        ]),
+        2: np.array(object=[
+            1.0,
+            -2.0,
+            3.0,
+        ]),
     }
     return parameters["amplitude"] * patterns[mode]
 
@@ -97,10 +149,18 @@ def test_selection_before_inverse_and_gaussian_normalization():
     """A two-row marginal must use its covariance, not a full-inverse slice."""
     matrix = covariance()
     selection = np.array([2, 0])
-    data = np.array([0.2, 0.5, -0.1])
+    data = np.array([
+        0.2,
+        0.5,
+        -0.1,
+    ])
     likelihood = make_likelihood(
-        predict=linear_mean, rows=rows(), covariance=matrix,
-        parameters={"amplitude": 0.0}, data=data, indices=selection,
+        predict=linear_mean,
+        rows=rows(),
+        covariance=matrix,
+        parameters={"amplitude": 0.0},
+        data=data,
+        indices=selection,
     )
     reduced = matrix[np.ix_(selection, selection)]
     residual = linear_mean({"amplitude": 0.7})[selection] - data[selection]
@@ -109,7 +169,12 @@ def test_selection_before_inverse_and_gaussian_normalization():
         expected_chi2 + 2.0 * np.log(2.0 * np.pi) + np.linalg.slogdet(reduced)[1]
     )
     score = likelihood(parameters={"amplitude": 0.7})
-    np.testing.assert_allclose(score, expected_log, rtol=3.0e-15, atol=0.0)
+    np.testing.assert_allclose(
+        score,
+        expected_log,
+        rtol=3.0e-15,
+        atol=0.0,
+    )
     wrong_precision = np.linalg.inv(matrix)[np.ix_(selection, selection)]
     wrong_chi2 = float(residual @ wrong_precision @ residual)
     assert abs(wrong_chi2 - expected_chi2) > 0.01
@@ -120,7 +185,9 @@ def test_cross_covariance_is_retained_and_synthetic_data_are_fiducial():
     """The synthetic datum is the model, while the joint score retains C23."""
     matrix = covariance()
     likelihood = make_likelihood(
-        predict=linear_mean, rows=rows(), covariance=matrix,
+        predict=linear_mean,
+        rows=rows(),
+        covariance=matrix,
         parameters={"amplitude": 1.3},
     )
     np.testing.assert_array_equal(likelihood.data, linear_mean({"amplitude": 1.3}))
@@ -130,7 +197,12 @@ def test_cross_covariance_is_retained_and_synthetic_data_are_fiducial():
     residual = linear_mean({"amplitude": 1.4}) - likelihood.data
     expected = float(residual @ np.linalg.solve(matrix, residual))
     _, measured = likelihood.score_mean(mean=linear_mean({"amplitude": 1.4}))
-    np.testing.assert_allclose(measured, expected, rtol=3.0e-15, atol=0.0)
+    np.testing.assert_allclose(
+        measured,
+        expected,
+        rtol=3.0e-15,
+        atol=0.0,
+    )
     independent = matrix.copy()
     independent[:2, 2] = 0.0
     independent[2, :2] = 0.0
@@ -140,27 +212,37 @@ def test_cross_covariance_is_retained_and_synthetic_data_are_fiducial():
 
 def test_input_ownership_and_restored_check():
     """Caller edits cannot change the fixed data/covariance after preparation."""
-    data = np.array([0.1, 0.2, 0.3])
+    data = np.array([
+        0.1,
+        0.2,
+        0.3,
+    ])
     matrix = covariance()
     initial = {"amplitude": 0.5}
     likelihood = make_likelihood(
-        predict=linear_mean, rows=rows(), covariance=matrix,
-        parameters=initial, data=data,
+        predict=linear_mean,
+        rows=rows(),
+        covariance=matrix,
+        parameters=initial,
+        data=data,
     )
     reference = likelihood(parameters={"amplitude": 0.5})
     data[:] = 40.0
     matrix[:] = 0.0
     initial["amplitude"] = 100.0
     assert likelihood(parameters={"amplitude": 0.5}) == reference
-    priors = prior_distributions(priors={
+    priors = prior_distributions(
+        priors={
         "amplitude": {
             "distribution": "normal",
             "mean": 0.0,
             "sigma": 2.0,
         },
-    })
+    },
+    )
     result = check_likelihood(
-        likelihood=likelihood, distributions=priors,
+        likelihood=likelihood,
+        distributions=priors,
         specification={"check": {"parameter": "amplitude", "delta": 0.1}},
     )
     assert result["restored_bitwise"] is True
@@ -169,7 +251,8 @@ def test_input_ownership_and_restored_check():
 
 def test_normalized_prior_is_not_a_likelihood_penalty():
     """Changing a prior changes its density, not the fixed likelihood value."""
-    priors = prior_distributions(priors={
+    priors = prior_distributions(
+        priors={
         "amplitude": {
             "distribution": "normal",
             "mean": 0.0,
@@ -177,11 +260,14 @@ def test_normalized_prior_is_not_a_likelihood_penalty():
             "minimum": -0.8,
             "maximum": 0.8,
         },
-    })
+    },
+    )
     distribution = priors["amplitude"]
     assert distribution.cdf(0.8) - distribution.cdf(-0.8) == 1.0
     likelihood = make_likelihood(
-        predict=linear_mean, rows=rows(), covariance=covariance(),
+        predict=linear_mean,
+        rows=rows(),
+        covariance=covariance(),
         parameters={"amplitude": 0.0},
     )
     point = {"amplitude": 0.3}
@@ -190,15 +276,28 @@ def test_normalized_prior_is_not_a_likelihood_penalty():
     expected = likelihood.log_normalization - 0.5 * (
         residual @ np.linalg.solve(covariance(), residual)
     )
-    np.testing.assert_allclose(log_like, expected, rtol=3.0e-15, atol=0.0)
+    np.testing.assert_allclose(
+        log_like,
+        expected,
+        rtol=3.0e-15,
+        atol=0.0,
+    )
     assert abs(distribution.logpdf(point["amplitude"])) > 0.01
 
 
-@pytest.mark.parametrize("indices", [[0, 0], [0.0, 1.0], [4], []])
+@pytest.mark.parametrize("indices", [
+    [0, 0],
+    [0.0, 1.0],
+    [4],
+    [],
+])
 def test_malformed_selection_is_rejected(indices):
     """Repeated, noninteger, out-of-range and empty selections are not datasets."""
     with pytest.raises(ValueError):
         make_likelihood(
-            predict=linear_mean, rows=rows(), covariance=covariance(),
-            parameters={"amplitude": 0.0}, indices=np.asarray(indices),
+            predict=linear_mean,
+            rows=rows(),
+            covariance=covariance(),
+            parameters={"amplitude": 0.0},
+            indices=np.asarray(indices),
         )

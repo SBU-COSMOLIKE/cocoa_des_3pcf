@@ -79,7 +79,10 @@ def notebook_settings():
     return namespace["steps"], namespace["priors"]
 
 
-def derivatives(example, steps):
+def derivatives(
+    example,  # project YAML supplying the fiducial model for the derivatives
+    steps,  # finite-difference step for each varied parameter
+):
     """Five-point derivatives of the selected data vector at map_lmax = LMAX."""
     info = yaml_load_file(str(PROJECT / example))
     fiducial = dict(info["sampler"]["evaluate"]["override"])
@@ -103,22 +106,44 @@ def derivatives(example, steps):
         def get_dv(parameters):
             # cached=False: last_datavector must belong to this point.
             value = model.loglike(
-                params_values=parameters, return_derived=False, cached=False
+                params_values=parameters,
+                return_derived=False,
+                cached=False,
             )
             if not np.isfinite(value):
                 raise RuntimeError(f"Nonfinite likelihood at {parameters}.")
             selected = ci.select_joint_data_vector(
                 prediction=likelihood.last_datavector
             )
-            return np.array(selected, dtype=np.float64, copy=True)
+            return np.array(
+                selected,
+                dtype=np.float64,
+                copy=True,
+            )
 
-        names, center, dh, dh2 = cnu.differentiate(
-            predict=get_dv, parameters=fiducial, steps=steps
+        (
+            names,
+            center,
+            dh,
+            dh2,
+        ) = cnu.differentiate(
+            predict=get_dv,
+            parameters=fiducial,
+            steps=steps,
         )
-    return names, center, dh, dh2
+    return (
+        names,
+        center,
+        dh,
+        dh2,
+    )
 
 
-def errors(fisher, names, gradient):
+def errors(
+    fisher,  # Fisher information matrix in the supplied parameter order
+    names,  # ordered parameter names for the covariance or response calculation
+    gradient,  # parameter gradient of the derived amplitude S8
+):
     """Marginalized errors, sigma(S8), FoM(w, wa) and FoM(Omega_m, S8)."""
     covariance = cnu.parameter_covariance(fisher=fisher, names=names)
     sigma = np.sqrt(np.diag(covariance))
@@ -127,9 +152,18 @@ def errors(fisher, names, gradient):
     jacobian[0, names.index("omegam")] = 1.0
     jacobian[1] = gradient
     amplitude = jacobian @ covariance @ jacobian.T
-    fom_w_wa = cnu.get_FoM(i=names.index("w"), j=names.index("wa"), F=fisher)
+    fom_w_wa = cnu.get_FoM(
+        i=names.index("w"),
+        j=names.index("wa"),
+        F=fisher,
+    )
     fom_amplitude = 1.0 / np.sqrt(np.linalg.det(amplitude))
-    return sigma, s8, fom_w_wa, fom_amplitude
+    return (
+        sigma,
+        s8,
+        fom_w_wa,
+        fom_amplitude,
+    )
 
 
 def main():
@@ -148,7 +182,11 @@ def main():
     for model, example in cases:
         case_steps = dict(steps)
         if model == "tatt":
-            case_steps.update(DES_A2_1=0.02, DES_A2_2=0.03, DES_BTA_1=0.02)
+            case_steps.update(
+                DES_A2_1=0.02,
+                DES_A2_2=0.03,
+                DES_BTA_1=0.02,
+            )
 
         # Step 1: the map_lmax = 20 reference the notebook saved.
         reference = np.load(PROJECT / f"chains/fisher_ia/{model}.npz")
@@ -157,45 +195,106 @@ def main():
         same_steps = np.array_equal(reference["steps"], list(case_steps.values()))
         if not same_names or not same_steps:
             raise RuntimeError(
-                f"{model}: the saved reference used other steps; rerun EXAMPLE_FISHER_IA."
+                f"{model}: the saved reference used other steps; rerun EXAMPLE_FISHER_IA.",
             )
         covariance = reference["covariance"]
 
         # Step 2: the same derivatives at map_lmax = LMAX.
-        names, center, dh, dh2 = derivatives(example, case_steps)
+        (
+            names,
+            center,
+            dh,
+            dh2,
+        ) = derivatives(example, case_steps)
         assert names == names20, (names, names20)
-        np.savez(output / f"{model}.npz", names=np.asarray(names), center=center,
-                 derivatives_h=dh, derivatives_h2=dh2, map_lmax=LMAX)
+        np.savez(
+            output / f"{model}.npz",
+            names=np.asarray(names),
+            center=center,
+            derivatives_h=dh,
+            derivatives_h2=dh2,
+            map_lmax=LMAX,
+        )
 
         # Step 3: column changes in measurement-error units.
         factor = np.linalg.cholesky(covariance)
         d20 = reference["derivatives_h2"]
-        change = np.linalg.norm(solve_triangular(factor, dh2 - d20, lower=True), axis=0)
-        size = np.linalg.norm(solve_triangular(factor, d20, lower=True), axis=0)
+        change = np.linalg.norm(solve_triangular(
+            factor,
+            dh2 - d20,
+            lower=True,
+        ), axis=0)
+        size = np.linalg.norm(solve_triangular(
+            factor,
+            d20,
+            lower=True,
+        ), axis=0)
         map3_change = np.abs(center - reference["mean"])[400:]
         map3_change = map3_change / np.abs(reference["mean"][400:])
-        print(f"\n=== {model}: map_lmax 20 -> {LMAX}; mean max |dMap3/Map3| = "
-              f"{np.max(map3_change):.3e}")
-        for name, c, s in zip(names, change, size):
+        print(
+            f"\n=== {model}: map_lmax 20 -> {LMAX}; mean max |dMap3/Map3| = "
+            f"{np.max(map3_change):.3e}",
+        )
+        for (
+            name,
+            c,
+            s,
+        ) in zip(
+            names,
+            change,
+            size,
+        ):
             print(f"  {name:10s} derivative change {100 * c / s:8.4f} %")
 
         # Step 4: forecasts with the notebook's priors.
         gradient = reference["s8_gradient"]
         f20 = cnu.fisher_matrix(
-            derivatives=d20, names=names, covariance=covariance, priors=priors
+            derivatives=d20,
+            names=names,
+            covariance=covariance,
+            priors=priors,
         )
         f50 = cnu.fisher_matrix(
-            derivatives=dh2, names=names, covariance=covariance, priors=priors
+            derivatives=dh2,
+            names=names,
+            covariance=covariance,
+            priors=priors,
         )
-        s20, s8_20, fom20, amp20 = errors(f20, names, gradient)
-        s50, s8_50, fom50, amp50 = errors(f50, names, gradient)
+        (
+            s20,
+            s8_20,
+            fom20,
+            amp20,
+        ) = errors(
+            f20,
+            names,
+            gradient,
+        )
+        (
+            s50,
+            s8_50,
+            fom50,
+            amp50,
+        ) = errors(
+            f50,
+            names,
+            gradient,
+        )
         print(f"  sigma(S8)        {s8_20:.6e} -> {s8_50:.6e}  ratio {s8_50 / s8_20:.6f}")
         print(f"  FoM(w, wa)       {fom20:.6e} -> {fom50:.6e}  ratio {fom50 / fom20:.6f}")
         print(f"  FoM(Omega_m, S8) {amp20:.6e} -> {amp50:.6e}  ratio {amp50 / amp20:.6f}")
         worst = int(np.argmax(np.abs(s50 / s20 - 1)))
         ratio = s50[worst] / s20[worst]
         print(f"  largest marginalized-error change: {names[worst]} ratio {ratio:.6f}")
-        for name, a, b in zip(names, s20, s50):
+        for (
+            name,
+            a,
+            b,
+        ) in zip(
+            names,
+            s20,
+            s50,
+        ):
             print(f"  sigma({name}) ratio {b / a:.6f}")
 
 

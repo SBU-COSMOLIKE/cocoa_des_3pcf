@@ -57,8 +57,11 @@ def check_hashes():
         if hashlib.sha256(data).hexdigest() != entry["sha256"]:
             raise ValueError(entry["path"] + " does not match provenance.json")
         listed.add(entry["path"])
-    unlisted = sorted(path.name for path in RECORDS.iterdir()
-                      if path.is_file() and path.name not in listed)
+    unlisted = sorted(
+        path.name
+        for path in RECORDS.iterdir()
+        if path.is_file() and path.name not in listed
+    )
     if unlisted:
         raise ValueError("files not listed in provenance.json: " + ", ".join(unlisted))
 
@@ -84,7 +87,11 @@ def step_maxima(step):
             or error != step["maximum_marginalized_error_change"]
             or fom != step["maximum_pair_fom_change"]):
         raise ValueError("Saved maxima differ from the per-entry values.")
-    return derivative, error, fom
+    return (
+        derivative,
+        error,
+        fom,
+    )
 
 
 def print_comparison(name):
@@ -99,24 +106,39 @@ def print_comparison(name):
     # parameter adds six points to the one fiducial point.
     points = 6 * parameters + 1
     print(name)
-    print("  parameters", parameters, "stencil points", points)
+    print(
+        "  parameters",
+        parameters,
+        "stencil points",
+        points,
+    )
     print("  mean delta chi2", record["mean_delta_chi2"])
     print("  two-point rows bitwise equal", record["two_point_all_stencil_rows_equal"])
     passed = (record["mean_delta_chi2"] <= MEAN_BOUND
               and record["two_point_all_stencil_rows_equal"])
     for label in ("h", "h2"):
-        derivative, error, fom = step_maxima(step=record["steps"][label])
+        (
+            derivative,
+            error,
+            fom,
+        ) = step_maxima(step=record["steps"][label])
         step_passed = (derivative <= DERIVATIVE_BOUND and error <= ERROR_BOUND
                        and fom <= FOM_BOUND)
         if step_passed != record["steps"][label]["passed"]:
-            raise ValueError(name + ": recomputed decision of step " + label
-                             + " differs from the record.")
+            raise ValueError(
+                name + ": recomputed decision of step " + label
+                             + " differs from the record.",
+            )
         passed = passed and step_passed
-        print("  step", label,
-              "derivative %.5g%%" % (100.0 * derivative),
-              "error %.5g%%" % (100.0 * error),
-              "FoM %.5g%%" % (100.0 * fom),
-              "passed", step_passed)
+        print(
+            "  step",
+            label,
+            "derivative %.5g%%" % (100.0 * derivative),
+            "error %.5g%%" % (100.0 * error),
+            "FoM %.5g%%" % (100.0 * fom),
+            "passed",
+            step_passed,
+        )
     if passed != record["passed"]:
         raise ValueError(name + ": recomputed decision differs from the record.")
     print("  passed", passed)
@@ -137,15 +159,23 @@ def print_normalization():
         largest = max(largest, entry["power_normalization"])
     print("check_power_normalization.json")
     print("  points", len(entries))
-    print("  multiplier range", smallest, largest)
+    print(
+        "  multiplier range",
+        smallest,
+        largest,
+    )
     print("  largest |multiplier - 1|", max(1.0 - smallest, largest - 1.0))
     # Before the CAMB refinement: the Y3 joint record holds the legacy
     # multiplier for the same fiducial k, P_lin(k, z=0) and sigma8 inputs.
     joint = json.loads((RECORDS.parent / "bihalofit_joint_y3.json").read_text())
     for case in joint["cases"]:
         if "baseline" in case:
-            print("bihalofit_joint_y3.json", case["name"],
-                  "legacy multiplier", case["baseline"]["power_normalization"])
+            print(
+                "bihalofit_joint_y3.json",
+                case["name"],
+                "legacy multiplier",
+                case["baseline"]["power_normalization"],
+            )
 
 
 def main():

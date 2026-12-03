@@ -45,7 +45,8 @@ import sys
 HARNESS_NAME = "des_3pcf_cocoa_test_utils"
 if HARNESS_NAME not in sys.modules:
     harness_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+        os.path.dirname(os.path.abspath(__file__)),
+        "cocoa_test_utils.py",
     )
     harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
     sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
@@ -80,18 +81,27 @@ COLD_REQUESTS = []
 class ExactColdPower(joint_shear):
     """Read the cold field unchanged, counting each request."""
 
-    def cold_power_interpolator(self, extrap_kmin, extrap_kmax):
+    def cold_power_interpolator(
+        self,
+        extrap_kmin,  # lower extrapolation limit for the provider power in inverse Mpc
+        extrap_kmax,  # upper extrapolation limit for the provider power in inverse Mpc
+    ):
         """Return the provider's cold-field interpolator."""
         COLD_REQUESTS.append("exact")
         return super().cold_power_interpolator(
-            extrap_kmin=extrap_kmin, extrap_kmax=extrap_kmax,
+            extrap_kmin=extrap_kmin,
+            extrap_kmax=extrap_kmax,
         )
 
 
 class TotalColdPower(joint_shear):
     """Read the total-matter power in place of the cold field."""
 
-    def cold_power_interpolator(self, extrap_kmin, extrap_kmax):
+    def cold_power_interpolator(
+        self,
+        extrap_kmin,  # lower extrapolation limit for the provider power in inverse Mpc
+        extrap_kmax,  # upper extrapolation limit for the provider power in inverse Mpc
+    ):
         """Return the provider's delta_tot interpolator."""
         COLD_REQUESTS.append("total")
         return self.provider.get_Pk_interpolator(
@@ -105,9 +115,17 @@ class TotalColdPower(joint_shear):
 def parse(argv):
     """Read --mode, --configuration and --output."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", choices=["exact", "total"], required=True)
+    parser.add_argument(
+        "--mode",
+        choices=["exact", "total"],
+        required=True,
+    )
     parser.add_argument("--configuration", default="EXAMPLE_EVALUATE1.yaml")
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        required=True,
+    )
     return parser.parse_args(argv)
 
 
@@ -126,39 +144,73 @@ def load_configuration(filename):
     # the example's own CAMB settings, printed below for the record.
     camb_settings = info["theory"]["camb"]["extra_args"]
     likelihood_name = next(iter(info["likelihood"]))
-    return info, fiducial, camb_settings, likelihood_name
+    return (
+        info,
+        fiducial,
+        camb_settings,
+        likelihood_name,
+    )
 
 
-def check_same_configuration(configuration, output):
+def check_same_configuration(
+    configuration,  # model configuration to compare with the saved one
+    output,  # destination for the calculation results
+):
     """Refuse a total run whose configuration differs from the exact run's."""
     saved = (output / "exact_configuration.yaml").read_text()
     if configuration != saved:
         raise ValueError(
             "The total run must use the byte-identical Cobaya configuration "
             "saved by the exact run; rerun --mode exact into this --output "
-            "or choose a new directory."
+            "or choose a new directory.",
         )
 
 
-def record_power_ratio(provider, camb_settings, output, mode, index):
+def record_power_ratio(
+    provider,  # Cobaya provider supplying total and cold matter power
+    camb_settings,  # CAMB settings recorded with the spectra and predictions
+    output,  # destination for the calculation results
+    mode,  # name of the cold-power convention selected for this run
+    index,  # index of the cosmological point whose spectra are saved
+):
     """Save P_mm/P_cb - 1 of the two true CAMB spectra at one point."""
     # These k values are physical 1/Mpc, with no h rescaling.
-    k = np.geomspace(1.0e-4, float(camb_settings["kmax"]), 301)
-    z = np.array([0.0, 0.5, 1.0, 2.0])
+    k = np.geomspace(
+        1.0e-4,
+        float(camb_settings["kmax"]),
+        301,
+    )
+    z = np.array([
+        0.0,
+        0.5,
+        1.0,
+        2.0,
+    ])
     cold = provider.get_Pk_interpolator(
-        var_pair=("delta_nonu", "delta_nonu"), nonlinear=False,
+        var_pair=("delta_nonu", "delta_nonu"),
+        nonlinear=False,
     )
     total = provider.get_Pk_interpolator(
-        var_pair=("delta_tot", "delta_tot"), nonlinear=False,
+        var_pair=("delta_tot", "delta_tot"),
+        nonlinear=False,
     )
     ratio = total.P(z, k) / cold.P(z, k) - 1.0
-    np.savetxt(output / (mode + f"_power_{index}.txt"),
-               np.column_stack((k, ratio.T)),
-               header="k_per_Mpc Pmm_over_Pcb_minus1_z0 z0p5 z1 z2")
+    np.savetxt(
+        output / (mode + f"_power_{index}.txt"),
+        np.column_stack((k, ratio.T)),
+        header="k_per_Mpc Pmm_over_Pcb_minus1_z0 z0p5 z1 z2",
+    )
     return ratio
 
 
-def evaluate_points(model, likelihood, points, output, mode, camb_settings):
+def evaluate_points(
+    model,  # prepared physical model supplying the requested predictions
+    likelihood,  # initialized joint likelihood whose predictions are compared
+    points,  # cosmological parameter dictionaries evaluated in order
+    output,  # destination for the calculation results
+    mode,  # name of the cold-power convention selected for this run
+    camb_settings,  # CAMB settings recorded with the spectra and predictions
+):
     """Evaluate every point and return the masked and full prediction vectors.
 
     Raises:
@@ -178,25 +230,54 @@ def evaluate_points(model, likelihood, points, output, mode, camb_settings):
         full_vectors.append(full.copy())
         vectors.append(vector.copy())
         # Inspect the two true CAMB spectra even in the substitution run.
-        ratio = record_power_ratio(provider=model.provider,
-                                   camb_settings=camb_settings,
-                                   output=output, mode=mode, index=index)
+        ratio = record_power_ratio(
+            provider=model.provider,
+            camb_settings=camb_settings,
+            output=output,
+            mode=mode,
+            index=index,
+        )
         neutrinos = model.provider.get_Omega_nu_massive(z=np.array([0.0]))[0]
         fraction = float(neutrinos) / point["omegam"]
-        print(mode, index, "f_nu", fraction,
-              "power_fraction_range", ratio.min(), ratio.max(), flush=True)
+        print(
+            mode,
+            index,
+            "f_nu",
+            fraction,
+            "power_fraction_range",
+            ratio.min(),
+            ratio.max(),
+            flush=True,
+        )
     return vectors, full_vectors
 
 
-def write_provenance(output, mode):
+def write_provenance(
+    output,  # destination for the calculation results
+    mode,  # name of the cold-power convention selected for this run
+):
     """Write the mode, the cold-request count, the native hash and git revisions."""
     native = Path(ci.__file__)
-    record = ["mode " + mode, "cold_requests " + str(len(COLD_REQUESTS)),
-              "native_sha256 " + hashlib.sha256(native.read_bytes()).hexdigest()]
-    repositories = [u.PROJECT_DIR, u.CORE_DIR, u.ROOT_DIR / "external_modules/code/CAMB"]
+    record = [
+        "mode " + mode,
+        "cold_requests " + str(len(COLD_REQUESTS)),
+        "native_sha256 " + hashlib.sha256(native.read_bytes()).hexdigest(),
+    ]
+    repositories = [
+        u.PROJECT_DIR,
+        u.CORE_DIR,
+        u.ROOT_DIR / "external_modules/code/CAMB",
+    ]
     for repository in repositories:
         revision = subprocess.check_output(
-            ["git", "-C", str(repository), "rev-parse", "HEAD"], text=True,
+            [
+                "git",
+                "-C",
+                str(repository),
+                "rev-parse",
+                "HEAD",
+            ],
+            text=True,
         ).strip()
         record.append(str(repository) + " " + revision)
     (output / (mode + "_provenance.txt")).write_text("\n".join(record) + "\n")
@@ -208,17 +289,30 @@ def main(argv=None):
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     os.chdir(u.ROOT_DIR)
-    info, fiducial, camb_settings, name = load_configuration(args.configuration)
+    (
+        info,
+        fiducial,
+        camb_settings,
+        name,
+    ) = load_configuration(args.configuration)
     configuration = yaml_dump(info)
     if args.mode == "total":
         check_same_configuration(configuration=configuration, output=output)
     (output / (args.mode + "_configuration.yaml")).write_text(configuration)
     print(f"Effective CAMB settings: {camb_settings}", flush=True)
-    points = [fiducial, dict(fiducial, omegam=0.25), dict(fiducial, omegam=0.40)]
+    points = [
+        fiducial,
+        dict(fiducial, omegam=0.25),
+        dict(fiducial, omegam=0.40),
+    ]
     rows = []
     for point in points:
         rows.append([point[key] for key in fiducial])
-    np.savetxt(output / "points.txt", rows, header=" ".join(fiducial))
+    np.savetxt(
+        output / "points.txt",
+        rows,
+        header=" ".join(fiducial),
+    )
 
     # The configuration saved above is the example's; only the likelihood
     # class given to Cobaya differs between the two modes.
@@ -227,8 +321,12 @@ def main(argv=None):
     model = get_model(info)
     likelihood = model.likelihood[name]
     vectors, full_vectors = evaluate_points(
-        model=model, likelihood=likelihood, points=points, output=output,
-        mode=args.mode, camb_settings=camb_settings,
+        model=model,
+        likelihood=likelihood,
+        points=points,
+        output=output,
+        mode=args.mode,
+        camb_settings=camb_settings,
     )
     if not COLD_REQUESTS:
         raise ValueError("The run never read the cold field; nothing was substituted.")
@@ -236,7 +334,7 @@ def main(argv=None):
     if precision.shape != (vectors[0].size, vectors[0].size):
         raise ValueError(
             f"Masked covariance is {precision.shape} for vectors of length "
-            f"{vectors[0].size}; the dataset mask changed."
+            f"{vectors[0].size}; the dataset mask changed.",
         )
     np.save(output / (args.mode + "_vectors.npy"), vectors)
     np.save(output / (args.mode + "_full_vectors.npy"), full_vectors)
@@ -248,9 +346,22 @@ def main(argv=None):
         difference = np.asarray(vectors) - reference
         # einsum "ni,ij,nj->n": for each point n, the quadratic form
         # difference[n] @ precision @ difference[n].
-        distances = np.einsum("ni,ij,nj->n", difference, precision, difference)
-        np.savetxt(output / "distances.txt", distances, header="direct_vector_delta_chi2")
-        print("Direct-vector distances:", distances, flush=True)
+        distances = np.einsum(
+            "ni,ij,nj->n",
+            difference,
+            precision,
+            difference,
+        )
+        np.savetxt(
+            output / "distances.txt",
+            distances,
+            header="direct_vector_delta_chi2",
+        )
+        print(
+            "Direct-vector distances:",
+            distances,
+            flush=True,
+        )
     write_provenance(output=output, mode=args.mode)
     model.close()
 

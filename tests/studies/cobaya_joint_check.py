@@ -28,9 +28,17 @@ import cosmolike_des_3pcf_interface as ci
 def main():
     """Compare both IA choices and vary cosmology, IA and source shifts."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--threads", type=int, default=1, choices=range(1, 5))
-    parser.add_argument("--output", type=Path,
-                        default=PROJECT / "chains/cobaya_joint_check.txt")
+    parser.add_argument(
+        "--threads",
+        type=int,
+        default=1,
+        choices=range(1, 5),
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=PROJECT / "chains/cobaya_joint_check.txt",
+    )
     args = parser.parse_args()
     records = []
     for number, mode in ((3, "NLA"), (4, "TATT")):
@@ -54,8 +62,11 @@ def main():
             if not np.isfinite(score.logpost) or chi2 > 1.0e-6:
                 raise AssertionError(f"{mode}: reference discrepancy chi2={chi2}.")
             records.append(f"{mode} reference delta_chi2 = {chi2:.17e}")
-            for parameter, step in (("DES_A1_1", 0.01), ("DES_DZ_S1", 0.001),
-                                    ("omegam", 0.003)):
+            for parameter, step in (
+                ("DES_A1_1", 0.01),
+                ("DES_DZ_S1", 0.001),
+                ("omegam", 0.003),
+            ):
                 displaced = dict(point)
                 displaced[parameter] += step
                 changed_score = model.logposterior(params_values=displaced)

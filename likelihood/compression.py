@@ -65,7 +65,11 @@ class CompressedRows:
     no meaning for it and only a label and a value exist.
     """
 
-    def __init__(self, labels, values):
+    def __init__(
+        self,
+        labels,  # one text label per mode
+        values,  # one measured (compressed) value per mode
+    ):
         """Copy the mode labels and their one-dimensional values.
 
         Arguments:
@@ -75,8 +79,16 @@ class CompressedRows:
         Side effects: copies both arrays, so later caller edits cannot
         change this object.
         """
-        self.labels = np.array(labels, dtype=str, copy=True)
-        self.values = np.array(values, dtype=float, copy=True)
+        self.labels = np.array(
+            labels,
+            dtype=str,
+            copy=True,
+        )
+        self.values = np.array(
+            values,
+            dtype=float,
+            copy=True,
+        )
 
 
 class LinearCompression:
@@ -95,7 +107,13 @@ class LinearCompression:
       Copies all arrays. Subsequent caller edits cannot change the statistic.
     """
 
-    def __init__(self, matrix, input_labels, output_labels, metadata):
+    def __init__(
+        self,
+        matrix,  # linear map from original data rows to compressed modes
+        input_labels,  # ordered labels of survey rows along the matrix columns
+        output_labels,  # ordered compressed mode labels along the matrix rows
+        metadata,  # provenance of the fitted compression to save with its matrix
+    ):
         """Validate dimensions and numerical rank before accepting a statistic.
 
         Arguments:
@@ -116,7 +134,11 @@ class LinearCompression:
         # Copy the inputs; the checks below then run on data the caller can
         # no longer change.
         # ------------------------------------------------------------------
-        matrix = np.array(matrix, dtype=float, copy=True)
+        matrix = np.array(
+            matrix,
+            dtype=float,
+            copy=True,
+        )
         original = np.asarray(input_labels, dtype=str)
         output = np.asarray(output_labels, dtype=str)
 
@@ -158,7 +180,11 @@ class LinearCompression:
         # ------------------------------------------------------------------
         if not isinstance(metadata, dict) or not metadata:
             raise ValueError("Compression requires explicit training/source metadata.")
-        self.metadata_json = json.dumps(metadata, allow_nan=False, sort_keys=True)
+        self.metadata_json = json.dumps(
+            metadata,
+            allow_nan=False,
+            sort_keys=True,
+        )
         self.matrix = matrix.copy()
         self.input_labels = original.copy()
         self.output_labels = output.copy()
@@ -195,7 +221,7 @@ class LinearCompression:
         if (values.ndim not in (1, 2) or values.shape[0] != self.matrix.shape[1]
                 or not np.all(np.isfinite(values))):
             raise ValueError(
-                "Compression input must be finite with the trained row count."
+                "Compression input must be finite with the trained row count.",
             )
         return self.matrix @ values
 
@@ -275,7 +301,15 @@ def load_compression(path):
         )
 
 
-def fit_compression(covariance, derivatives, labels, kind, mode, metadata, rtol=1.e-10):
+def fit_compression(
+    covariance,  # positive [ndata,ndata] training covariance
+    derivatives,  # [ndata,nparameter], including every varied nuisance column
+    labels,  # survey row labels in data-vector order
+    kind,  # statistic type of each survey row, distinguishing xi+, xi- and Map3
+    mode,  # 'joint', 'xi_moped', or 'conditional_xi'
+    metadata,  # source and training point, supplied by the caller
+    rtol=1.e-10,  # relative singular-value cutoff after unit-norm column scaling
+):
     """Train a Gaussian response-subspace compression at one fixed point.
 
     The mechanism, in whitened coordinates (module docstring): with
@@ -320,8 +354,11 @@ def fit_compression(covariance, derivatives, labels, kind, mode, metadata, rtol=
     # ----------------------------------------------------------------------
     if not isinstance(metadata, dict) or not metadata:
         raise ValueError("Training requires explicit source and fiducial metadata.")
-    covariance = symmetric_matrix(values=covariance, name="Training covariance",
-                                  positive=True)
+    covariance = symmetric_matrix(
+        values=covariance,
+        name="Training covariance",
+        positive=True,
+    )
     derivatives = np.asarray(derivatives, dtype=float)
     labels = np.asarray(labels, dtype=str)
     kind = np.asarray(kind, dtype=str)
@@ -330,9 +367,13 @@ def fit_compression(covariance, derivatives, labels, kind, mode, metadata, rtol=
             or derivatives.shape[1] < 1 or not np.all(np.isfinite(derivatives))
             or labels.shape != (size,) or kind.shape != (size,)):
         raise ValueError(
-            "Training derivatives and row descriptions have inconsistent sizes."
+            "Training derivatives and row descriptions have inconsistent sizes.",
         )
-    if mode not in ("joint", "xi_moped", "conditional_xi"):
+    if mode not in (
+        "joint",
+        "xi_moped",
+        "conditional_xi",
+    ):
         raise ValueError("Compression mode must be joint, xi_moped or conditional_xi.")
     if not np.isfinite(rtol) or not 0.0 < rtol < 1.0:
         raise ValueError("Compression rtol must lie strictly between zero and one.")
@@ -344,7 +385,11 @@ def fit_compression(covariance, derivatives, labels, kind, mode, metadata, rtol=
     retained = np.empty(0, dtype=int)
     compressed = np.arange(size)
     if mode != "joint":
-        if not np.all(np.isin(kind, ["xip", "xim", "map3"])):
+        if not np.all(np.isin(kind, [
+            "xip",
+            "xim",
+            "map3",
+        ])):
             raise ValueError("Partial compression requires xip/xim/map3 row kinds.")
         retained = np.flatnonzero(kind == "map3")
         compressed = np.flatnonzero(kind != "map3")
@@ -365,9 +410,15 @@ def fit_compression(covariance, derivatives, labels, kind, mode, metadata, rtol=
         other = covariance[np.ix_(retained, retained)]
         cross = covariance[np.ix_(compressed, retained)]
         factor = np.linalg.cholesky(other)
-        whitened_cross = solve_triangular(a=factor, b=cross.T, lower=True)
+        whitened_cross = solve_triangular(
+            a=factor,
+            b=cross.T,
+            lower=True,
+        )
         whitened_response = solve_triangular(
-            a=factor, b=derivatives[retained], lower=True,
+            a=factor,
+            b=derivatives[retained],
+            lower=True,
         )
         conditional -= whitened_cross.T @ whitened_cross
         response -= whitened_cross.T @ whitened_response
@@ -376,10 +427,18 @@ def fit_compression(covariance, derivatives, labels, kind, mode, metadata, rtol=
     # Whitening: factor the (conditioned) covariance and map the response
     # into coordinates where that covariance is the identity.
     # ----------------------------------------------------------------------
-    factor = np.linalg.cholesky(symmetric_matrix(
-        values=conditional, name="Conditional training covariance", positive=True,
-    ))
-    whitened = solve_triangular(a=factor, b=response, lower=True)
+    factor = np.linalg.cholesky(
+        symmetric_matrix(
+            values=conditional,
+            name="Conditional training covariance",
+            positive=True,
+        ),
+    )
+    whitened = solve_triangular(
+        a=factor,
+        b=response,
+        lower=True,
+    )
 
     # ----------------------------------------------------------------------
     # Scaled SVD: parameter units cannot decide numerical rank, so each
@@ -396,7 +455,11 @@ def fit_compression(covariance, derivatives, labels, kind, mode, metadata, rtol=
     if np.any(active):
         scaled = whitened[:, active] / maxima[active]
         scales[active] = np.linalg.norm(scaled, axis=0)
-        basis, singular, _ = np.linalg.svd(scaled / scales[active], full_matrices=False)
+        (
+            basis,
+            singular,
+            _,
+        ) = np.linalg.svd(scaled / scales[active], full_matrices=False)
         rank = int(np.count_nonzero(singular > rtol * singular[0]))
     else:
         basis = np.empty((compressed.size, 0))
@@ -410,7 +473,11 @@ def fit_compression(covariance, derivatives, labels, kind, mode, metadata, rtol=
     # solve applies L^-T), place those mode rows on the compressed columns,
     # and give each retained Map3 row an identity row of its own.
     # ----------------------------------------------------------------------
-    weights = solve_triangular(a=factor.T, b=basis[:, :rank], lower=False).T
+    weights = solve_triangular(
+        a=factor.T,
+        b=basis[:, :rank],
+        lower=False,
+    ).T
     matrix = np.zeros((rank + retained.size, size))
     matrix[:rank, compressed] = weights
     matrix[rank + np.arange(retained.size), retained] = 1.0
@@ -438,7 +505,12 @@ def fit_compression(covariance, derivatives, labels, kind, mode, metadata, rtol=
     )
 
 
-def finite_simulation_factors(simulations, size, parameters, chi2_min):
+def finite_simulation_factors(
+    simulations,  # N_s, the number of simulations behind the covariance
+    size,  # n_d, the number of data points (after any compression)
+    parameters,  # n_p, the number of sampled parameters
+    chi2_min,  # minimum chi-squared used in the finite-simulation variance factor
+):
     """Return the variance factors of a covariance estimated from simulations.
 
     A covariance estimated from N_s simulations is noisy, and a fit of
@@ -507,32 +579,39 @@ def finite_simulation_factors(simulations, size, parameters, chi2_min):
       ValueError for counts that are not positive integers, n_p > n_d,
       N_s <= n_d + 4, or a negative or nonfinite chi2_min.
     """
-    for name, value in (("simulations", simulations), ("size", size),
-                        ("parameters", parameters)):
+    for name, value in (
+        ("simulations", simulations),
+        ("size", size),
+        ("parameters", parameters),
+    ):
         # A bool or non-numeric value is refused before np.isfinite,
         # which would raise TypeError on it.
         if (isinstance(value, bool) or not isinstance(value, numbers.Real)
                 or not np.isfinite(value) or int(value) != value or value < 1):
             raise ValueError(
                 f"{name} = {value!r}; the simulation, data and parameter "
-                "counts must be positive integers.")
+                "counts must be positive integers.",
+            )
     mocks = int(simulations)
     rows = int(size)
     sampled = int(parameters)
     if sampled > rows:
         raise ValueError(
             f"parameters = {sampled} exceeds size = {rows}; the Percival "
-            "likelihood needs 1 <= n_p <= n_d. Check parameter_count.")
+            "likelihood needs 1 <= n_p <= n_d. Check parameter_count.",
+        )
     if mocks <= rows + 4:
         raise ValueError(
             f"simulations = {mocks} for size = {rows}; the factors need "
             "N_s > n_d + 4, because B divides by N_s - n_d - 4. Compress the "
-            "data vector or use more simulations.")
+            "data vector or use more simulations.",
+        )
     if (isinstance(chi2_min, bool) or not isinstance(chi2_min, numbers.Real)
             or not np.isfinite(chi2_min) or chi2_min < 0.0):
         raise ValueError(
             f"chi2_min = {chi2_min!r}; the best-fit chi2 must be finite and "
-            "nonnegative (0 for a noise-free vector).")
+            "nonnegative (0 for a noise-free vector).",
+        )
 
     # The same arithmetic, in the same order, as the compiled likelihood's
     # Percival exponent (cosmolike/3pcf/threepcf_interface.cpp).

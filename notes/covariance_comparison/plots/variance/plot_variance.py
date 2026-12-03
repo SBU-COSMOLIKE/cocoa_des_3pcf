@@ -48,7 +48,12 @@ ax.errorbar(
     capsize=3,
 )
 # Equality is a reference line, identified by the caption rather than a legend.
-ax.axhline(y=1., color="0.5", linestyle=":", linewidth=1.)
+ax.axhline(
+    y=1.,
+    color="0.5",
+    linestyle=":",
+    linewidth=1.,
+)
 ax.set_xlabel("Pair separation [arcmin]", fontsize=11)
 ax.set_ylabel("Variance / released variance", fontsize=11)
 ax.tick_params(axis="both", labelsize=10)

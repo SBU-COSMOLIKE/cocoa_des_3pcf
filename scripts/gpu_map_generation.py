@@ -28,8 +28,22 @@ import mlx.core as mx
 from generate_maps import transform
 
 
-def generate_gpu_map(sht, seed, record, data, roots, variance, ell, factor,
-                     indices, geometry, nodes, weights, threads, pipeline=False):
+def generate_gpu_map(
+    sht,  # scalar spherical harmonic transform running on the GPU
+    seed,  # random seed assigned to this map
+    record,  # calibration metadata for the map generator
+    data,  # calibration arrays for spectra, field transforms and shape noise
+    roots,  # covariance square root at each harmonic degree for the source bins
+    variance,  # variance of the latent field in each source bin
+    ell,  # angular multipole values used by the calculation
+    factor,  # harmonic conversion factor from convergence to E-mode shear
+    indices,  # indices of the retained survey footprint pixels
+    geometry,  # HEALPix ring geometry for the spherical harmonic transforms
+    nodes,  # nodes for Gaussian quadrature over the latent normal field
+    weights,  # quadrature weights for the latent normal field
+    threads,  # number of threads requested for the calculation
+    pipeline=False,  # False performs each shear step immediately on the main thread
+):
     """Generate one four-bin shear realization using the scalar GPU path.
 
     roots[ell] correlates the four Gaussian source-bin coefficients. The
@@ -66,15 +80,26 @@ def generate_gpu_map(sht, seed, record, data, roots, variance, ell, factor,
     # by white coefficients creates the chosen cross-bin angular spectra.
     # The coefficients are rounded to complex64 only after this
     # double-precision draw.
-    alms = np.einsum('nij,nj->ni', roots[ell], white).T.astype(np.complex64)
-    result = np.empty((4, 2, len(indices)), dtype=np.float32)
+    alms = np.einsum(
+        'nij,nj->ni',
+        roots[ell],
+        white,
+    ).T.astype(np.complex64)
+    result = np.empty((
+        4,
+        2,
+        len(indices),
+    ), dtype=np.float32)
     diagnostics = []
     # A single CPU consumer preserves the noise-draw order across bins.
     # Only this consumer calls rng after the initial harmonic draws above.
     # The main thread owns all Metal operations; no GPU context is shared
     # between Python threads. Each submitted coefficient array is an owned
     # CPU copy, so the next GPU solve cannot overwrite it.
-    def finish_shear(source, coefficients):
+    def finish_shear(
+        source,  # index of the source bin whose noisy shear is being synthesized
+        coefficients,  # packed harmonic coefficients of this source-bin convergence map
+    ):
         """Finish one source bin using only CPU arrays and the fixed RNG.
 
         coefficients is an owned packed complex64 harmonic array. Inputs
@@ -118,7 +143,13 @@ def generate_gpu_map(sht, seed, record, data, roots, variance, ell, factor,
             # The mean and norm above are ensemble quantities, not this map's
             # measured mean or RMS. Per-map renormalization would erase part of
             # the fluctuation a covariance is meant to measure.
-            a1, a2, b, x0, transition = data['parameters'][source].astype(np.float32)
+            (
+                a1,
+                a2,
+                b,
+                x0,
+                transition,
+            ) = data['parameters'][source].astype(np.float32)
             g = gaussian
             # float(np.float32(x)) first rounds a scalar to float32
             # precision, then hands MLX a plain Python float, so the
@@ -126,8 +157,9 @@ def generate_gpu_map(sht, seed, record, data, roots, variance, ell, factor,
             # constants as the Metal point branch of generate_one.
             value = (mx.exp(float(a1)*g-float(a1*a1/2.))+float(b)*g)*mx.exp(
                 float((a2-a1)/transition)*mx.logaddexp(
-                    mx.array(0., dtype=mx.float32), float(transition)*(g-float(x0)),
-                )
+                    mx.array(0., dtype=mx.float32),
+                    float(transition)*(g-float(x0)),
+                ),
             )
             kappa = float(np.float32(np.sqrt(variance[source])))*(
                 value-float(np.float32(mean)))/float(np.float32(norm))
@@ -144,9 +176,15 @@ def generate_gpu_map(sht, seed, record, data, roots, variance, ell, factor,
             # pixels. Keep the original noise draw order for reproducibility.
             # Materialize an owned CPU array before scheduling the shear.
             owned = np.array(coefficients)
-            entry = [source, synthesized-start, transformed-synthesized,
-                     solved-transformed, 0., quality['iterations'],
-                     quality['normal_residual']]
+            entry = [
+                source,
+                synthesized-start,
+                transformed-synthesized,
+                solved-transformed,
+                0.,
+                quality['iterations'],
+                quality['normal_residual'],
+            ]
             diagnostics.append(entry)
             if executor is None:
                 result[source], entry[4] = finish_shear(source, owned)
@@ -154,7 +192,11 @@ def generate_gpu_map(sht, seed, record, data, roots, variance, ell, factor,
                 # A Future is a receipt for a queued CPU result. Do not call
                 # result() here: that would wait immediately and remove the
                 # intended overlap with the next GPU source-bin calculation.
-                pending.append((source, executor.submit(finish_shear, source, owned)))
+                pending.append((source, executor.submit(
+                    finish_shear,
+                    source,
+                    owned,
+                )))
         # Collect in source order after submitting all bins. Only this main
         # thread writes the final result array and diagnostic list. Reading
         # future.result() also propagates any CPU exception to the caller.

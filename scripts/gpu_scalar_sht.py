@@ -156,7 +156,11 @@ def split(values):
 class MetalScalarSHT:
     """Cache geometry and recurrence constants; keep transformed arrays on GPU."""
 
-    def __init__(self, geometry, lmax):
+    def __init__(
+        self,
+        geometry,  # HEALPix ring geometry for the spherical harmonic transforms
+        lmax,  # harmonic cutoff of the coefficients
+    ):
         """Prepare the ring geometry, Legendre seeds and FFT plans once.
 
         Arguments:
@@ -200,12 +204,18 @@ class MetalScalarSHT:
         ca = np.zeros(self.na)
         cb = np.zeros(self.na)
         for order in m:
-            ell = np.arange(order+1, self.nm, dtype=float)
+            ell = np.arange(
+                order+1,
+                self.nm,
+                dtype=float,
+            )
             a = np.sqrt((ell**2-order**2)/(4*ell**2-1))
             previous = np.zeros_like(a)
             valid = ell > 1
-            previous[valid] = np.sqrt(((ell[valid]-1)**2-order**2)
-                                     /(4*(ell[valid]-1)**2-1))
+            previous[valid] = np.sqrt(
+                ((ell[valid]-1)**2-order**2)
+                                     /(4*(ell[valid]-1)**2-1),
+            )
             ca[starts[order]+ell.astype(int)] = 1/a
             cb[starts[order]+ell.astype(int)] = previous/a
         self.ca, self.cb = split(ca), split(cb)
@@ -213,7 +223,8 @@ class MetalScalarSHT:
         # rotates each ring's Fourier wave to its actual first pixel.
         angle = geometry['phi0'][:, None]*m
         self.phase = mx.array(
-            np.stack((np.cos(angle), np.sin(angle)), axis=-1).astype(np.float32))
+            np.stack((np.cos(angle), np.sin(angle)), axis=-1).astype(np.float32),
+        )
         self.ngpu = mx.array(self.nphi)
         self.sgpu = mx.array(self.ringstart)
         self.rgpu = mx.array(np.repeat(np.arange(self.nr, dtype=np.int32), self.nphi))
@@ -230,44 +241,105 @@ class MetalScalarSHT:
             size = int(length) if length else int(n[0, 0])
             j = np.arange(size)[None, :]
             index = self.ringstart[rings, None]+j
-            index = np.where(j<n, index, 0).astype(np.int32)
+            index = np.where(
+                j<n,
+                index,
+                0,
+            ).astype(np.int32)
             if length:
-                chirp = np.where(j<n, np.exp(-1j*np.pi*j*j/n), 0).astype(np.complex64)
-                signed = np.where(j<n, j, j-size)
+                chirp = np.where(
+                    j<n,
+                    np.exp(-1j*np.pi*j*j/n),
+                    0,
+                ).astype(np.complex64)
+                signed = np.where(
+                    j<n,
+                    j,
+                    j-size,
+                )
                 valid = (j<n)|(j>=size-n+1)
                 convolution = np.where(
-                    valid, np.exp(1j*np.pi*signed*signed/n), 0).astype(np.complex64)
+                    valid,
+                    np.exp(1j*np.pi*signed*signed/n),
+                    0,
+                ).astype(np.complex64)
                 kernel = mx.fft.fft(mx.array(convolution), axis=-1)
                 mx.eval(kernel)
                 chirp = mx.array(chirp)
             else:
                 chirp, kernel = None, None
-            self.fft_groups.append((rings, mx.array(index), chirp, kernel))
-        common = ['starts', 'costheta', 'seed', 'exponents', 'ca', 'cb']
+            self.fft_groups.append((
+                rings,
+                mx.array(index),
+                chirp,
+                kernel,
+            ))
+        common = [
+            'starts',
+            'costheta',
+            'seed',
+            'exponents',
+            'ca',
+            'cb',
+        ]
         self.forward_kernel = mx.fast.metal_kernel(
-            name='scalar_latitude_synthesis', input_names=common+['alm'],
-            output_names=['out'], source=FORWARD, header=HEADER,
+            name='scalar_latitude_synthesis',
+            input_names=common+['alm'],
+            output_names=['out'],
+            source=FORWARD,
+            header=HEADER,
         )
         self.adjoint_kernel = mx.fast.metal_kernel(
-            name='scalar_latitude_adjoint', input_names=common+['rings'],
-            output_names=['out'], source=ADJOINT, header=HEADER,
+            name='scalar_latitude_adjoint',
+            input_names=common+['rings'],
+            output_names=['out'],
+            source=ADJOINT,
+            header=HEADER,
         )
         self.alias_kernel = mx.fast.metal_kernel(
             name='scalar_ring_alias',
-            input_names=['rings', 'phase', 'ring_of_pixel', 'nphi', 'ringstart'],
-            output_names=['out'], source=ALIAS,
+            input_names=[
+                'rings',
+                'phase',
+                'ring_of_pixel',
+                'nphi',
+                'ringstart',
+            ],
+            output_names=['out'],
+            source=ALIAS,
         )
         self.unalias_kernel = mx.fast.metal_kernel(
             name='scalar_ring_unalias',
-            input_names=['fftmap', 'phase', 'nphi', 'ringstart'],
-            output_names=['out'], source=UNALIAS,
+            input_names=[
+                'fftmap',
+                'phase',
+                'nphi',
+                'ringstart',
+            ],
+            output_names=['out'],
+            source=UNALIAS,
         )
-        mx.eval(self.seed, self.ca, self.cb, self.costheta, self.phase)
+        mx.eval(
+            self.seed,
+            self.ca,
+            self.cb,
+            self.costheta,
+            self.phase,
+        )
 
-    def ring_fft(self, values, inverse):
+    def ring_fft(
+        self,
+        values,  # samples grouped by HEALPix ring for the azimuthal transform
+        inverse,  # whether to compute the unnormalized inverse Fourier sum
+    ):
         """Batched exact-length FFTs through power-of-two Bluestein convolutions."""
         rows = [None]*self.nr
-        for rings, index, chirp, kernel in self.fft_groups:
+        for (
+            rings,
+            index,
+            chirp,
+            kernel,
+        ) in self.fft_groups:
             block = values[index]
             # conj(FFT(conj(x))) is the unnormalized inverse Fourier sum.
             # Synthesis needs that sum, not the inverse FFT divided by N.
@@ -278,7 +350,8 @@ class MetalScalarSHT:
                 transformed = mx.fft.fft(block, axis=-1)
             else:
                 transformed = mx.fft.ifft(
-                    mx.fft.fft(block*chirp, axis=-1)*kernel, axis=-1,
+                    mx.fft.fft(block*chirp, axis=-1)*kernel,
+                    axis=-1,
                 )*chirp
             if inverse:
                 transformed = mx.conj(transformed)
@@ -293,22 +366,59 @@ class MetalScalarSHT:
         """Packed m>=0 coefficients to a real HEALPix RING map."""
         # First contract degrees l at fixed (ring,m). The resulting array
         # has a real/imaginary pair for each ring and nonnegative order.
-        inputs = [self.starts, self.costheta, self.seed, self.exponents, self.ca, self.cb]
+        inputs = [
+            self.starts,
+            self.costheta,
+            self.seed,
+            self.exponents,
+            self.ca,
+            self.cb,
+        ]
         rings = self.forward_kernel(
             inputs=inputs+[alm.view(mx.float32)],
             template=[('NR', self.nr), ('NM', self.nm)],
-            grid=(self.nr*self.nm, 1, 1), threadgroup=(128, 1, 1),
-            output_shapes=[(self.nr, self.nm, 2)], output_dtypes=[mx.float32],
+            grid=(
+                self.nr*self.nm,
+                1,
+                1,
+            ),
+            threadgroup=(
+                128,
+                1,
+                1,
+            ),
+            output_shapes=[(
+                self.nr,
+                self.nm,
+                2,
+            )],
+            output_dtypes=[mx.float32],
         )[0]
         mx.eval(rings)
         # Then collect orders into each ring's actual Fourier bins. Short
         # polar rings have aliases: retain both signs of every m, but count
         # zero once. Finally evaluate the longitude waves at pixel positions.
         bins = self.alias_kernel(
-            inputs=[rings, self.phase, self.rgpu, self.ngpu, self.sgpu],
+            inputs=[
+                rings,
+                self.phase,
+                self.rgpu,
+                self.ngpu,
+                self.sgpu,
+            ],
             template=[('NP', self.npix), ('NM', self.nm)],
-            grid=(self.npix, 1, 1), threadgroup=(128, 1, 1),
-            output_shapes=[(self.npix, 2)], output_dtypes=[mx.float32],
+            grid=(
+                self.npix,
+                1,
+                1,
+            ),
+            threadgroup=(
+                128,
+                1,
+                1,
+            ),
+            output_shapes=[(self.npix, 2)],
+            output_dtypes=[mx.float32],
         )[0].view(mx.complex64).reshape(self.npix)
         mx.eval(bins)
         return self.ring_fft(bins, inverse=True).real
@@ -322,25 +432,74 @@ class MetalScalarSHT:
         fftmap = self.ring_fft(values.astype(mx.complex64), inverse=False)
         mx.eval(fftmap)
         rings = self.unalias_kernel(
-            inputs=[fftmap.view(mx.float32), self.phase, self.ngpu, self.sgpu],
+            inputs=[
+                fftmap.view(mx.float32),
+                self.phase,
+                self.ngpu,
+                self.sgpu,
+            ],
             template=[('NR', self.nr), ('NM', self.nm)],
-            grid=(self.nr*self.nm, 1, 1), threadgroup=(128, 1, 1),
-            output_shapes=[(self.nr, self.nm, 2)], output_dtypes=[mx.float32],
+            grid=(
+                self.nr*self.nm,
+                1,
+                1,
+            ),
+            threadgroup=(
+                128,
+                1,
+                1,
+            ),
+            output_shapes=[(
+                self.nr,
+                self.nm,
+                2,
+            )],
+            output_dtypes=[mx.float32],
         )[0]
         mx.eval(rings)
         # Each 32-lane group sums a tile of latitude rings. A subsequent
         # device reduction combines tiles. No two groups race to update the
         # same coefficient, and no floating-point atomic addition is needed.
         partials = self.adjoint_kernel(
-            inputs=[self.starts, self.costheta, self.seed, self.exponents,
-                    self.ca, self.cb, rings],
-            template=[('NR', self.nr), ('NM', self.nm), ('NA', self.na)],
-            grid=(self.tiles*self.nm*32, 1, 1), threadgroup=(32, 1, 1),
-            output_shapes=[(self.tiles, self.na, 2)], output_dtypes=[mx.float32],
+            inputs=[
+                self.starts,
+                self.costheta,
+                self.seed,
+                self.exponents,
+                self.ca,
+                self.cb,
+                rings,
+            ],
+            template=[
+                ('NR', self.nr),
+                ('NM', self.nm),
+                ('NA', self.na),
+            ],
+            grid=(
+                self.tiles*self.nm*32,
+                1,
+                1,
+            ),
+            threadgroup=(
+                32,
+                1,
+                1,
+            ),
+            output_shapes=[(
+                self.tiles,
+                self.na,
+                2,
+            )],
+            output_dtypes=[mx.float32],
         )[0]
         return mx.sum(partials, axis=0).view(mx.complex64).reshape(self.na)
 
-    def solve(self, values, tolerance=1.e-6, maxiter=30):
+    def solve(
+        self,
+        values,  # input sky map whose scalar harmonics are fitted
+        tolerance=1.e-6,  # relative normal residual at which the iteration stops
+        maxiter=30,  # largest number of conjugate-gradient iterations
+    ):
         """Solve the unweighted least-squares map problem on the GPU.
 
         Conjugate gradients act on S^dagger S, with pixel area scaling
@@ -400,7 +559,11 @@ class MetalScalarSHT:
             solution = solution+alpha*direction
             residual = residual-alpha*action
             next_square = mx.sum(weight*mx.abs(residual)**2)
-            mx.eval(solution, residual, next_square)
+            mx.eval(
+                solution,
+                residual,
+                next_square,
+            )
             relative = float(mx.sqrt(next_square/norm).item())
             if not np.isfinite(relative):
                 raise RuntimeError('GPU normal-equation iteration became nonfinite')

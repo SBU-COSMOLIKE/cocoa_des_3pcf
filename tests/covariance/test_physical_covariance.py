@@ -55,19 +55,62 @@ def covariance_model(compiled):
 
 
 @pytest.mark.parametrize("count", [255, 256])
-def test_xi_bins_against_gaussian_spectrum(compiled, count):
+def test_xi_bins_against_gaussian_spectrum(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    count,  # number of Fourier quadrature nodes for the Gaussian spectrum
+):
     """A Gaussian spectrum has analytic J0 and J4 transforms.
 
     This checks the Fourier 1/(2*pi), separation weights, sign of B power,
     and independent even/odd row counts in both adapters. The J4 reference
     uses the confluent hypergeometric integral, not a Bessel quadrature.
     """
-    ell, dell = u.logarithmic_rule(lower=1.0e-6, upper=50.0, count=count)
+    ell, dell = u.logarithmic_rule(
+        lower=1.0e-6,
+        upper=50.0,
+        count=count,
+    )
     scale = 0.2
     b_fraction = 0.3
-    theta = np.asarray([[0.2, 0.4, 0.7], [0.3, 0.6, 1.0], [0.1, 0.5, 0.8]])
-    weights = np.asarray([[0.2, 0.3, 0.5], [0.1, 0.6, 0.3], [0.4, 0.2, 0.4]])
-    signs = np.asarray([1, -1, 1], dtype=np.int32)
+    theta = np.asarray([
+        [
+            0.2,
+            0.4,
+            0.7,
+        ],
+        [
+            0.3,
+            0.6,
+            1.0,
+        ],
+        [
+            0.1,
+            0.5,
+            0.8,
+        ],
+    ])
+    weights = np.asarray([
+        [
+            0.2,
+            0.3,
+            0.5,
+        ],
+        [
+            0.1,
+            0.6,
+            0.3,
+        ],
+        [
+            0.4,
+            0.2,
+            0.4,
+        ],
+    ])
+    signs = np.asarray([
+        1,
+        -1,
+        1,
+    ], dtype=np.int32)
     power = np.tile(np.exp(-scale * ell**2), reps=(3, 1))
     bpower = b_fraction * power
     expected = np.empty(shape=3)
@@ -77,7 +120,11 @@ def test_xi_bins_against_gaussian_spectrum(compiled, count):
             values = (1.0 + b_fraction) * np.exp(-argument) / (4.0 * np.pi * scale)
         else:
             values = (1.0 - b_fraction) * theta[row] ** 4
-            values *= hyp1f1(3.0, 5.0, -argument) / (768.0 * np.pi * scale**3)
+            values *= hyp1f1(
+                3.0,
+                5.0,
+                -argument,
+            ) / (768.0 * np.pi * scale**3)
         expected[row] = np.sum(weights[row] * values)
     for adapter in (compiled.production, compiled.notebook):
         actual = adapter.xi_from_power(
@@ -89,18 +136,41 @@ def test_xi_bins_against_gaussian_spectrum(compiled, count):
             spectra_b=bpower,
             sign=signs,
         )
-        np.testing.assert_allclose(actual, expected, rtol=3.0e-12, atol=1.0e-14)
+        np.testing.assert_allclose(
+            actual,
+            expected,
+            rtol=3.0e-12,
+            atol=1.0e-14,
+        )
 
 
-def test_nfw_against_radial_mass_integral(compiled, covariance_model):
+def test_nfw_against_radial_mass_integral(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    covariance_model,  # prepared physical model used to compute the covariance
+):
     """Integrate the real NFW density independently of the Si/Ci expression."""
     inputs = u.covariance_arguments()
     redshift = np.asarray([0.0, 0.7])
-    wave = np.asarray([0.0, 1.0e-7, 0.01, 0.3, 3.0])
+    wave = np.asarray([
+        0.0,
+        1.0e-7,
+        0.01,
+        0.3,
+        3.0,
+    ])
     result = compiled.production.halo_tables(
-        model=covariance_model, inputs=inputs, z=redshift, k_profile=wave
+        model=covariance_model,
+        inputs=inputs,
+        z=redshift,
+        k_profile=wave,
     )
-    sigma2, abundance, bias, concentration, actual = result
+    (
+        sigma2,
+        abundance,
+        bias,
+        concentration,
+        actual,
+    ) = result
     nodes, weights = leggauss(deg=256)
     expected = np.empty_like(actual)
     for iz in range(redshift.size):
@@ -118,14 +188,22 @@ def test_nfw_against_radial_mass_integral(compiled, covariance_model):
                 phase = wave[ik] * radius * radial / c
                 expected[iz, im, ik] = np.sum(measure * np.sinc(phase / np.pi))
                 expected[iz, im, ik] /= normalization
-    np.testing.assert_allclose(actual, expected, rtol=3.0e-10, atol=2.0e-13)
+    np.testing.assert_allclose(
+        actual,
+        expected,
+        rtol=3.0e-10,
+        atol=2.0e-13,
+    )
     np.testing.assert_array_equal(actual[:, :, 0], np.ones_like(sigma2))
     assert np.all(sigma2 > 0.0)
     assert np.all(abundance > 0.0)
     assert np.all(bias > 0.0)
 
 
-def nfw_reference(concentration, phase):
+def nfw_reference(
+    concentration,  # positive r200/r_s, dimensionless
+    phase,  # one-dimensional float64 array of nonnegative q=k*r200
+):
     """Return the normalized truncated profile with 70-digit Si/Ci values.
 
     Arguments:
@@ -163,8 +241,17 @@ def nfw_reference(concentration, phase):
     return expected
 
 
-@pytest.mark.parametrize("concentration", [1.0, 3.0, 10.0, 30.0])
-def test_nfw_dimensionless_domain(compiled, covariance_model, concentration):
+@pytest.mark.parametrize("concentration", [
+    1.0,
+    3.0,
+    10.0,
+    30.0,
+])
+def test_nfw_dimensionless_domain(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    covariance_model,  # prepared physical model used to compute the covariance
+    concentration,  # halo concentration tested in the dimensionless NFW transform
+):
     """Check the production profile from zero through q=20000.
 
     The transform depends on concentration and q=k*r200, not on mass and
@@ -190,11 +277,22 @@ def test_nfw_dimensionless_domain(compiled, covariance_model, concentration):
     # The same r200 as in the radial-mass test, with the overdensity 200
     # kept outside the cube root.
     radius = np.cbrt(3.0 * mass / (4.0 * np.pi * MATTER_DENSITY)) / np.cbrt(200.0)
-    phase = list(np.geomspace(start=1.0e-8, stop=2.0e4, num=41))
+    phase = list(np.geomspace(
+        start=1.0e-8,
+        stop=2.0e4,
+        num=41,
+    ))
     phase.append(0.0)
-    for boundary in (1.0e-4, 50.0 * concentration / (1.0 + concentration),
-                     50.0 * concentration):
-        for factor in (1.0 - 2.0e-8, 1.0, 1.0 + 2.0e-8):
+    for boundary in (
+        1.0e-4,
+        50.0 * concentration / (1.0 + concentration),
+        50.0 * concentration,
+    ):
+        for factor in (
+            1.0 - 2.0e-8,
+            1.0,
+            1.0 + 2.0e-8,
+        ):
             phase.append(boundary * factor)
     phase = np.unique(np.asarray(phase, dtype=np.float64))
     wave = phase / radius
@@ -205,17 +303,27 @@ def test_nfw_dimensionless_domain(compiled, covariance_model, concentration):
     expected = nfw_reference(concentration=concentration, phase=wave * radius)
     for adapter in (compiled.production, compiled.notebook):
         result = adapter.halo_tables(
-            model=covariance_model, inputs=inputs, z=np.asarray([0.0]),
+            model=covariance_model,
+            inputs=inputs,
+            z=np.asarray([0.0]),
             k_profile=wave,
         )
         actual_concentration = result[3][0, 0]
         actual = result[4][0, 0]
         assert actual_concentration == concentration
         assert actual[0] == 1.0
-        np.testing.assert_allclose(actual, expected, rtol=2.0e-8, atol=2.0e-13)
+        np.testing.assert_allclose(
+            actual,
+            expected,
+            rtol=2.0e-8,
+            atol=2.0e-13,
+        )
 
 
-def test_halo_bias_as_abundance_response(compiled, covariance_model):
+def test_halo_bias_as_abundance_response(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    covariance_model,  # prepared physical model used to compute the covariance
+):
     """Universal mass-function bias obeys b=1-d ln(n)/d delta_c.
 
     The derivative changes the collapse threshold while retaining the
@@ -226,7 +334,10 @@ def test_halo_bias_as_abundance_response(compiled, covariance_model):
     redshift = np.asarray([0.2, 0.8])
     wave = np.asarray([0.0, 0.1])
     baseline = compiled.production.halo_tables(
-        model=covariance_model, inputs=inputs, z=redshift, k_profile=wave
+        model=covariance_model,
+        inputs=inputs,
+        z=redshift,
+        k_profile=wave,
     )
     step = 1.0e-5
     low = dict(inputs)
@@ -234,16 +345,30 @@ def test_halo_bias_as_abundance_response(compiled, covariance_model):
     low["delta_c"] -= step
     high["delta_c"] += step
     below = compiled.production.halo_tables(
-        model=covariance_model, inputs=low, z=redshift, k_profile=wave
+        model=covariance_model,
+        inputs=low,
+        z=redshift,
+        k_profile=wave,
     )[1]
     above = compiled.production.halo_tables(
-        model=covariance_model, inputs=high, z=redshift, k_profile=wave
+        model=covariance_model,
+        inputs=high,
+        z=redshift,
+        k_profile=wave,
     )[1]
     expected = 1.0 - (np.log(above) - np.log(below)) / (2.0 * step)
-    np.testing.assert_allclose(baseline[2], expected, rtol=2.0e-9, atol=2.0e-9)
+    np.testing.assert_allclose(
+        baseline[2],
+        expected,
+        rtol=2.0e-9,
+        atol=2.0e-9,
+    )
 
 
-def test_halo_variance_against_independent_rule(compiled, covariance_model):
+def test_halo_variance_against_independent_rule(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    covariance_model,  # prepared physical model used to compute the covariance
+):
     """Check the top-hat variance with a different quadrature and Bessel form.
 
     The reference uses W(x)=3*j_1(x)/x and Simpson integration in ln(k).
@@ -252,7 +377,9 @@ def test_halo_variance_against_independent_rule(compiled, covariance_model):
     """
     inputs = u.covariance_arguments()
     inputs["k"], inputs["dk"] = u.logarithmic_rule(
-        lower=1.0e-5, upper=500.0, count=512
+        lower=1.0e-5,
+        upper=500.0,
+        count=512,
     )
     redshift = np.asarray([0.0, 0.7])
     actual = compiled.production.halo_tables(
@@ -261,11 +388,17 @@ def test_halo_variance_against_independent_rule(compiled, covariance_model):
         z=redshift,
         k_profile=np.asarray([0.0, 0.1]),
     )[0]
-    wave = np.geomspace(start=1.0e-5, stop=500.0, num=6001)
+    wave = np.geomspace(
+        start=1.0e-5,
+        stop=500.0,
+        num=6001,
+    )
     expected = np.empty_like(actual)
     for iz in range(redshift.size):
         power = covariance_model.power(
-            k=wave, z=np.full_like(wave, redshift[iz]), mode=0
+            k=wave,
+            z=np.full_like(wave, redshift[iz]),
+            mode=0,
         )
         for im in range(inputs["mass"].size):
             mass = inputs["mass"][im]
@@ -276,10 +409,18 @@ def test_halo_variance_against_independent_rule(compiled, covariance_model):
                 y=wave**3 * power * window**2 / (2.0 * np.pi**2),
                 x=np.log(wave),
             )
-    np.testing.assert_allclose(actual, expected, rtol=3.0e-5, atol=0.0)
+    np.testing.assert_allclose(
+        actual,
+        expected,
+        rtol=3.0e-5,
+        atol=0.0,
+    )
 
 
-def test_joint_terms_noise_rules_and_area(compiled, covariance_model):
+def test_joint_terms_noise_rules_and_area(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    covariance_model,  # prepared physical model used to compute the covariance
+):
     """Check physical partition rules with the actual projected model.
 
     BB, connected one-halo and abundance-response terms contain no Gaussian
@@ -288,39 +429,64 @@ def test_joint_terms_noise_rules_and_area(compiled, covariance_model):
     """
     inputs = u.covariance_arguments()
     results = []
-    for noise_amplitude in (0.0, 1.0, 2.0):
+    for noise_amplitude in (
+        0.0,
+        1.0,
+        2.0,
+    ):
         changed = dict(inputs)
         changed["noise"] = noise_amplitude * inputs["noise"]
         results.append(
             compiled.production.physical_covariance(
-                model=covariance_model, inputs=changed
-            )
+                model=covariance_model,
+                inputs=changed,
+            ),
         )
     mean, covariance = results[1]
-    np.testing.assert_array_equal(covariance, covariance.transpose(0, 2, 1))
+    np.testing.assert_array_equal(covariance, covariance.transpose(
+        0,
+        2,
+        1,
+    ))
     np.testing.assert_array_equal(results[0][0], results[2][0])
     np.testing.assert_array_equal(covariance[0, 0, 1:], np.zeros(shape=3))
-    for term in (1, 4, 5):
+    for term in (
+        1,
+        4,
+        5,
+    ):
         np.testing.assert_array_equal(results[0][1][term], results[2][1][term])
     for term in (2, 3):
         expected_middle = 0.5 * (results[0][1][term] + results[2][1][term])
-        np.testing.assert_allclose(covariance[term], expected_middle, rtol=2.0e-13)
+        np.testing.assert_allclose(
+            covariance[term],
+            expected_middle,
+            rtol=2.0e-13,
+        )
     for term in (4, 5):
         eigenvalues = np.linalg.eigvalsh(covariance[term])
         assert eigenvalues[0] >= -1.0e-12 * np.max(np.abs(eigenvalues))
     larger = dict(inputs)
     larger["area"] = 2.0 * inputs["area"]
     larger_mean, larger_covariance = compiled.production.physical_covariance(
-        model=covariance_model, inputs=larger
+        model=covariance_model,
+        inputs=larger,
     )
     np.testing.assert_array_equal(larger_mean, mean)
-    np.testing.assert_allclose(larger_covariance[:5], covariance[:5] / 2.0, rtol=3.0e-14)
+    np.testing.assert_allclose(
+        larger_covariance[:5],
+        covariance[:5] / 2.0,
+        rtol=3.0e-14,
+    )
 
 
 @pytest.mark.parametrize("adapter_name", ["production", "notebook"])
 @pytest.mark.parametrize("large_area", [0, 1])
 def test_zero_measure_padding_preserves_bits(
-    compiled, covariance_model, adapter_name, large_area
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    covariance_model,  # prepared physical model used to compute the covariance
+    adapter_name,  # name of the production or notebook interface to exercise
+    large_area,  # whether to use the large-area covariance expression
 ):
     """Move the same radial nodes between SIMD lanes and the scalar tail.
 
@@ -335,7 +501,9 @@ def test_zero_measure_padding_preserves_bits(
     inputs = u.covariance_arguments()
     inputs["large_area"] = large_area
     inputs["radius"], inputs["dr"] = u.logarithmic_rule(
-        lower=1.0e-6, upper=0.03, count=7
+        lower=1.0e-6,
+        upper=0.03,
+        count=7,
     )
     padded = dict(inputs)
     padded["radius"] = np.concatenate(([0.0], inputs["radius"]))
@@ -350,9 +518,16 @@ def test_zero_measure_padding_preserves_bits(
 
 
 @pytest.mark.parametrize("adapter_name", ["production", "notebook"])
-def test_zero_power_padding_preserves_xi_bits(compiled, adapter_name):
+def test_zero_power_padding_preserves_xi_bits(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter_name,  # name of the production or notebook interface to exercise
+):
     """An added zero-power node changes SIMD placement, not xi's value."""
-    ell, dell = u.logarithmic_rule(lower=0.7, upper=1200.0, count=7)
+    ell, dell = u.logarithmic_rule(
+        lower=0.7,
+        upper=1200.0,
+        count=7,
+    )
     arguments = {
         "ell": ell,
         "dell": dell,
@@ -376,7 +551,9 @@ def test_zero_power_padding_preserves_xi_bits(compiled, adapter_name):
 
 @pytest.mark.parametrize("adapter_name", ["production", "notebook"])
 def test_zero_bin_weight_preserves_endpoint_bits(
-    compiled, covariance_model, adapter_name
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    covariance_model,  # prepared physical model used to compute the covariance
+    adapter_name,  # name of the production or notebook interface to exercise
 ):
     """A zero-weight separation moves the old final endpoint into a lane.
 
@@ -390,9 +567,17 @@ def test_zero_bin_weight_preserves_endpoint_bits(
     inputs["phi"] = (np.arange(3) + 0.5) * (2.0 * np.pi / 3.0)
     inputs["dphi"] = np.full(shape=3, fill_value=2.0 * np.pi / 3.0)
     inputs["theta"] = np.zeros(shape=(4, 3), dtype=np.float64)
-    inputs["theta"][1:3] = [0.001, 0.002, 0.003]
+    inputs["theta"][1:3] = [
+        0.001,
+        0.002,
+        0.003,
+    ]
     inputs["theta_weight"] = np.zeros_like(inputs["theta"])
-    inputs["theta_weight"][1:3] = [0.1, 0.3, 0.6]
+    inputs["theta_weight"][1:3] = [
+        0.1,
+        0.3,
+        0.6,
+    ]
     padded = dict(inputs)
     padded["theta"] = np.column_stack((inputs["theta"], inputs["theta"][:, -1]))
     padded["theta_weight"] = np.column_stack(
@@ -407,16 +592,21 @@ def test_zero_bin_weight_preserves_endpoint_bits(
         assert reference.tobytes() == result.tobytes()
 
 
-def test_joint_adapter_and_thread_ownership(compiled, covariance_model):
+def test_joint_adapter_and_thread_ownership(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    covariance_model,  # prepared physical model used to compute the covariance
+):
     """Both adapters call one physical implementation and own their outputs."""
     inputs = u.covariance_arguments()
     baseline = compiled.production.physical_covariance(
-        model=covariance_model, inputs=inputs
+        model=covariance_model,
+        inputs=inputs,
     )
     copied = dict(inputs)
     copied["theta"] = np.asfortranarray(inputs["theta"])
     notebook = compiled.notebook.physical_covariance(
-        model=covariance_model, inputs=copied
+        model=covariance_model,
+        inputs=copied,
     )
     np.testing.assert_array_equal(notebook[0], baseline[0])
     np.testing.assert_array_equal(notebook[1], baseline[1])
@@ -424,7 +614,8 @@ def test_joint_adapter_and_thread_ownership(compiled, covariance_model):
         for threads in (2, 1):
             compiled.set_omp_threads(nthreads=threads)
             actual = compiled.production.physical_covariance(
-                model=covariance_model, inputs=inputs
+                model=covariance_model,
+                inputs=inputs,
             )
             np.testing.assert_array_equal(actual[0], baseline[0])
             np.testing.assert_array_equal(actual[1], baseline[1])
@@ -432,7 +623,10 @@ def test_joint_adapter_and_thread_ownership(compiled, covariance_model):
         compiled.set_omp_threads(nthreads=1)
 
 
-def test_pb_and_bb_fourier_normalization(compiled, covariance_model):
+def test_pb_and_bb_fourier_normalization(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    covariance_model,  # prepared physical model used to compute the covariance
+):
     """Compare non-Gaussian contractions with direct labeled Fourier sums.
 
     A single-source Map2/Map3 pair has six large-area PB placements and
@@ -442,22 +636,46 @@ def test_pb_and_bb_fourier_normalization(compiled, covariance_model):
     """
     inputs = u.covariance_arguments()
     inputs["row_kind"] = np.asarray([0, 1], dtype=np.int32)
-    inputs["row_fields"] = np.asarray([[0, 0, 0], [1, 1, 1]], dtype=np.int32)
+    inputs["row_fields"] = np.asarray([[
+        0,
+        0,
+        0,
+    ], [
+        1,
+        1,
+        1,
+    ]], dtype=np.int32)
     inputs["field_source"] = np.zeros(shape=4, dtype=np.int32)
     inputs["theta"] = np.zeros(shape=(2, 2))
     inputs["theta_weight"] = np.zeros(shape=(2, 2))
     _, terms = compiled.production.physical_covariance(
-        model=covariance_model, inputs=inputs
+        model=covariance_model,
+        inputs=inputs,
     )
-    first, second, angle = np.meshgrid(
-        inputs["ell"], inputs["ell"], inputs["phi"], indexing="ij"
+    (
+        first,
+        second,
+        angle,
+    ) = np.meshgrid(
+        inputs["ell"],
+        inputs["ell"],
+        inputs["phi"],
+        indexing="ij",
     )
     closure = np.hypot(first + second * np.cos(angle), second * np.sin(angle))
-    triangles = np.column_stack((first.ravel(), second.ravel(), closure.ravel()))
+    triangles = np.column_stack((
+        first.ravel(),
+        second.ravel(),
+        closure.ravel(),
+    ))
     bispectrum = covariance_model.projected(
         sides=triangles,
         bins=np.zeros(shape=3, dtype=np.int32),
-        parameters={"a1": 0.0, "a2": 0.0, "ct": 0.0},
+        parameters={
+            "a1": 0.0,
+            "a2": 0.0,
+            "ct": 0.0,
+        },
         component=1,
     ).reshape(first.shape)
     power = covariance_model.nla_power(
@@ -478,7 +696,11 @@ def test_pb_and_bb_fourier_normalization(compiled, covariance_model):
     integrand = filter2**2 * filter31 * filter32 * filter33
     integrand = integrand * power[:, None, None] * bispectrum
     expected_pb = 6.0 * np.sum(measure * integrand) / inputs["area"]
-    np.testing.assert_allclose(terms[3, 0, 1], expected_pb, rtol=5.0e-12)
+    np.testing.assert_allclose(
+        terms[3, 0, 1],
+        expected_pb,
+        rtol=5.0e-12,
+    )
 
     inner_measure = radial[None, :, None] * inputs["dphi"][None, None, :]
     inner_measure = inner_measure / (2.0 * np.pi) ** 2
@@ -486,10 +708,17 @@ def test_pb_and_bb_fourier_normalization(compiled, covariance_model):
     filter_outer = filter31[:, 0, 0]
     expected_bb = 9.0 * np.sum(radial * filter_outer**2 * inner**2)
     expected_bb /= 2.0 * np.pi * inputs["area"]
-    np.testing.assert_allclose(terms[1, 1, 1], expected_bb, rtol=5.0e-12)
+    np.testing.assert_allclose(
+        terms[1, 1, 1],
+        expected_bb,
+        rtol=5.0e-12,
+    )
 
 
-def test_connected_four_field_projection(compiled, covariance_model):
+def test_connected_four_field_projection(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    covariance_model,  # prepared physical model used to compute the covariance
+):
     """Check the physical one-halo volume and source-window normalization.
 
     The independent reference builds the Map2 halo response directly in
@@ -498,14 +727,18 @@ def test_connected_four_field_projection(compiled, covariance_model):
     """
     inputs = u.covariance_arguments()
     _, terms = compiled.production.physical_covariance(
-        model=covariance_model, inputs=inputs
+        model=covariance_model,
+        inputs=inputs,
     )
     radial = covariance_model.radial()
     redshift = radial["z"]
     distance = radial["chi"]
     wave = np.unique((inputs["ell"][None, :] / distance[:, None]).ravel())
     tables = compiled.production.halo_tables(
-        model=covariance_model, inputs=inputs, z=redshift, k_profile=wave
+        model=covariance_model,
+        inputs=inputs,
+        z=redshift,
+        k_profile=wave,
     )
     abundance = tables[1]
     profile = tables[4]
@@ -526,11 +759,19 @@ def test_connected_four_field_projection(compiled, covariance_model):
             measure = radial["dchi"][iz] * distance[iz] ** 2
             measure *= inputs["dmass"][im] * abundance[iz, im]
             reference += measure * response**2 / inputs["area"]
-    np.testing.assert_allclose(terms[4, 3, 3], reference, rtol=2.0e-12)
+    np.testing.assert_allclose(
+        terms[4, 3, 3],
+        reference,
+        rtol=2.0e-12,
+    )
 
 
 @pytest.mark.parametrize("window", [1, 2])
-def test_finite_center_windows(compiled, covariance_model, window):
+def test_finite_center_windows(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    covariance_model,  # prepared physical model used to compute the covariance
+    window,  # survey center-window shape used for the finite-area terms
+):
     """Exercise circle and square windows with all joint physical families.
 
     The chosen small survey keeps its Fourier window broad on this test
@@ -542,21 +783,32 @@ def test_finite_center_windows(compiled, covariance_model, window):
     inputs["center_window"] = window
     inputs["area"] = 1.0e-5
     inputs["window_ell"], inputs["window_dell"] = u.logarithmic_rule(
-        lower=0.02, upper=8000.0, count=48
+        lower=0.02,
+        upper=8000.0,
+        count=48,
     )
     mean, terms = compiled.production.physical_covariance(
-        model=covariance_model, inputs=inputs
+        model=covariance_model,
+        inputs=inputs,
     )
     assert np.all(np.isfinite(mean))
     assert np.all(np.isfinite(terms))
-    np.testing.assert_array_equal(terms, terms.transpose(0, 2, 1))
+    np.testing.assert_array_equal(terms, terms.transpose(
+        0,
+        2,
+        1,
+    ))
     for term in (4, 5):
         eigenvalues = np.linalg.eigvalsh(terms[term])
         assert eigenvalues[0] >= -1.0e-12 * np.max(np.abs(eigenvalues))
 
 
 @pytest.mark.parametrize("large_area", [0, 1])
-def test_xi_only_matches_joint_submatrix(compiled, covariance_model, large_area):
+def test_xi_only_matches_joint_submatrix(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    covariance_model,  # prepared physical model used to compute the covariance
+    large_area,  # whether to use the large-area covariance expression
+):
     """Removing cubic rows must retain every two-point covariance family.
 
     The pure-xi call skips bispectrum and aperture-partition preparation.
@@ -568,22 +820,43 @@ def test_xi_only_matches_joint_submatrix(compiled, covariance_model, large_area)
     inputs["large_area"] = large_area
     inputs["area"] = 1.0e-5
     joint_mean, joint_terms = compiled.production.physical_covariance(
-        model=covariance_model, inputs=inputs
+        model=covariance_model,
+        inputs=inputs,
     )
     inputs["field_source"] = np.asarray([0, 1], dtype=np.int32)
     inputs["field_radius"] = np.zeros(shape=2)
     inputs["row_kind"] = np.asarray([2, 3], dtype=np.int32)
-    inputs["row_fields"] = np.asarray([[0, 1, 0], [0, 1, 0]], dtype=np.int32)
+    inputs["row_fields"] = np.asarray([[
+        0,
+        1,
+        0,
+    ], [
+        0,
+        1,
+        0,
+    ]], dtype=np.int32)
     inputs["theta"] = inputs["theta"][1:3].copy()
     inputs["theta_weight"] = inputs["theta_weight"][1:3].copy()
     mean, terms = compiled.production.physical_covariance(
-        model=covariance_model, inputs=inputs
+        model=covariance_model,
+        inputs=inputs,
     )
-    np.testing.assert_allclose(mean, joint_mean[1:3], rtol=2.0e-14)
-    np.testing.assert_allclose(terms, joint_terms[:, 1:3, 1:3], rtol=2.0e-14)
+    np.testing.assert_allclose(
+        mean,
+        joint_mean[1:3],
+        rtol=2.0e-14,
+    )
+    np.testing.assert_allclose(
+        terms,
+        joint_terms[:, 1:3, 1:3],
+        rtol=2.0e-14,
+    )
 
 
-def test_finite_xi_geometry_sharing_against_spin_sum(compiled, covariance_model):
+def test_finite_xi_geometry_sharing_against_spin_sum(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    covariance_model,  # prepared physical model used to compute the covariance
+):
     """Sum all E/B Wick components with no grouped geometry in the reference.
 
     Six rows repeat the same xi bins across different source pairs. A
@@ -596,15 +869,32 @@ def test_finite_xi_geometry_sharing_against_spin_sum(compiled, covariance_model)
     inputs["area"] = 1.0e-5
     inputs["field_source"] = np.asarray([0, 1], dtype=np.int32)
     inputs["field_radius"] = np.zeros(shape=2)
-    inputs["row_kind"] = np.asarray([2, 2, 2, 3, 3, 3, 2], dtype=np.int32)
-    pairs = np.asarray([[0, 0], [0, 1], [1, 1], [0, 0], [0, 1], [1, 1], [0, 1]])
+    inputs["row_kind"] = np.asarray([
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        2,
+    ], dtype=np.int32)
+    pairs = np.asarray([
+        [0, 0],
+        [0, 1],
+        [1, 1],
+        [0, 0],
+        [0, 1],
+        [1, 1],
+        [0, 1],
+    ])
     inputs["row_fields"] = np.column_stack((pairs, np.zeros(shape=7))).astype(np.int32)
     inputs["theta"] = np.tile(np.asarray([0.002, 0.003]), reps=(7, 1))
     inputs["theta_weight"] = np.tile(np.asarray([0.25, 0.75]), reps=(7, 1))
     inputs["theta_weight"][-1] = [0.6, 0.4]
     inputs["noise"] = np.asarray([[2.0e-9, 0.4e-9], [0.4e-9, 3.0e-9]])
     _, terms = compiled.production.physical_covariance(
-        model=covariance_model, inputs=inputs
+        model=covariance_model,
+        inputs=inputs,
     )
     ell = inputs["ell"]
     first = ell[:, None, None]
@@ -620,7 +910,12 @@ def test_finite_xi_geometry_sharing_against_spin_sum(compiled, covariance_model)
     measure = radial_measure[:, None, None] * radial_measure[None, :, None]
     measure = measure * inputs["dphi"][None, None, :] / (2.0 * np.pi) ** 3
     measure = measure * survey_window
-    power = np.empty(shape=(2, 2, 2, ell.size))
+    power = np.empty(shape=(
+        2,
+        2,
+        2,
+        ell.size,
+    ))
     for a in range(2):
         for b in range(2):
             power[0, a, b] = covariance_model.nla_power(
@@ -630,12 +925,17 @@ def test_finite_xi_geometry_sharing_against_spin_sum(compiled, covariance_model)
             )
             power[0, a, b] += inputs["noise"][a, b]
             power[1, a, b] = inputs["noise"][a, b]
-    kernels = np.empty(shape=(7, 2, 2) + separation_wave.shape)
+    kernels = np.empty(shape=(
+        7,
+        2,
+        2,
+    ) + separation_wave.shape)
     for row in range(7):
         order = 0 if inputs["row_kind"][row] == 2 else 4
         bessel = np.sum(
             inputs["theta_weight"][row] * jv(
-                order, separation_wave[..., None] * inputs["theta"][row]
+                order,
+                separation_wave[..., None] * inputs["theta"][row],
             ),
             axis=-1,
         )
@@ -659,9 +959,13 @@ def test_finite_xi_geometry_sharing_against_spin_sum(compiled, covariance_model)
                     )
                     reference[i, j] += np.sum(
                         measure * kernels[i, alpha, beta]
-                        * kernels[j, alpha, beta] * contractions
+                        * kernels[j, alpha, beta] * contractions,
                     )
-    np.testing.assert_allclose(terms[0], reference, rtol=3.0e-12)
+    np.testing.assert_allclose(
+        terms[0],
+        reference,
+        rtol=3.0e-12,
+    )
 
 
 def analytic_noise_arguments():
@@ -670,15 +974,65 @@ def analytic_noise_arguments():
     inputs["noise_mode"] = 1
     inputs["field_source"] = np.asarray([0, 1], dtype=np.int32)
     inputs["field_radius"] = np.zeros(shape=2)
-    inputs["row_kind"] = np.asarray([2, 2, 2, 3, 2, 3, 2], dtype=np.int32)
+    inputs["row_kind"] = np.asarray([
+        2,
+        2,
+        2,
+        3,
+        2,
+        3,
+        2,
+    ], dtype=np.int32)
     inputs["row_fields"] = np.asarray(
-        [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0],
-         [0, 1, 0], [1, 0, 0], [1, 1, 0]],
+        [
+            [
+                0,
+                0,
+                0,
+            ],
+            [
+                0,
+                0,
+                0,
+            ],
+            [
+                0,
+                0,
+                0,
+            ],
+            [
+                0,
+                0,
+                0,
+            ],
+            [
+                0,
+                1,
+                0,
+            ],
+            [
+                1,
+                0,
+                0,
+            ],
+            [
+                1,
+                1,
+                0,
+            ],
+        ],
         dtype=np.int32,
     )
     edges = np.asarray(
-        [[0.001, 0.002], [0.0015, 0.0025], [0.003, 0.004],
-         [0.001, 0.002], [0.001, 0.002], [0.0015, 0.0025], [0.001, 0.002]]
+        [
+            [0.001, 0.002],
+            [0.0015, 0.0025],
+            [0.003, 0.004],
+            [0.001, 0.002],
+            [0.001, 0.002],
+            [0.0015, 0.0025],
+            [0.001, 0.002],
+        ],
     )
     inputs["theta_edges"] = edges
     nodes, weights = leggauss(deg=5)
@@ -690,7 +1044,10 @@ def analytic_noise_arguments():
     return inputs
 
 
-def test_analytic_xi_noise_against_galaxy_pair_counts(compiled, covariance_model):
+def test_analytic_xi_noise_against_galaxy_pair_counts(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    covariance_model,  # prepared physical model used to compute the covariance
+):
     """Two independent ellipticity components give variance per shared pair.
 
     Count expected ordered galaxy pairs in each annulus and in the overlap.
@@ -722,7 +1079,11 @@ def test_analytic_xi_noise_against_galaxy_pair_counts(compiled, covariance_model
             pair_variance = 2.0 * component_variance[a] * component_variance[b]
             expected[i, j] = (direct + exchanged) * pair_variance
             expected[i, j] *= shared_pairs / (count_i * count_j)
-    power = np.empty(shape=(2, 2, inputs["ell"].size))
+    power = np.empty(shape=(
+        2,
+        2,
+        inputs["ell"].size,
+    ))
     for a in range(2):
         for b in range(2):
             power[a, b] = covariance_model.nla_power(
@@ -733,11 +1094,13 @@ def test_analytic_xi_noise_against_galaxy_pair_counts(compiled, covariance_model
     bessel = []
     for row in range(count):
         order = 0 if inputs["row_kind"][row] == 2 else 4
-        bessel.append(np.sum(
-            inputs["theta_weight"][row, :, None]
+        bessel.append(
+            np.sum(
+                inputs["theta_weight"][row, :, None]
             * jv(order, inputs["theta"][row, :, None] * inputs["ell"]),
-            axis=0,
-        ))
+                axis=0,
+            ),
+        )
     fourier_measure = inputs["ell"] * inputs["dell"] / (2.0 * np.pi * inputs["area"])
     signal = np.zeros_like(expected)
     mixed = np.zeros_like(expected)
@@ -745,39 +1108,60 @@ def test_analytic_xi_noise_against_galaxy_pair_counts(compiled, covariance_model
         for j, (c, d) in enumerate(pairs):
             weight = fourier_measure * bessel[i] * bessel[j]
             signal[i, j] = np.sum(
-                weight * (power[a, c] * power[b, d] + power[a, d] * power[b, c])
+                weight * (power[a, c] * power[b, d] + power[a, d] * power[b, c]),
             )
-            mixed[i, j] = np.sum(weight * (
+            mixed[i, j] = np.sum(
+                weight * (
                 power[a, c] * noise[b, d] + noise[a, c] * power[b, d]
                 + power[a, d] * noise[b, c] + noise[a, d] * power[b, c]
-            ))
+            ),
+            )
     for adapter in (compiled.production, compiled.notebook):
         gaussian = []
         all_terms = []
-        for scale in (0.0, 1.0, 2.0):
+        for scale in (
+            0.0,
+            1.0,
+            2.0,
+        ):
             inputs["noise"] = scale * noise
             _, terms = adapter.physical_covariance(model=covariance_model, inputs=inputs)
             gaussian.append(terms[0])
             all_terms.append(terms)
             np.testing.assert_allclose(
-                terms[0], signal + scale * mixed + scale**2 * expected,
-                rtol=2.0e-12, atol=np.max(expected) * 2.0e-14,
+                terms[0],
+                signal + scale * mixed + scale**2 * expected,
+                rtol=2.0e-12,
+                atol=np.max(expected) * 2.0e-14,
             )
         actual = 0.5 * (gaussian[2] - 2.0 * gaussian[1] + gaussian[0])
         np.testing.assert_allclose(
-            actual, expected, rtol=2.0e-12, atol=np.max(expected) * 2.0e-14
+            actual,
+            expected,
+            rtol=2.0e-12,
+            atol=np.max(expected) * 2.0e-14,
         )
         # Replacing NN does not alter connected or selected-response terms.
         np.testing.assert_array_equal(all_terms[0][4:], all_terms[2][4:])
         # The independent pair count includes the auto-correlation exchange.
         expected_auto = 4.0 * noise[0, 0] ** 2 / (inputs["area"] * annuli[0])
-        np.testing.assert_allclose(actual[0, 0], expected_auto, rtol=2.0e-12)
+        np.testing.assert_allclose(
+            actual[0, 0],
+            expected_auto,
+            rtol=2.0e-12,
+        )
 
 
 @pytest.mark.parametrize("adapter_name", ["production", "notebook"])
-@pytest.mark.parametrize("invalid", ["finite_window", "absent", "reversed", "outside"])
+@pytest.mark.parametrize("invalid", [
+    "finite_window",
+    "absent",
+    "reversed",
+    "outside",
+])
 def test_analytic_xi_noise_refuses_incompatible_geometry(
-    adapter_name, invalid
+    adapter_name,  # name of the production or notebook interface to exercise
+    invalid,  # incompatible geometry to submit to the analytic noise calculation
 ):
     """Isolate the core's fatal refusal and require its intended diagnostic.
 
@@ -788,7 +1172,13 @@ def test_analytic_xi_noise_refuses_incompatible_geometry(
     test reads that child's exit status and diagnostic message.
     """
     result = subprocess.run(
-        args=[sys.executable, "-B", str(Path(__file__)), adapter_name, invalid],
+        args=[
+            sys.executable,
+            "-B",
+            str(Path(__file__)),
+            adapter_name,
+            invalid,
+        ],
         capture_output=True,
         text=True,
         check=False,
@@ -806,14 +1196,21 @@ def test_analytic_xi_noise_refuses_incompatible_geometry(
     assert result.returncode == 1
     assert diagnostics[invalid] in message
     for unexpected in (
-        "Traceback", "runtime error:", "AddressSanitizer",
-        "UndefinedBehaviorSanitizer", "Library not loaded", "symbol not found",
+        "Traceback",
+        "runtime error:",
+        "AddressSanitizer",
+        "UndefinedBehaviorSanitizer",
+        "Library not loaded",
+        "symbol not found",
         "Invalid analytic noise inputs returned",
     ):
         assert unexpected not in message
 
 
-def invalid_analytic_noise_worker(adapter_name, invalid):
+def invalid_analytic_noise_worker(
+    adapter_name,  # name of the production or notebook interface to exercise
+    invalid,  # incompatible geometry to submit to the analytic noise calculation
+):
     """Construct valid physics before submitting the selected invalid request."""
     project = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(project / "interface"))
@@ -836,7 +1233,9 @@ def invalid_analytic_noise_worker(adapter_name, invalid):
 
 @pytest.mark.parametrize("large_area", [0, 1])
 def test_halo_radius_sharing_against_labeled_fields(
-    compiled, covariance_model, large_area
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    covariance_model,  # prepared physical model used to compute the covariance
+    large_area,  # whether to use the large-area covariance expression
 ):
     """An unfactored calculation retains every source/radius field.
 
@@ -850,15 +1249,42 @@ def test_halo_radius_sharing_against_labeled_fields(
     inputs = u.covariance_arguments()
     inputs["large_area"] = large_area
     inputs["area"] = 1.0e-5
-    inputs["field_source"] = np.asarray([0, 1, 0, 1], dtype=np.int32)
-    inputs["field_radius"] = np.asarray([0.002, 0.002, 0.003, 0.003])
-    rows = np.asarray([[0, 1, 2], [1, 0, 3], [0, 2, 3]], dtype=np.int32)
+    inputs["field_source"] = np.asarray([
+        0,
+        1,
+        0,
+        1,
+    ], dtype=np.int32)
+    inputs["field_radius"] = np.asarray([
+        0.002,
+        0.002,
+        0.003,
+        0.003,
+    ])
+    rows = np.asarray([
+        [
+            0,
+            1,
+            2,
+        ],
+        [
+            1,
+            0,
+            3,
+        ],
+        [
+            0,
+            2,
+            3,
+        ],
+    ], dtype=np.int32)
     inputs["row_fields"] = rows
     inputs["row_kind"] = np.ones(shape=3, dtype=np.int32)
     inputs["theta"] = np.zeros(shape=(3, 1))
     inputs["theta_weight"] = np.zeros(shape=(3, 1))
     _, terms = compiled.production.physical_covariance(
-        model=covariance_model, inputs=inputs
+        model=covariance_model,
+        inputs=inputs,
     )
     radial = covariance_model.radial()
     distance = radial["chi"]
@@ -866,7 +1292,10 @@ def test_halo_radius_sharing_against_labeled_fields(
     all_ell = np.concatenate((inputs["ell"], inputs["window_ell"]))
     wave = np.unique((all_ell[None, :] / distance[:, None]).ravel())
     tables = compiled.production.halo_tables(
-        model=covariance_model, inputs=inputs, z=redshift, k_profile=wave
+        model=covariance_model,
+        inputs=inputs,
+        z=redshift,
+        k_profile=wave,
     )
     sources = inputs["field_source"]
     ell = inputs["ell"]
@@ -891,7 +1320,11 @@ def test_halo_radius_sharing_against_labeled_fields(
     overlap[inside] = 2.0 * (np.arccos(x) - x * np.sqrt(1.0 - x**2))
     overlap /= np.pi * inputs["area"]
 
-    power = np.empty(shape=(4, 4, ell.size))
+    power = np.empty(shape=(
+        4,
+        4,
+        ell.size,
+    ))
     pair_zero = np.empty(shape=(4, 4))
     pair_window = np.empty_like(power)
     for a in range(4):
@@ -930,7 +1363,11 @@ def test_halo_radius_sharing_against_labeled_fields(
                 field_window[a] = (
                     source_window[sources[a]] * halo_window * window_filters[a]
                 )
-            pair_transform = np.empty(shape=(4, 4, ell.size))
+            pair_transform = np.empty(shape=(
+                4,
+                4,
+                ell.size,
+            ))
             for a in range(4):
                 for b in range(4):
                     pair_transform[a, b] = (
@@ -967,7 +1404,7 @@ def test_halo_radius_sharing_against_labeled_fields(
                             value += np.sum(
                                 pair_window[a[p], b[q]]
                                 * pair_transform[tuple(remaining_a)]
-                                * pair_transform[tuple(remaining_b)]
+                                * pair_transform[tuple(remaining_b)],
                             )
                         if not large_area:
                             # A finite center window adds six internal
@@ -977,17 +1414,28 @@ def test_halo_radius_sharing_against_labeled_fields(
                             # through the window integral.
                             remaining_b = np.delete(b, p)
                             value += pair_zero[tuple(remaining_a)] * np.sum(
-                                window_measure * field_window[a[p]] * response_window[j]
+                                window_measure * field_window[a[p]] * response_window[j],
                             )
                             value += pair_zero[tuple(remaining_b)] * np.sum(
-                                window_measure * field_window[b[p]] * response_window[i]
+                                window_measure * field_window[b[p]] * response_window[i],
                             )
                     pt[i, j] += measure * value
-    np.testing.assert_allclose(terms[4], connected, rtol=3.0e-12)
-    np.testing.assert_allclose(terms[2], pt, rtol=3.0e-12)
+    np.testing.assert_allclose(
+        terms[4],
+        connected,
+        rtol=3.0e-12,
+    )
+    np.testing.assert_allclose(
+        terms[2],
+        pt,
+        rtol=3.0e-12,
+    )
 
 
-def test_xi_profile_preparation_against_direct_bessel(compiled, covariance_model):
+def test_xi_profile_preparation_against_direct_bessel(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    covariance_model,  # prepared physical model used to compute the covariance
+):
     """Resolve the xi halo response without interpolating its shear profile.
 
     Direct J2 evaluation at both displaced endpoints supplies an independent
@@ -997,16 +1445,42 @@ def test_xi_profile_preparation_against_direct_bessel(compiled, covariance_model
     """
     inputs = u.covariance_arguments()
     inputs["ell"], inputs["dell"] = u.logarithmic_rule(
-        lower=10.0, upper=1500.0, count=9
+        lower=10.0,
+        upper=1500.0,
+        count=9,
     )
     inputs["large_area"] = 0
     inputs["area"] = 1.0e-5
     inputs["field_source"] = np.asarray([0, 1], dtype=np.int32)
     inputs["field_radius"] = np.zeros(shape=2)
     inputs["row_kind"] = np.asarray([2, 3], dtype=np.int32)
-    inputs["row_fields"] = np.asarray([[0, 1, 0], [0, 1, 0]], dtype=np.int32)
-    inputs["theta"] = np.asarray([[0.0015, 0.002, 0.003], [0.0015, 0.002, 0.003]])
-    inputs["theta_weight"] = np.asarray([[0.2, 0.3, 0.5], [0.2, 0.3, 0.5]])
+    inputs["row_fields"] = np.asarray([[
+        0,
+        1,
+        0,
+    ], [
+        0,
+        1,
+        0,
+    ]], dtype=np.int32)
+    inputs["theta"] = np.asarray([[
+        0.0015,
+        0.002,
+        0.003,
+    ], [
+        0.0015,
+        0.002,
+        0.003,
+    ]])
+    inputs["theta_weight"] = np.asarray([[
+        0.2,
+        0.3,
+        0.5,
+    ], [
+        0.2,
+        0.3,
+        0.5,
+    ]])
     # An odd node count exercises the SIMD tail; a shifted periodic rule
     # avoids assigning a node to an exactly collapsed Fourier triangle.
     inputs["phi"] = (np.arange(9) + 0.37) * (2.0 * np.pi / 9.0)
@@ -1016,7 +1490,10 @@ def test_xi_profile_preparation_against_direct_bessel(compiled, covariance_model
     redshift = radial["z"]
     wave = np.unique((inputs["ell"][None, :] / distance[:, None]).ravel())
     tables = compiled.production.halo_tables(
-        model=covariance_model, inputs=inputs, z=redshift, k_profile=wave
+        model=covariance_model,
+        inputs=inputs,
+        z=redshift,
+        k_profile=wave,
     )
     offset = inputs["radius"][:, None, None]
     half = 0.5 * inputs["theta"][0][None, :, None]
@@ -1050,23 +1527,36 @@ def test_xi_profile_preparation_against_direct_bessel(compiled, covariance_model
             halo /= MATTER_DENSITY * distance[iz] ** 2
             minus = minus_bessel @ (fourier_measure * halo)
             plus = plus_bessel @ (fourier_measure * halo)
-            response = np.asarray([
-                np.sum(geometry_weights * np.cos(phase) * minus * plus, axis=(1, 2))
-                for phase in phases
-            ])
+            response = np.asarray(
+                [
+                    np.sum(geometry_weights * np.cos(phase) * minus * plus, axis=(1, 2))
+                    for phase in phases
+                ],
+            )
             response *= np.prod(source_window)
             transformed = (response * radial_measure) @ hankel
             measure = radial["dchi"][iz] * distance[iz] ** 2
             measure *= inputs["dmass"][im] * tables[1][iz, im]
             reference += measure * (transformed * window_measure) @ transformed.T
     errors = []
-    for coarse, upsample in ((96, 4), (192, 8), (384, 16)):
-        inputs["profile_radius"] = np.concatenate((
-            [0.0], np.geomspace(start=1.0e-7, stop=0.04, num=coarse)
-        ))
+    for coarse, upsample in (
+        (96, 4),
+        (192, 8),
+        (384, 16),
+    ):
+        inputs["profile_radius"] = np.concatenate(
+            (
+            [0.0], np.geomspace(
+                start=1.0e-7,
+                stop=0.04,
+                num=coarse,
+            )
+        ),
+        )
         inputs["profile_upsample"] = upsample
         _, terms = compiled.production.physical_covariance(
-            model=covariance_model, inputs=inputs
+            model=covariance_model,
+            inputs=inputs,
         )
         errors.append(np.linalg.norm(terms[4] - reference) / np.linalg.norm(reference))
     print("xi halo interpolation relative errors:", errors)

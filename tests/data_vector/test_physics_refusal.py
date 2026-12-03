@@ -72,25 +72,55 @@ def invalid_physics_input(case):
     if case == "curved":
         inputs["omega_de"] = 0.65
     model = reference_physics_model(factory=compiled.PhysicsModel, **inputs)
-    sides = np.asarray([[10.0, 15.0, 20.0]], dtype=np.float64)
+    sides = np.asarray([[
+        10.0,
+        15.0,
+        20.0,
+    ]], dtype=np.float64)
     if case == "underflow":
-        sides[0] = [np.nextafter(0.0, 1.0), 1.0e10, 1.0e10]
-        model.matter(sides=sides, redshifts=np.asarray([0.0]), component=1)
+        sides[0] = [
+            np.nextafter(0.0, 1.0),
+            1.0e10,
+            1.0e10,
+        ]
+        model.matter(
+            sides=sides,
+            redshifts=np.asarray([0.0]),
+            component=1,
+        )
     elif case == "fractional":
         model.projected_notebook(
-            sides=sides, bins=np.asarray([0.9, 1.1, 0.2])
+            sides=sides, bins=np.asarray([
+                0.9,
+                1.1,
+                0.2,
+            ])
         )
     elif case == "wide_signed":
         model.projected_notebook(
-            sides=sides, bins=np.asarray([-(2**32), 1, 0], dtype=np.int64)
+            sides=sides,
+            bins=np.asarray([
+                -(2**32),
+                1,
+                0,
+            ], dtype=np.int64),
         )
     elif case == "wide_unsigned":
         model.projected_notebook(
-            sides=sides, bins=np.asarray([2**32, 1, 0], dtype=np.uint64)
+            sides=sides,
+            bins=np.asarray([
+                2**32,
+                1,
+                0,
+            ], dtype=np.uint64),
         )
     elif case == "fractional_matrix":
         model.projection_grids_notebook(
-            bins=np.asarray([[0.9, 1.1, 0.2]])
+            bins=np.asarray([[
+                0.9,
+                1.1,
+                0.2,
+            ]])
         )
     print("Invalid physical input returned")
 
@@ -110,14 +140,23 @@ def invalid_physics_input(case):
         ("wide_unsigned", "notebook source bins exceed int32 range"),
     ],
 )
-def test_invalid_physics_is_refused(case, expected):
+def test_invalid_physics_is_refused(
+    case,  # named input configuration selected for this comparison
+    expected,  # error text required for the rejected physical configuration
+):
     """Require the intended C diagnostic, not an import or loader failure."""
     if case in ("missing_baseline", "curved"):
         with pytest.raises(ValueError, match=re.escape(expected)):
             invalid_physics_input(case=case)
         return
     result = subprocess.run(
-        args=[sys.executable, "-B", str(Path(__file__)), "--case", case],
+        args=[
+            sys.executable,
+            "-B",
+            str(Path(__file__)),
+            "--case",
+            case,
+        ],
         capture_output=True,
         text=True,
         check=False,
@@ -134,14 +173,26 @@ def test_invalid_physics_is_refused(case, expected):
 def test_notebook_keeps_strided_int64_labels(compiled):
     """Integer dtype conversion preserves labels and negative strides."""
     model = reference_physics_model(factory=compiled.PhysicsModel, **u.physical_inputs())
-    sides = np.asarray([[10.0, 15.0, 20.0]], dtype=np.float64)
-    original = np.asarray([0, 1, 1], dtype=np.int64)
+    sides = np.asarray([[
+        10.0,
+        15.0,
+        20.0,
+    ]], dtype=np.float64)
+    original = np.asarray([
+        0,
+        1,
+        1,
+    ], dtype=np.int64)
     bins = original[::-1]
     assert bins.strides[0] < 0
     expected = model.projected(sides=sides, bins=bins.astype(np.int32))
     actual = model.projected_notebook(sides=sides, bins=bins)
     np.testing.assert_array_equal(actual, expected)
-    np.testing.assert_array_equal(original, np.asarray([0, 1, 1]))
+    np.testing.assert_array_equal(original, np.asarray([
+        0,
+        1,
+        1,
+    ]))
 
 
 if __name__ == "__main__":

@@ -35,7 +35,8 @@ from theory.bihalofit.variance import ReferenceVariance
 HARNESS_NAME = "des_3pcf_cocoa_test_utils"
 if HARNESS_NAME not in sys.modules:
     harness_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+        os.path.dirname(os.path.abspath(__file__)),
+        "cocoa_test_utils.py",
     )
     harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
     sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
@@ -51,33 +52,51 @@ u = sys.modules[HARNESS_NAME]
 
 @pytest.mark.parametrize("source_readers", [False, True])
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
-def test_expansion_history_sets_pressureless_fraction(compiled, source_readers, adapter):
+def test_expansion_history_sets_pressureless_fraction(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    source_readers,  # upstream spline readers used for the independent comparison
+    adapter,  # public interface to exercise (production or notebook)
+):
     """E(z)=1+z gives the exactly linear fraction Omega_m0*(1+z)."""
     inputs = u.physical_inputs()
     inputs["source_readers"] = source_readers
     redshift = inputs["z"]
     inputs["chi"] = 2997.92458 * np.log1p(redshift)
     inputs["dz_dchi"] = (1.0 + redshift) / 2997.92458
-    fit, unused, record = ReferenceVariance().prepare(tables=inputs)
+    (
+        fit,
+        unused,
+        record,
+    ) = ReferenceVariance().prepare(tables=inputs)
     binding = getattr(compiled, adapter)
     # The provider applies the pressureless identity using its H(z) table.
     fraction = inputs["omega_m"] * (1.0 + redshift)**3
     fraction /= (2997.92458 * inputs["dz_dchi"])**2
     model = binding.PhysicsModel(
-        **inputs, baseline=u.baseline_input(), omega_m_z=fraction,
+        **inputs,
+        baseline=u.baseline_input(),
+        omega_m_z=fraction,
     )
-    query = np.linspace(start=0.0, stop=2.0, num=57)
+    query = np.linspace(
+        start=0.0,
+        stop=2.0,
+        num=57,
+    )
     expected = inputs["omega_m"] * (1.0 + query)
     np.testing.assert_allclose(
         actual=model.background_matter_fraction(redshifts=query),
-        desired=expected, rtol=2.0e-14, atol=0.0,
+        desired=expected,
+        rtol=2.0e-14,
+        atol=0.0,
     )
     # The copied expansion history already specifies this background. Changing
     # unused CPL scalars must not introduce a second expansion model.
     inputs["w0"] = -0.7
     inputs["wa"] = 0.4
     other = binding.PhysicsModel(
-        **inputs, baseline=u.baseline_input(), omega_m_z=fraction,
+        **inputs,
+        baseline=u.baseline_input(),
+        omega_m_z=fraction,
     )
     np.testing.assert_array_equal(
         x=model.background_matter_fraction(redshifts=query),
@@ -87,7 +106,8 @@ def test_expansion_history_sets_pressureless_fraction(compiled, source_readers, 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
 def test_exact_fraction_is_owned_without_refitting_supplied_b(
-    compiled, adapter,
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
 ):
     """An explicit Omega_m(z) table wins over the fraction derived from H(z).
 
@@ -97,64 +117,120 @@ def test_exact_fraction_is_owned_without_refitting_supplied_b(
     caller later edits the array.
     """
     inputs = u.physical_inputs()
-    fit, unused, record = ReferenceVariance().prepare(tables=inputs)
-    axis = np.linspace(start=0.0, stop=2.0, num=17)
+    (
+        fit,
+        unused,
+        record,
+    ) = ReferenceVariance().prepare(tables=inputs)
+    axis = np.linspace(
+        start=0.0,
+        stop=2.0,
+        num=17,
+    )
     fraction = 0.3 + 0.07 * axis
     binding = getattr(compiled, adapter)
     first = binding.PhysicsModel(
-        **inputs, baseline=u.baseline_input(), omega_m_z=fraction,
+        **inputs,
+        baseline=u.baseline_input(),
+        omega_m_z=fraction,
         omega_m_redshift=axis,
     )
     saved = fraction.copy()
     fraction += 0.2
     second = binding.PhysicsModel(
-        **inputs, baseline=u.baseline_input(), omega_m_z=fraction,
+        **inputs,
+        baseline=u.baseline_input(),
+        omega_m_z=fraction,
         omega_m_redshift=axis,
     )
     np.testing.assert_allclose(
         actual=first.background_matter_fraction(redshifts=axis),
-        desired=saved, rtol=2.0e-15, atol=0.0,
+        desired=saved,
+        rtol=2.0e-15,
+        atol=0.0,
     )
-    sides = np.asarray([[0.03, 0.04, 0.05], [0.1, 0.2, 0.25]])
+    sides = np.asarray([[
+        0.03,
+        0.04,
+        0.05,
+    ], [
+        0.1,
+        0.2,
+        0.25,
+    ]])
     query = np.asarray([0.2, 1.0])
     for component in (0, 1):
         np.testing.assert_array_equal(
-            x=first.matter(sides=sides, redshifts=query, component=component),
-            y=second.matter(sides=sides, redshifts=query, component=component),
+            x=first.matter(
+                sides=sides,
+                redshifts=query,
+                component=component,
+            ),
+            y=second.matter(
+                sides=sides,
+                redshifts=query,
+                component=component,
+            ),
         )
     # The background affects covariance's collapse threshold. The supplied
     # B is an independent owned input and is not refitted after this change.
-    assert np.any(first.background_matter_fraction(redshifts=query)
-                  != second.background_matter_fraction(redshifts=query))
-    parameters = {"a1": 0.4, "a2": 0.7, "bta": 0.3}
+    assert np.any(
+        first.background_matter_fraction(redshifts=query)
+                  != second.background_matter_fraction(redshifts=query),
+    )
+    parameters = {
+        "a1": 0.4,
+        "a2": 0.7,
+        "bta": 0.3,
+    }
     np.testing.assert_array_equal(
-        x=first.ia(sides=sides, redshifts=query, parameters=parameters),
-        y=second.ia(sides=sides, redshifts=query, parameters=parameters),
+        x=first.ia(
+            sides=sides,
+            redshifts=query,
+            parameters=parameters,
+        ),
+        y=second.ia(
+            sides=sides,
+            redshifts=query,
+            parameters=parameters,
+        ),
     )
 
 
 def test_bridge_fraction_replacement_clear_and_old_owner(compiled):
     """A/B/A, identical resends and clearing preserve the declared ownership."""
     inputs = u.physical_inputs()
-    u.install_bridge(compiled=compiled, inputs=inputs, install_scalars=True)
+    u.install_bridge(
+        compiled=compiled,
+        inputs=inputs,
+        install_scalars=True,
+    )
     core = compiled.core
     first_values = 0.3 + 0.07 * inputs["z"]
     core.set_baseline_bispectrum(
-        baseline=u.baseline_input(), sigma8=0.8, omega_m_z=first_values
+        baseline=u.baseline_input(),
+        sigma8=0.8,
+        omega_m_z=first_values,
     )
     first = core.model_from_core()
     first_result = first.background_matter_fraction(redshifts=inputs["z"])
     core.set_baseline_bispectrum(
-        baseline=u.baseline_input(), sigma8=0.8, omega_m_z=first_values.copy()
+        baseline=u.baseline_input(),
+        sigma8=0.8,
+        omega_m_z=first_values.copy(),
     )
     assert core.model_from_core() is first
     core.set_baseline_bispectrum(
-        baseline=u.baseline_input(), sigma8=0.8, omega_m_z=first_values + 0.2
+        baseline=u.baseline_input(),
+        sigma8=0.8,
+        omega_m_z=first_values + 0.2,
     )
     second = core.model_from_core()
     assert second is not first
     core.set_baseline_bispectrum(
-        baseline=u.baseline_input(), sigma8=0.8, omega_m_z=first_values
+        baseline=u.baseline_input(),
+        sigma8=0.8,
+        omega_m_z=first_values,
     )
     restored = core.model_from_core()
     np.testing.assert_array_equal(
@@ -169,16 +245,26 @@ def test_bridge_fraction_replacement_clear_and_old_owner(compiled):
     core.initial_setup()
 
 
-@pytest.mark.parametrize("case", ["out_of_date", "massive", "shape", "axis"])
-def test_inconsistent_fraction_is_refused(compiled, case):
+@pytest.mark.parametrize("case", [
+    "out_of_date",
+    "massive",
+    "shape",
+    "axis",
+])
+def test_inconsistent_fraction_is_refused(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    case,  # named input configuration selected for this comparison
+):
     """Reach the intended guard in a fresh process, including the neutrino case."""
     environment = dict(os.environ)
-    environment["PYTHONPATH"] = os.pathsep.join([
-        str(u.CORE_DIR),
-        str(u.INTERFACE_DIR),
-        str(u.PROJECT_DIR / "scripts"),
-        str(u.TESTS_DIR),
-    ])
+    environment["PYTHONPATH"] = os.pathsep.join(
+        [
+            str(u.CORE_DIR),
+            str(u.INTERFACE_DIR),
+            str(u.PROJECT_DIR / "scripts"),
+            str(u.TESTS_DIR),
+        ],
+    )
     code = u.CHILD_HARNESS_IMPORT + '''
 import numpy as np
 import cosmolike_des_3pcf_interface as compiled
@@ -213,8 +299,18 @@ else:
         )
 '''
     result = subprocess.run(
-        args=[sys.executable, "-B", "-c", code, case], env=environment,
-        capture_output=True, text=True, check=False, timeout=30,
+        args=[
+            sys.executable,
+            "-B",
+            "-c",
+            code,
+            case,
+        ],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
     )
     expected = {
         "out_of_date": "supplied matter bispectrum is out of date",

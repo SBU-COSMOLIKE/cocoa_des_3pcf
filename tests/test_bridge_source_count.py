@@ -30,7 +30,8 @@ import pytest
 HARNESS_NAME = "des_3pcf_cocoa_test_utils"
 if HARNESS_NAME not in sys.modules:
     harness_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+        os.path.dirname(os.path.abspath(__file__)),
+        "cocoa_test_utils.py",
     )
     harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
     sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
@@ -91,14 +92,20 @@ print("model built")
 """
 
 
-@pytest.mark.parametrize("case,message", [
+@pytest.mark.parametrize(
+    "case,message",
+    [
     # After the reset the table is gone and its count must be 0, not the
     # 2 of the table installed before initial_setup.
-    ("after_reset", "installed for 0 bins but 2 are declared"),
+        ("after_reset", "installed for 0 bins but 2 are declared"),
     # Without a reset the stored table still has 2 bins.
-    ("without_reset", "installed for 2 bins but 3 are declared"),
-])
-def test_source_count_follows_the_stored_table(case, message):
+        ("without_reset", "installed for 2 bins but 3 are declared"),
+    ],
+)
+def test_source_count_follows_the_stored_table(
+    case,  # named input configuration selected for this comparison
+    message,  # the text the native refusal must contain
+):
     """The refusal names the count of the table actually stored.
 
     Arguments:
@@ -109,8 +116,16 @@ def test_source_count_follows_the_stored_table(case, message):
     """
     program = PROGRAM.format(harness=u.CHILD_HARNESS_IMPORT, case=case)
     result = subprocess.run(
-        args=[sys.executable, "-B", "-c", program],
-        capture_output=True, text=True, check=False, timeout=120,
+        args=[
+            sys.executable,
+            "-B",
+            "-c",
+            program,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
     )
     output = result.stdout + result.stderr
     assert 0 != result.returncode, output
@@ -153,8 +168,16 @@ print("installed")
 def test_mixed_installers_share_the_source_count(case):
     """Alternating the two source installers 3 -> 2 -> 3 must not crash."""
     result = subprocess.run(
-        args=[sys.executable, "-B", "-c", MIXED.format(case=case)],
-        capture_output=True, text=True, check=False, timeout=120,
+        args=[
+            sys.executable,
+            "-B",
+            "-c",
+            MIXED.format(case=case),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
     )
     output = result.stdout + result.stderr
     assert 0 == result.returncode, output
@@ -171,11 +194,19 @@ def test_both_resets_clear_the_joint_dataset():
     import cosmolike_des_3pcf_interface as compiled
 
     for reset in (compiled.initial_setup, compiled.core.initial_setup):
-        data = np.array([1.0, 2.0, 3.0])
-        compiled.init_joint_data(data=data, covariance=np.eye(3),
-                                 indices=np.arange(3, dtype=np.int32),
-                                 compression=np.empty((0, 0)),
-                                 mock_count=0, parameter_count=0)
+        data = np.array([
+            1.0,
+            2.0,
+            3.0,
+        ])
+        compiled.init_joint_data(
+            data=data,
+            covariance=np.eye(3),
+            indices=np.arange(3, dtype=np.int32),
+            compression=np.empty((0, 0)),
+            mock_count=0,
+            parameter_count=0,
+        )
         assert np.isfinite(compiled.compute_joint_loglike(prediction=data))
         reset()
         with pytest.raises(ValueError, match="Initialize joint data"):

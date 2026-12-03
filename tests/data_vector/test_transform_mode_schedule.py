@@ -53,7 +53,11 @@ if HARNESS_NAME not in sys.modules:
 u = sys.modules[HARNESS_NAME]
 
 
-def assert_component_bits(actual, expected, context):
+def assert_component_bits(
+    actual,  # result produced by the route under test
+    expected,  # reference result to compare with the calculated values
+    context,  # description identifying the worker or reuse state on failure
+):
     """Compare all real and imaginary component entries, including signed zero.
 
     Arguments:
@@ -66,17 +70,26 @@ def assert_component_bits(actual, expected, context):
     """
     for part, name in enumerate(("real", "imag")):
         u.assert_bits(
-            actual=actual[part], expected=expected[part],
+            actual=actual[part],
+            expected=expected[part],
             context=f"{context}: {name} natural components changed bits",
         )
 
 
-@pytest.mark.parametrize("mmax", [0, 1, 2])
+@pytest.mark.parametrize("mmax", [
+    0,
+    1,
+    2,
+])
 @pytest.mark.parametrize("ordered_legs", [False, True])
 @pytest.mark.parametrize("convention", ["fastnc", "treecorr"])
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
 def test_small_mode_schedule_and_reuse(
-    compiled, mmax, ordered_legs, convention, adapter
+    compiled,  # compiled DES 3PCF transform interface
+    mmax,  # angular cutoff zero, one or two; lmax remains three
+    ordered_legs,  # explicit signed modes or historical transpose assembly
+    convention,  # fastnc or TreeCorr component ordering and signs
+    adapter,  # borrowed production input or copied notebook input
 ):
     """Independent worker capacities and reused plans retain identical outputs.
 
@@ -98,7 +111,12 @@ def test_small_mode_schedule_and_reuse(
       Changes OpenMP's requested worker count and restores it to one even
       after a failed comparison. No files, timings or survey data are used.
     """
-    ell, phi, indices, multipoles = u.small_transform_inputs()
+    (
+        ell,
+        phi,
+        indices,
+        multipoles,
+    ) = u.small_transform_inputs()
     arguments = {
         "ell": ell,
         "phi": phi,
@@ -131,24 +149,36 @@ def test_small_mode_schedule_and_reuse(
         assert changed_output, "The changed multipoles must reach the shear outputs."
 
         plans = []
-        for workers in (1, 2, 4):
+        for workers in (
+            1,
+            2,
+            4,
+        ):
             compiled.set_omp_threads(nthreads=workers)
             plan = compiled.production.TransformPlan(**arguments)
             plans.append((workers, plan))
             actual = u.natural(
-                compiled=compiled, adapter=adapter, plan=plan, multipoles=multipoles,
+                compiled=compiled,
+                adapter=adapter,
+                plan=plan,
+                multipoles=multipoles,
             )
             assert_component_bits(
-                actual=actual, expected=references[0],
+                actual=actual,
+                expected=references[0],
                 context=f"{adapter}, {workers} workers, independent plan",
             )
 
         for workers, plan in plans:
             actual = u.natural(
-                compiled=compiled, adapter=adapter, plan=plan, multipoles=changed,
+                compiled=compiled,
+                adapter=adapter,
+                plan=plan,
+                multipoles=changed,
             )
             assert_component_bits(
-                actual=actual, expected=references[1],
+                actual=actual,
+                expected=references[1],
                 context=f"{adapter}, {workers} workers, changed multipoles",
             )
         # Each retained plan owns its worker capacity. Reducing the global
@@ -156,10 +186,14 @@ def test_small_mode_schedule_and_reuse(
         compiled.set_omp_threads(nthreads=1)
         for workers, plan in reversed(plans):
             actual = u.natural(
-                compiled=compiled, adapter=adapter, plan=plan, multipoles=multipoles,
+                compiled=compiled,
+                adapter=adapter,
+                plan=plan,
+                multipoles=multipoles,
             )
             assert_component_bits(
-                actual=actual, expected=references[0],
+                actual=actual,
+                expected=references[0],
                 context=f"{adapter}, {workers} workers, original multipoles restored",
             )
     finally:

@@ -50,7 +50,11 @@ scale = np.sqrt(np.outer(np.diag(second), np.diag(second)))
 difference = 100. * (first - second) / scale
 limit = np.max(a=np.abs(difference))
 fig = plt.figure(figsize=(5.2, 6.2), constrained_layout=True)
-grid = fig.add_gridspec(nrows=2, ncols=1, height_ratios=[1., 0.42])
+grid = fig.add_gridspec(
+    nrows=2,
+    ncols=1,
+    height_ratios=[1., 0.42],
+)
 ax = fig.add_subplot(grid[0])
 artist = ax.imshow(
     X=difference,
@@ -60,13 +64,21 @@ artist = ax.imshow(
     vmax=limit,
     interpolation="nearest",
 )
-fig.colorbar(mappable=artist, ax=ax, label="Normalized covariance difference [%]")
+fig.colorbar(
+    mappable=artist,
+    ax=ax,
+    label="Normalized covariance difference [%]",
+)
 histogram = fig.add_subplot(grid[1])
 # The histogram includes all entries, including symmetric duplicates. It
 # describes this matrix; its bars are not independent statistical samples.
 histogram.hist(
     x=difference.ravel(),
-    bins=np.linspace(start=-limit, stop=limit, num=33),
+    bins=np.linspace(
+        start=-limit,
+        stop=limit,
+        num=33,
+    ),
     histtype="step",
     color="#0072B2",
     linewidth=2.4,
@@ -75,12 +87,32 @@ histogram.set_xlabel("Normalized covariance difference [%]", fontsize=12)
 histogram.set_ylabel("Matrix entries", fontsize=12)
 ax.set_title(label="Measured maps minus released DES", fontsize=12)
 ax.set_xticks(
-    ticks=[0, 1, 2, 3],
-    labels=['44.8', '56.4', '71.0', '89.4'],
+    ticks=[
+        0,
+        1,
+        2,
+        3,
+    ],
+    labels=[
+        '44.8',
+        '56.4',
+        '71.0',
+        '89.4',
+    ],
     rotation=35,
     ha="right",
 )
-ax.set_yticks(ticks=[0, 1, 2, 3], labels=['44.8', '56.4', '71.0', '89.4'])
+ax.set_yticks(ticks=[
+    0,
+    1,
+    2,
+    3,
+], labels=[
+    '44.8',
+    '56.4',
+    '71.0',
+    '89.4',
+])
 ax.set_xlabel("Pair separation [arcmin]", fontsize=12)
 ax.set_ylabel("Pair separation [arcmin]", fontsize=12)
 ax.tick_params(axis="both", labelsize=11)

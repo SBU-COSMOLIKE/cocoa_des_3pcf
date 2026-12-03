@@ -40,7 +40,11 @@ matplotlib.rcParams['savefig.format'] = 'pdf'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-def assert_legend_clear(fig, ax, legend):
+def assert_legend_clear(
+    fig,  # Matplotlib figure containing the plotted panel
+    ax,  # plotted axes whose data must remain visible
+    legend,  # legend whose position is checked against the plotted data
+):
     """Stop if the legend box overlaps any drawn line or marker.
 
     The figure rules require this check in code: a legend must never
@@ -59,16 +63,37 @@ def assert_legend_clear(fig, ax, legend):
         if bool(np.any(inside)):
             raise RuntimeError(
                 'the legend overlaps a drawn curve; move the legend or '
-                'widen the axis range in this script')
+                'widen the axis range in this script',
+            )
 
 
 
 # One style per drawn triplet: Okabe-Ito colors, redundant widths,
 # styles and markers, so the curves separate in grayscale too.
-COLORS = ['#0072B2', '#E69F00', '#CC79A7', '#56B4E9']
-WIDTHS = [2.4, 1.8, 1.3, 0.9]
-STYLES = ['solid', 'dashed', 'dashdot', 'dotted']
-MARKERS = ['o', 's', 'D', '^']
+COLORS = [
+    '#0072B2',
+    '#E69F00',
+    '#CC79A7',
+    '#56B4E9',
+]
+WIDTHS = [
+    2.4,
+    1.8,
+    1.3,
+    0.9,
+]
+STYLES = [
+    'solid',
+    'dashed',
+    'dashdot',
+    'dotted',
+]
+MARKERS = [
+    'o',
+    's',
+    'D',
+    '^',
+]
 
 with open(os.path.join(HERE, 'data.json')) as stream:
     data = json.load(stream)
@@ -79,9 +104,16 @@ values = np.asarray(data['scaled_values'])     # [ntriplet, nradius]
 
 fig, ax = plt.subplots(figsize=(6.0, 4.0))
 for i, label in enumerate(labels):
-    ax.plot(radii, values[i], color=COLORS[i], linewidth=WIDTHS[i],
-            linestyle=STYLES[i], marker=MARKERS[i], markersize=5,
-            label=label)
+    ax.plot(
+        radii,
+        values[i],
+        color=COLORS[i],
+        linewidth=WIDTHS[i],
+        linestyle=STYLES[i],
+        marker=MARKERS[i],
+        markersize=5,
+        label=label,
+    )
 ax.set_xscale('log')
 # The measured radii are the only x values; label them directly.
 ax.set_xticks(radii)
@@ -95,10 +127,19 @@ top = float(values.max())
 bottom = min(0.0, float(values.min()))
 pad = 0.1 * (top - bottom)
 ax.set_ylim(bottom - (pad if bottom < 0.0 else 0.0), top + pad)
-legend = ax.legend(frameon=False, fontsize=11, loc='upper right',
-                   title='source triplet', title_fontsize=11)
+legend = ax.legend(
+    frameon=False,
+    fontsize=11,
+    loc='upper right',
+    title='source triplet',
+    title_fontsize=11,
+)
 
-assert_legend_clear(fig, ax, legend)
+assert_legend_clear(
+    fig,
+    ax,
+    legend,
+)
 
 for extension in ('pdf', 'png'):
     fig.savefig(os.path.join(HERE, f'map3_fiducial.{extension}'),

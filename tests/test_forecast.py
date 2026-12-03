@@ -57,14 +57,35 @@ def test_exact_keys_and_polynomial_derivatives():
     assert len(calls) == 1
     cached({"x": 0.7 + 1.0e-9, "y": -0.2})
     assert len(calls) == 2
-    names, reference, coarse, fine = differentiate(
-        predict=cached, parameters=point, steps={"x": 0.01, "y": 0.02},
+    (
+        names,
+        reference,
+        coarse,
+        fine,
+    ) = differentiate(
+        predict=cached,
+        parameters=point,
+        steps={"x": 0.01, "y": 0.02},
     )
     expected = np.array([[3.0 * 0.7**2, 2.0], [3.0, -1.0]])
     assert names == ["x", "y"]
-    np.testing.assert_allclose(reference, [0.7**3 - 0.4, 2.3], atol=1.0e-14)
-    np.testing.assert_allclose(coarse, expected, rtol=1.0e-12, atol=1.0e-12)
-    np.testing.assert_allclose(fine, expected, rtol=1.0e-12, atol=1.0e-12)
+    np.testing.assert_allclose(
+        reference,
+        [0.7**3 - 0.4, 2.3],
+        atol=1.0e-14,
+    )
+    np.testing.assert_allclose(
+        coarse,
+        expected,
+        rtol=1.0e-12,
+        atol=1.0e-12,
+    )
+    np.testing.assert_allclose(
+        fine,
+        expected,
+        rtol=1.0e-12,
+        atol=1.0e-12,
+    )
 
 
 @pytest.mark.parametrize("step_multiple", [1.0, 1.4])
@@ -85,7 +106,11 @@ def test_refined_stencil_must_remain_distinct(step_multiple):
 
     step = step_multiple * np.spacing(1.0)
     with pytest.raises(ValueError, match="float resolution"):
-        differentiate(predict=mean, parameters={"x": 1.0}, steps={"x": step})
+        differentiate(
+            predict=mean,
+            parameters={"x": 1.0},
+            steps={"x": step},
+        )
     assert calls == []
 
 
@@ -101,16 +126,36 @@ def test_joint_information_and_marginalized_fom():
     jacobian = np.eye(2)
     names = ["w0", "wa"]
     information = fisher_matrix(
-        derivatives=jacobian, names=names, covariance=covariance,
+        derivatives=jacobian,
+        names=names,
+        covariance=covariance,
     )
     other = fisher_matrix(
-        derivatives=jacobian, names=names, precision=np.linalg.inv(covariance),
+        derivatives=jacobian,
+        names=names,
+        precision=np.linalg.inv(covariance),
     )
-    np.testing.assert_allclose(information, other, rtol=1.0e-14)
+    np.testing.assert_allclose(
+        information,
+        other,
+        rtol=1.0e-14,
+    )
     recovered = parameter_covariance(fisher=information, names=names)
-    np.testing.assert_allclose(recovered, covariance, rtol=1.0e-14)
-    fom = figure_of_merit(fisher=information, names=names, pair=names)
-    np.testing.assert_allclose(fom, 1.0 / np.sqrt(35.0), rtol=1.0e-14)
+    np.testing.assert_allclose(
+        recovered,
+        covariance,
+        rtol=1.0e-14,
+    )
+    fom = figure_of_merit(
+        fisher=information,
+        names=names,
+        pair=names,
+    )
+    np.testing.assert_allclose(
+        fom,
+        1.0 / np.sqrt(35.0),
+        rtol=1.0e-14,
+    )
     singular = np.ones((2, 2))
     with pytest.raises(ValueError, match="cannot resolve"):
         parameter_covariance(fisher=singular, names=names)
@@ -134,13 +179,20 @@ def test_wishart_quadratic_expectation_without_random_sampling():
     for node, weight in zip(nodes, weights):
         sample = np.array([[truth * 2.0 * node / nu]])
         estimate, diagnostics = precision_expansion(
-            analytic=model, sample=sample, independent_count=nu + 1, order=2,
+            analytic=model,
+            sample=sample,
+            independent_count=nu + 1,
+            order=2,
         )
         average += weight * estimate[0, 0] / gamma(nu / 2.0)
         assert diagnostics["independent_count"] == 5
     residual = truth / model[0, 0] - 1.0
     expected = (1.0 - residual + residual**2) / model[0, 0]
-    np.testing.assert_allclose(average, expected, rtol=2.0e-14)
+    np.testing.assert_allclose(
+        average,
+        expected,
+        rtol=2.0e-14,
+    )
 
 
 def test_independent_split_expectation_with_noncommuting_matrices():
@@ -169,7 +221,12 @@ def test_independent_split_expectation_with_noncommuting_matrices():
     difference = truth - model
     expected = inverse - inverse @ difference @ inverse
     expected += inverse @ difference @ inverse @ difference @ inverse
-    np.testing.assert_allclose(average, expected, rtol=2.0e-14, atol=1.0e-16)
+    np.testing.assert_allclose(
+        average,
+        expected,
+        rtol=2.0e-14,
+        atol=1.0e-16,
+    )
 
 
 @pytest.mark.parametrize("negative_group", [0, 1])
@@ -185,7 +242,9 @@ def test_split_precision_requires_valid_sample_covariances(negative_group):
     first = np.diag([1.0, 0.0])
     second = np.diag([0.0, 1.0])
     allowed = split_precision_expansion(
-        analytic=model, sample_first=first, sample_second=second,
+        analytic=model,
+        sample_first=first,
+        sample_second=second,
     )
     np.testing.assert_array_equal(allowed, 1.5 * np.eye(2))
     samples = [first.copy(), second.copy()]
@@ -206,21 +265,51 @@ def test_photoz_sign_and_normalization():
     Returns:
       nothing; input ownership and normalization are also checked.
     """
-    z = np.linspace(0.0, 2.0, 401)
+    z = np.linspace(
+        0.0,
+        2.0,
+        401,
+    )
     source = np.exp(-0.5 * ((z - 0.7) / 0.08)**2)[None, :]
     before = source.copy()
-    shifted = shifted_sources(z=z, sources=source, shifts=np.array([0.1]))
-    np.testing.assert_allclose(np.trapz(shifted, x=z, axis=1), 1.0, atol=1.0e-14)
-    np.testing.assert_allclose(np.trapz(shifted[0] * z, x=z), 0.8, atol=1.0e-12)
+    shifted = shifted_sources(
+        z=z,
+        sources=source,
+        shifts=np.array([0.1]),
+    )
+    np.testing.assert_allclose(
+        np.trapz(
+            shifted,
+            x=z,
+            axis=1,
+        ),
+        1.0,
+        atol=1.0e-14,
+    )
+    np.testing.assert_allclose(
+        np.trapz(shifted[0] * z, x=z),
+        0.8,
+        atol=1.0e-12,
+    )
     np.testing.assert_array_equal(source, before)
     # A negative shift can bring probability close to the observer. Its
     # endpoint remains zero and the surviving positive-z density is normalized.
     low_redshift = z**2 * np.exp(-z / 0.08)
     negative = shifted_sources(
-        z=z, sources=low_redshift[None, :], shifts=np.array([-0.05]),
+        z=z,
+        sources=low_redshift[None, :],
+        shifts=np.array([-0.05]),
     )
     assert negative[0, 0] == 0.0
-    np.testing.assert_allclose(np.trapz(negative, x=z, axis=1), 1.0, atol=1.0e-14)
+    np.testing.assert_allclose(
+        np.trapz(
+            negative,
+            x=z,
+            axis=1,
+        ),
+        1.0,
+        atol=1.0e-14,
+    )
     old_mean = np.trapz(z * low_redshift, x=z) / np.trapz(low_redshift, x=z)
     assert np.trapz(z * negative[0], x=z) < old_mean
 

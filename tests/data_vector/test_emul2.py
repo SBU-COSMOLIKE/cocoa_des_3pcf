@@ -62,7 +62,8 @@ def emulator_driver():
     """
     if DRIVER_NAME not in sys.modules:
         driver_spec = importlib.util.spec_from_file_location(
-            DRIVER_NAME, PROJECT / "tests" / "compare_emulator_camb.py",
+            DRIVER_NAME,
+            PROJECT / "tests" / "compare_emulator_camb.py",
         )
         sys.modules[DRIVER_NAME] = importlib.util.module_from_spec(driver_spec)
         # If the driver fails while loading, drop the half-built module so
@@ -97,12 +98,18 @@ class TestMatterSpectrumEmulator(unittest.TestCase):
         """
         project = PROJECT
         root = project.parents[1]
-        code = Path(os.environ.get(
-            "EMULATOR_CODE_DIR", root / "external_modules/code/emulators/emultrf",
-        ))
-        data = Path(os.environ.get(
-            "EMULATOR_DATA_DIR", root / "external_modules/data/emultrf",
-        ))
+        code = Path(
+            os.environ.get(
+                "EMULATOR_CODE_DIR",
+                root / "external_modules/code/emulators/emultrf",
+            ),
+        )
+        data = Path(
+            os.environ.get(
+                "EMULATOR_DATA_DIR",
+                root / "external_modules/data/emultrf",
+            ),
+        )
         # The CLI uses the installed linear network and the selected hybrid
         # nonlinear network. Missing installations are a skip, while an
         # installed but broken numerical pipeline is a failed test.
@@ -119,7 +126,7 @@ class TestMatterSpectrumEmulator(unittest.TestCase):
         missing = [str(path) for path in required if not path.is_file()]
         if missing:
             self.skipTest(
-                "Matter emulator inputs are not installed: " + ", ".join(missing)
+                "Matter emulator inputs are not installed: " + ", ".join(missing),
             )
 
         # Each invocation gets its own output folder. Earlier scientific
@@ -131,7 +138,11 @@ class TestMatterSpectrumEmulator(unittest.TestCase):
         environment["OPENBLAS_NUM_THREADS"] = "1"
         environment["MKL_NUM_THREADS"] = "1"
         environment["VECLIB_MAXIMUM_THREADS"] = "1"
-        print("E5 matter-spectrum emulator accuracy:", output, flush=True)
+        print(
+            "E5 matter-spectrum emulator accuracy:",
+            output,
+            flush=True,
+        )
         frozen = project / "tests/fisher_reference/w0wa"
         prior = frozen / "prior_50.txt"
         focused = frozen / "focused_25.txt"
@@ -142,17 +153,30 @@ class TestMatterSpectrumEmulator(unittest.TestCase):
             for line in path.read_text().splitlines():
                 if line.strip() and not line.startswith("#"):
                     rows.append(line)
-            self.assertEqual(len(rows), count, str(path))
+            self.assertEqual(
+                len(rows),
+                count,
+                str(path),
+            )
         result = subprocess.run(
-            [sys.executable, str(project / "tests/compare_emulator_camb.py"),
-             "--points", str(prior), "--local-points", str(focused),
-             "--advisory", "--output", str(output)],
+            [
+                sys.executable,
+                str(project / "tests/compare_emulator_camb.py"),
+                "--points",
+                str(prior),
+                "--local-points",
+                str(focused),
+                "--advisory",
+                "--output",
+                str(output),
+            ],
             cwd=root,
             env=environment,
             check=False,
         )
         self.assertEqual(
-            result.returncode, 0,
+            result.returncode,
+            0,
             "Emulator vector comparison failed; inspect " + str(output),
         )
 
@@ -179,11 +203,27 @@ class TestJointMetric(unittest.TestCase):
     # correlation part, and the scales stretch it by 12 orders of magnitude,
     # the xi-to-Map3 ratio this check must survive.
     FACTOR = np.array([
-        [1.0, 0.0, 0.0],
-        [0.7, 1.0, 0.0],
-        [0.4, -0.3, 1.0],
+        [
+            1.0,
+            0.0,
+            0.0,
+        ],
+        [
+            0.7,
+            1.0,
+            0.0,
+        ],
+        [
+            0.4,
+            -0.3,
+            1.0,
+        ],
     ])
-    SCALE = np.array([1.0e-12, 1.0e-6, 1.0])
+    SCALE = np.array([
+        1.0e-12,
+        1.0e-6,
+        1.0,
+    ])
 
     def toy_covariance(self):
         """Return scale * (L L^T) * scale, the full three-row toy matrix."""
@@ -202,8 +242,11 @@ class TestJointMetric(unittest.TestCase):
         np.testing.assert_array_equal(precision, precision.T)
         whitened = precision * np.outer(self.SCALE, self.SCALE)
         correlation = self.FACTOR @ self.FACTOR.T
-        np.testing.assert_allclose(correlation @ whitened, np.eye(3),
-                                   atol=2.0e-15)
+        np.testing.assert_allclose(
+            correlation @ whitened,
+            np.eye(3),
+            atol=2.0e-15,
+        )
 
     def test_quadratic_form_matches_the_cholesky_solve(self):
         """v^T P v must equal the sum of squares of L^-1 (v / scale).
@@ -213,13 +256,21 @@ class TestJointMetric(unittest.TestCase):
         """
         driver = emulator_driver()
         precision = driver.get_precision(covariance=self.toy_covariance())
-        vector = np.array([0.2, -0.4, 0.8])
+        vector = np.array([
+            0.2,
+            -0.4,
+            0.8,
+        ])
         solved = np.linalg.solve(self.FACTOR, vector)
         expected = np.sum(solved**2)
         actual = (vector * self.SCALE) @ precision @ (vector * self.SCALE)
-        self.assertAlmostEqual(actual, expected, places=14,
-                               msg="The whitened inverse mis-weights the "
-                                   "quadratic form across the scale gap.")
+        self.assertAlmostEqual(
+            actual,
+            expected,
+            places=14,
+            msg="The whitened inverse mis-weights the "
+                "quadratic form across the scale gap.",
+        )
 
     def test_asymmetric_covariance_is_refused(self):
         """An off-diagonal perturbation must stop with the symmetry error."""

@@ -226,12 +226,16 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         self.theta_min_arcmin = ini.float("theta_min_arcmin")
         self.theta_max_arcmin = ini.float("theta_max_arcmin")
         self.map3_radii_arcmin = np.array(
-            [float(value) for value in ini.string("map3_radii_arcmin").split()])
+            [float(value) for value in ini.string("map3_radii_arcmin").split()],
+        )
         self.rows = survey_rows(
             nbin=self.source_ntomo,
             aperture_radii=self.map3_radii_arcmin * ARCMIN_TO_RADIAN,
-            xi_edges=np.geomspace(self.theta_min_arcmin, self.theta_max_arcmin,
-                                  self.ntheta + 1) * ARCMIN_TO_RADIAN,
+            xi_edges=np.geomspace(
+                self.theta_min_arcmin,
+                self.theta_max_arcmin,
+                self.ntheta + 1,
+            ) * ARCMIN_TO_RADIAN,
         )
         size = self.rows.kind.size
 
@@ -270,7 +274,8 @@ class _cosmolike_prototype_base(DataSetLikelihood):
                     a2=self.rows.labels[indices],
                 ):
                     raise ValueError(
-                        "Compression input labels differ from selected rows.")
+                        "Compression input labels differ from selected rows.",
+                    )
                 compression = saved["matrix"]
 
                 # The finite-simulation likelihood (mock_count > 0) treats
@@ -288,7 +293,8 @@ class _cosmolike_prototype_base(DataSetLikelihood):
                     raise ValueError(
                         "The compression was trained on the simulations of the "
                         "finite-simulation covariance; train it on an "
-                        "independent covariance.")
+                        "independent covariance.",
+                    )
 
         # ------------------------------------------------------------------
         # Feedback options, checked before any native state changes. The
@@ -306,18 +312,20 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             raise ValueError(
                 "external_baryon_response and external_baryon_suppression are "
                 "both True. Choose one feedback model: the paired BACCO "
-                "response (R_P and R_B) or the power-only bfmt response (R_P)."
+                "response (R_P and R_B) or the power-only bfmt response (R_P).",
             )
         # use_emulator: 0 = CAMB, 2 = emulators of P(k), H(z) and chi(z)
         # in place of CAMB (no CAMB anywhere in the model).
         if self.use_emulator not in (0, 2):
             raise ValueError(
                 f"use_emulator = {self.use_emulator!r}; des_3pcf supports 0 "
-                "(CAMB) and 2 (emulators, no CAMB).")
+                "(CAMB) and 2 (emulators, no CAMB).",
+            )
         if self.use_emulator == 2 and self.external_baryon_response:
             raise ValueError(
                 "external_baryon_response needs the bacco_bispectrum block, which "
-                "reads CAMB's results; use_emulator = 2 runs without CAMB.")
+                "reads CAMB's results; use_emulator = 2 runs without CAMB.",
+            )
         if self.external_baryon_suppression:
             kept_map3 = int(np.count_nonzero(self.rows.kind[indices] == "map3"))
             if kept_map3 > 0:
@@ -327,7 +335,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
                     f"Map3 rows, and {kept_map3} Map3 rows of {self.data_file} "
                     "enter the chi2. Cut every Map3 row with the dataset "
                     "mask_file, or use external_baryon_response with the "
-                    "bacco_bispectrum theory block."
+                    "bacco_bispectrum theory block.",
                 )
 
         # ------------------------------------------------------------------
@@ -342,7 +350,11 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         ci.init_accuracy_boost(
             accuracy_boost=self.accuracyboost,
             integration_accuracy=self.integration_accuracy,
-            integration_accuracy_ss=getattr(self, "integration_accuracy_ss", 1.0),
+            integration_accuracy_ss=getattr(
+                self,
+                "integration_accuracy_ss",
+                1.0,
+            ),
         )
         ci.init_fpt_internal_boost(internal_boost=self.fpt_internal_boost)
         ci.init_ntable_ell_internal(nell_internal=self.ell_internal)
@@ -443,8 +455,12 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # set_source_related reconstructs shifted n(z) from these at every
         # sampled point.
         # ------------------------------------------------------------------
-        (self.source_native_z, self.source_native,
-         self.source_native_low, self.source_native_high) = read_sources(
+        (
+            self.source_native_z,
+            self.source_native,
+            self.source_native_low,
+            self.source_native_high,
+        ) = read_sources(
             path=ini.relativeFileName("nz_source_file"),
             nbin=self.source_ntomo,
             bin_width=ini.float("nz_source_bin_width"),
@@ -470,16 +486,21 @@ class _cosmolike_prototype_base(DataSetLikelihood):
                 or int(self.sas_ntheta) != self.sas_ntheta or self.sas_ntheta < 1):
             raise ValueError(
                 f"sas_ntheta = {self.sas_ntheta} is not a positive integer; set at "
-                "least 1 logarithmic side bin with the likelihood yaml key sas_ntheta.")
+                "least 1 logarithmic side bin with the likelihood yaml key sas_ntheta.",
+            )
         self.sas_ntheta = int(self.sas_ntheta)
-        edges = np.geomspace(self.sas_theta_min_arcmin, self.sas_theta_max_arcmin,
-                             self.sas_ntheta + 1)
+        edges = np.geomspace(
+            self.sas_theta_min_arcmin,
+            self.sas_theta_max_arcmin,
+            self.sas_ntheta + 1,
+        )
         kept = edges[:-1][edges[:-1] >= self.sas_theta_lower_cut_arcmin]
         if kept.size == 0:
             raise ValueError(
                 f"No side bin has a lower edge >= sas_theta_lower_cut_arcmin = "
                 f"{self.sas_theta_lower_cut_arcmin}; the largest lower edge is "
-                f"{edges[-2]:.4g} arcmin. Lower the cut or raise sas_theta_max_arcmin.")
+                f"{edges[-2]:.4g} arcmin. Lower the cut or raise sas_theta_max_arcmin.",
+            )
         self.theta_lower = kept * np.pi / (180.0 * 60.0)
         self.dlnt = float(np.log(edges[1] / edges[0]))
         dphi = np.pi / self.phi_bins
@@ -538,7 +559,11 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             ),
             pair_weight="uniform_area",
         )
-        self.xi_sign = np.where(self.xi_rows.kind == "xim", -1, 1).astype(np.int32)
+        self.xi_sign = np.where(
+            self.xi_rows.kind == "xim",
+            -1,
+            1,
+        ).astype(np.int32)
 
     def get_requirements(self):
         """Return the theory products Cobaya must compute at every point.
@@ -607,7 +632,11 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             }
         return requirements
 
-    def cold_power_interpolator(self, extrap_kmin, extrap_kmax):
+    def cold_power_interpolator(
+        self,
+        extrap_kmin,  # lower extrapolation limit for the provider power in inverse Mpc
+        extrap_kmax,  # upper extrapolation limit for the provider power in inverse Mpc
+    ):
         """Return the provider's linear power interpolator of the cold field.
 
         The cold field is Cobaya's delta_nonu: baryons plus cold dark
@@ -719,7 +748,11 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # bihalofit block read the same D(z) on z_interp_2D, D(0) = 1.
         # ------------------------------------------------------------------
         z_growth = self.z_interp_1D[self.z_interp_1D <= self.z_interp_2D[-1]]
-        growth_k = float(getattr(self, "growth_k", 0.05))
+        growth_k = float(getattr(
+            self,
+            "growth_k",
+            0.05,
+        ))
         G_growth = np.sqrt(linear.P(z_growth,growth_k)/linear.P(0,growth_k))*(1+z_growth)
         z_norm = self.z_interp_2D[-1]
         G_growth /= np.sqrt(linear.P(z_norm,growth_k)/linear.P(0,growth_k))*(1+z_norm)
@@ -874,7 +907,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             raise ValueError(
                 f"external_baryon_suppression requires h <= 1; observed "
                 f"h = {self.h}. The shifted table nodes h * k would exceed the "
-                "largest wavenumber requested from bfmt."
+                "largest wavenumber requested from bfmt.",
             )
         log_response = np.empty((nz, nk))
         for index in range(nz):
@@ -882,18 +915,18 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             if redshift not in rows:
                 raise ValueError(
                     f"The bfmt baryon_suppression result lacks z = {redshift}; "
-                    "it must return every requested redshift."
+                    "it must return every requested redshift.",
                 )
             values = np.asarray(rows[redshift], dtype=np.float64)
             if values.shape != (nk,):
                 raise ValueError(
                     f"The bfmt R_P at z = {redshift} must have {nk} values; "
-                    f"observed shape {values.shape}."
+                    f"observed shape {values.shape}.",
                 )
             if not np.all(np.isfinite(values)) or np.any(values <= 0.0):
                 raise ValueError(
                     f"The bfmt R_P at z = {redshift} must be positive and "
-                    f"finite; observed minimum {np.min(values)}."
+                    f"finite; observed minimum {np.min(values)}.",
                 )
             log_response[index] = np.log(values)
 
@@ -909,8 +942,16 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         offset = int(np.floor(cells))
         weight = cells - offset
         nodes = np.arange(nk) + offset
-        lower = np.clip(nodes, 0, nk - 1)
-        upper = np.clip(nodes + 1, 0, nk - 1)
+        lower = np.clip(
+            nodes,
+            0,
+            nk - 1,
+        )
+        upper = np.clip(
+            nodes + 1,
+            0,
+            nk - 1,
+        )
         shifted = ((1.0 - weight) * log_response[:, lower]
                    + weight * log_response[:, upper])
         return np.exp(shifted)
@@ -1048,7 +1089,8 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # resolves the kernel, table and fitted-n(z) node counts.
         # ------------------------------------------------------------------
         normalization = self.baseline.get("metadata", {}).get(
-            "linear_power_normalization", 1.0,
+            "linear_power_normalization",
+            1.0,
         )
         settings = ci.accuracy_model_settings(
             accuracy=self.accuracy,

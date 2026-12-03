@@ -73,9 +73,21 @@ def test_photoz_conventions():
     options = info["likelihood"][like_name]
     options["omp_threads"] = int(os.environ.get("COCOA_TEST_OMP_THREADS", "1"))
     alternatives = (
-        ("cubic spline", 0, 1),
-        ("Steffen", 2, 1),
-        ("left edges", 1, 0),
+        (
+            "cubic spline",
+            0,
+            1,
+        ),
+        (
+            "Steffen",
+            2,
+            1,
+        ),
+        (
+            "left edges",
+            1,
+            0,
+        ),
     )
     with (
         chdir(COCOA),
@@ -104,7 +116,10 @@ def test_photoz_conventions():
         cache_size = likelihood._states.maxlen
         likelihood.set_cache_size(0)
 
-        def prediction(interpolation, zmid):
+        def prediction(
+            interpolation,  # native spline (0), linear (1), or Steffen (2)
+            zmid,  # read the prepared nodes as left edges (0) or samples (1)
+        ):
             """Read the joint vector after applying one native convention.
 
             Arguments:
@@ -120,30 +135,41 @@ def test_photoz_conventions():
             )
             result = model.logposterior(params_values=point)
             assert np.isfinite(result.logpost)
-            return np.array(likelihood.last_datavector, dtype=np.float64, copy=True)
+            return np.array(
+                likelihood.last_datavector,
+                dtype=np.float64,
+                copy=True,
+            )
 
         try:
             reference = prediction(interpolation=1, zmid=1)
             np.testing.assert_array_equal(
-                ci.select_joint_data_vector(prediction=reference), reference,
+                ci.select_joint_data_vector(prediction=reference),
+                reference,
             )
             sources = likelihood.sources.copy()
             native_threads = CDLL(ci.__file__).omp_get_max_threads()
             blas = [
-                pool["num_threads"] for pool in threadpool_info()
+                pool["num_threads"]
+                for pool in threadpool_info()
                 if pool["user_api"] == "blas"
             ]
             assert native_threads == options["omp_threads"]
             assert blas and set(blas) == {1}
             print(f"Native OpenMP={native_threads}, BLAS={blas}.", flush=True)
-            for label, interpolation, zmid in alternatives:
+            for (
+                label,
+                interpolation,
+                zmid,
+            ) in alternatives:
                 vector = prediction(interpolation=interpolation, zmid=zmid)
                 np.testing.assert_array_equal(likelihood.sources, sources)
                 # view(np.uint64) reads the same 8 bytes as unsigned
                 # integers, so the comparison is bit for bit (it also
                 # tells -0.0 from +0.0 and compares NaN payloads).
                 np.testing.assert_array_equal(
-                    vector[map3].view(np.uint64), reference[map3].view(np.uint64),
+                    vector[map3].view(np.uint64),
+                    reference[map3].view(np.uint64),
                 )
                 delta = vector - reference
                 xi_delta = delta[xi]
@@ -154,7 +180,8 @@ def test_photoz_conventions():
                 print(f"{label} Δχ² for ξ={xi_distance:.2g}, joint={distance:.2g}.")
                 restored = prediction(interpolation=1, zmid=1)
                 np.testing.assert_array_equal(
-                    restored.view(np.uint64), reference.view(np.uint64),
+                    restored.view(np.uint64),
+                    reference.view(np.uint64),
                 )
         finally:
             ci.init_photoz_conventions(interpolation_type=1, zmid_convention=1)

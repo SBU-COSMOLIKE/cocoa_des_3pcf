@@ -22,11 +22,20 @@ def main():
     table = np.loadtxt(fname=PROJECT / 'chains/covariance_maps_full/moments.txt')
     labels = table[:, 0].astype(int)
     vectors = table[:, 3:]
-    covariance = np.cov(m=vectors, rowvar=False, ddof=1)
+    covariance = np.cov(
+        m=vectors,
+        rowvar=False,
+        ddof=1,
+    )
     frozen = np.loadtxt(
         fname=PROJECT / 'tests/covariance_map_comparison/all_maps_covariance.txt',
     )
-    np.testing.assert_allclose(covariance, frozen, rtol=1.e-11, atol=0.)
+    np.testing.assert_allclose(
+        covariance,
+        frozen,
+        rtol=1.e-11,
+        atol=0.,
+    )
     # Fixed coordinate scales improve conditioning without changing any
     # relative quadratic weight or introducing a fitted covariance model.
     scale = np.sqrt(np.diag(covariance))
@@ -46,24 +55,44 @@ def main():
     counts = []
     for label in groups:
         keep = labels != label
-        leave_covariance = np.cov(m=vectors[keep], rowvar=False, ddof=1)
+        leave_covariance = np.cov(
+            m=vectors[keep],
+            rowvar=False,
+            ddof=1,
+        )
         weights.append(direction @ np.linalg.solve(a=leave_covariance, b=direction))
         counts.append(np.count_nonzero(labels == label))
     weights = np.asarray(weights)
     # The usual equal-group jackknife prefactor is an approximation when
     # group sizes differ. Here sizes are recorded rather than concealed.
-    jackknife_se = np.sqrt((len(groups)-1)/len(groups)
-                          * np.sum((weights-weights.mean())**2))
+    jackknife_se = np.sqrt(
+        (len(groups)-1)/len(groups)
+                          * np.sum((weights-weights.mean())**2),
+    )
     output = PROJECT / 'chains/covariance_sixth_order'
     np.savetxt(
         fname=output / 'direct_inverse_deletions.txt',
-        X=np.column_stack([groups, counts, weights/full_weight]),
+        X=np.column_stack([
+            groups,
+            counts,
+            weights/full_weight,
+        ]),
         header='run_label files_in_group direct_inverse_weight_after_deletion / full_weight',
     )
-    print('Groups:', len(groups), 'size range:', min(counts), max(counts))
+    print(
+        'Groups:',
+        len(groups),
+        'size range:',
+        min(counts),
+        max(counts),
+    )
     print('Full-sample direction weight:', full_weight)
     print('Sixth-order relative weight:', eigenvalues[0])
-    print('Single-group deletion range:', weights.min()/full_weight, weights.max()/full_weight)
+    print(
+        'Single-group deletion range:',
+        weights.min()/full_weight,
+        weights.max()/full_weight,
+    )
     print('Approximate group jackknife relative SE:', jackknife_se/full_weight)
     # Nested prefixes in one reproducible random group order describe how
     # the same fixed direction evolves. Their errors are correlated and the
@@ -71,11 +100,25 @@ def main():
     rng = np.random.default_rng(seed=211126)
     order = rng.permutation(groups)
     rows = []
-    for count in (25, 50, 100, 150, len(groups)):
+    for count in (
+        25,
+        50,
+        100,
+        150,
+        len(groups),
+    ):
         take = np.isin(labels, order[:count])
-        partial = np.cov(m=vectors[take], rowvar=False, ddof=1)
+        partial = np.cov(
+            m=vectors[take],
+            rowvar=False,
+            ddof=1,
+        )
         weight = direction @ np.linalg.solve(a=partial, b=direction)
-        rows.append([count, take.sum(), weight/full_weight])
+        rows.append([
+            count,
+            take.sum(),
+            weight/full_weight,
+        ])
     np.savetxt(
         fname=output / 'direct_inverse_growth.txt',
         X=rows,
@@ -83,7 +126,9 @@ def main():
     )
     print('Nested group counts, vector counts, relative weights:')
     print(np.asarray(rows))
-    print('Neither stability nor the all-sample normalization establishes true survey precision.')
+    print(
+        'Neither stability nor the all-sample normalization establishes true survey precision.',
+    )
 
 
 if __name__ == '__main__':

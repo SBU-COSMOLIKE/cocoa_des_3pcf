@@ -31,7 +31,8 @@ from cosmolike_notebook_utils import fisher as cnu
 HARNESS_NAME = "des_3pcf_cocoa_test_utils"
 if HARNESS_NAME not in sys.modules:
     harness_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+        os.path.dirname(os.path.abspath(__file__)),
+        "cocoa_test_utils.py",
     )
     harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
     sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
@@ -124,7 +125,12 @@ def test_notebook_prediction_and_absolute_derivatives(filename):
                 x**3 + 2.0 * y,
             ])
 
-        def loglike(self, params_values, return_derived, cached):
+        def loglike(
+            self,
+            params_values,  # physical coordinates, with DES_A1_1 and wa
+            return_derived,  # whether the caller requests derived parameter values
+            cached,  # whether Cobaya may reuse a result for the same input
+        ):
             """Record the Cobaya arguments of a notebook without an S8 forecast.
 
             Arguments:
@@ -137,7 +143,13 @@ def test_notebook_prediction_and_absolute_derivatives(filename):
             self.update(params_values=params_values)
             return -1.0
 
-        def loglikes(self, params_values, return_derived, as_dict, cached):
+        def loglikes(
+            self,
+            params_values,  # physical coordinates, with DES_A1_1 and wa
+            return_derived,  # whether the caller requests derived parameter values
+            as_dict,  # whether to return named likelihood entries
+            cached,  # whether Cobaya may reuse a result for the same input
+        ):
             """Record the Cobaya arguments of a notebook with an S8 forecast.
 
             Arguments:
@@ -150,8 +162,10 @@ def test_notebook_prediction_and_absolute_derivatives(filename):
             assert as_dict
             calls.append((return_derived, cached))
             self.update(params_values=params_values)
-            return ({"des_3pcf.joint_shear": -1.0},
-                    {"sigma8": 0.8 * (1.0 + params_values["wa"])})
+            return (
+                {"des_3pcf.joint_shear": -1.0},
+                {"sigma8": 0.8 * (1.0 + params_values["wa"])},
+            )
 
     class Interface:
         """Select two rows, as the native dataset selector does in production."""
@@ -181,19 +195,36 @@ def test_notebook_prediction_and_absolute_derivatives(filename):
                 functions.append(node)
     assert [node.name for node in functions].count("get_dv") == 1
     definition = ast.Module(body=functions, type_ignores=[])
-    exec(compile(definition, filename=filename, mode="exec"), namespace)
+    exec(compile(
+        definition,
+        filename=filename,
+        mode="exec",
+    ), namespace)
     predict = namespace["get_dv"]
     point = {"DES_A1_1": -0.33, "wa": 0.0}
     steps = {"DES_A1_1": 0.01, "wa": 0.04}
-    names, center, first, second = cnu.differentiate(
+    (
+        names,
+        center,
+        first,
+        second,
+    ) = cnu.differentiate(
         predict=predict,
         parameters=point,
         steps=steps,
     )
     expected = np.array([[1.0, 3.0], [3.0 * point["DES_A1_1"]**2, 2.0]])
     assert names == ["DES_A1_1", "wa"]
-    np.testing.assert_allclose(actual=first, desired=expected, atol=2.0e-14)
-    np.testing.assert_allclose(actual=second, desired=expected, atol=2.0e-14)
+    np.testing.assert_allclose(
+        actual=first,
+        desired=expected,
+        atol=2.0e-14,
+    )
+    np.testing.assert_allclose(
+        actual=second,
+        desired=expected,
+        atol=2.0e-14,
+    )
     np.testing.assert_allclose(actual=center, desired=[-0.33, -0.33**3])
     # Notebooks with an S8 forecast ask Cobaya for the derived sigma8.
     with_s8 = "get_s8" in namespace
@@ -204,15 +235,32 @@ def test_notebook_prediction_and_absolute_derivatives(filename):
         # S8 = sigma8 (Omega_m/0.3)^(1/2) with the stand-in sigma8: its
         # gradient at Omega_m = 0.3, wa = 0 is (0.8/0.6, 0.8). get_s8 reads
         # the sigma8 that get_dv recorded, evaluating new points first.
-        s8_point = {"DES_A1_1": -0.33, "omegam": 0.3, "wa": 0.0}
-        s8_names, s8_center, _, s8_h2 = cnu.differentiate(
+        s8_point = {
+            "DES_A1_1": -0.33,
+            "omegam": 0.3,
+            "wa": 0.0,
+        }
+        (
+            s8_names,
+            s8_center,
+            _,
+            s8_h2,
+        ) = cnu.differentiate(
             predict=namespace["get_s8"],
             parameters=s8_point,
             steps={"omegam": 0.003, "wa": 0.04},
         )
         assert s8_names == ["omegam", "wa"]
-        np.testing.assert_allclose(actual=s8_center, desired=[0.8], rtol=1.0e-15)
-        np.testing.assert_allclose(actual=s8_h2[0], desired=[0.8 / 0.6, 0.8], rtol=1.0e-9)
+        np.testing.assert_allclose(
+            actual=s8_center,
+            desired=[0.8],
+            rtol=1.0e-15,
+        )
+        np.testing.assert_allclose(
+            actual=s8_h2[0],
+            desired=[0.8 / 0.6, 0.8],
+            rtol=1.0e-9,
+        )
 
     # The accuracy notebook supplies offsets about zero to the shared noise
     # function. Its absolute displacement must remain 0.01 even at
@@ -244,15 +292,35 @@ def test_joint_information_and_prior_are_counted_once():
       Nothing; checks likelihood addition and the single parameter prior.
     """
     covariance = np.array([
-        [2.0, 0.1, 0.6],
-        [0.1, 1.0, -0.2],
-        [0.6, -0.2, 1.5],
+        [
+            2.0,
+            0.1,
+            0.6,
+        ],
+        [
+            0.1,
+            1.0,
+            -0.2,
+        ],
+        [
+            0.6,
+            -0.2,
+            1.5,
+        ],
     ])
-    derivatives = np.array([[1.0, 0.0], [0.2, 1.0], [0.5, 1.2]])
+    derivatives = np.array([
+        [1.0, 0.0],
+        [0.2, 1.0],
+        [0.5, 1.2],
+    ])
     result = cnu.compare_information(
         derivatives=derivatives,
         names=["a1", "m1"],
-        kind=np.array(["xip", "xim", "map3"]),
+        kind=np.array([
+            "xip",
+            "xim",
+            "map3",
+        ]),
         covariance=covariance,
         priors={"m1": 0.2},
     )

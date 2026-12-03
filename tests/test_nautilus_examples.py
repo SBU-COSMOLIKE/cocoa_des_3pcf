@@ -34,7 +34,8 @@ from cobaya.input import update_info
 HARNESS_NAME = "des_3pcf_cocoa_test_utils"
 if HARNESS_NAME not in sys.modules:
     harness_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+        os.path.dirname(os.path.abspath(__file__)),
+        "cocoa_test_utils.py",
     )
     harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
     sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
@@ -51,20 +52,23 @@ u = sys.modules[HARNESS_NAME]
 PROJECT = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.parametrize("example", [
-    "EXAMPLE_EVALUATE1.yaml",
-    "EXAMPLE_EVALUATE3.yaml",
-    "EXAMPLE_EVALUATE4.yaml",
-    "EXAMPLE_EVALUATE2.yaml",
-    "EXAMPLE_EVALUATE5.yaml",
-    "EXAMPLE_EVALUATE6.yaml",
-    "mcmc/EXAMPLE_EMUL2_MCMC1.yaml",
-    "mcmc/EXAMPLE_EMUL2_MCMC3.yaml",
-    "mcmc/EXAMPLE_EMUL2_MCMC4.yaml",
-    "mcmc/EXAMPLE_EMUL2_MCMC2.yaml",
-    "mcmc/EXAMPLE_EMUL2_MCMC5.yaml",
-    "mcmc/EXAMPLE_EMUL2_MCMC6.yaml",
-])
+@pytest.mark.parametrize(
+    "example",
+    [
+        "EXAMPLE_EVALUATE1.yaml",
+        "EXAMPLE_EVALUATE3.yaml",
+        "EXAMPLE_EVALUATE4.yaml",
+        "EXAMPLE_EVALUATE2.yaml",
+        "EXAMPLE_EVALUATE5.yaml",
+        "EXAMPLE_EVALUATE6.yaml",
+        "mcmc/EXAMPLE_EMUL2_MCMC1.yaml",
+        "mcmc/EXAMPLE_EMUL2_MCMC3.yaml",
+        "mcmc/EXAMPLE_EMUL2_MCMC4.yaml",
+        "mcmc/EXAMPLE_EMUL2_MCMC2.yaml",
+        "mcmc/EXAMPLE_EMUL2_MCMC5.yaml",
+        "mcmc/EXAMPLE_EMUL2_MCMC6.yaml",
+    ],
+)
 def test_cobaya_loads_project_likelihood_defaults(example):
     """Resolve the installed likelihood and its defaults without a prediction.
 
@@ -88,12 +92,22 @@ def test_cobaya_loads_project_likelihood_defaults(example):
 # measurement (plain name); cases 3-5 read simulated or synthetic data
 # vectors, marked by the _sim suffix. Case 6 is case 1 with w0wa dark
 # energy and reads the case-1 dataset.
-DATASETS = {1: "des_y3_joint1.dataset", 2: "des_y3_joint2.dataset",
-            3: "des_y3_joint3_sim.dataset", 4: "des_y3_joint4_sim.dataset",
-            5: "des_y3_joint5_sim.dataset", 6: "des_y3_joint6.dataset"}
+DATASETS = {
+    1: "des_y3_joint1.dataset",
+    2: "des_y3_joint2.dataset",
+    3: "des_y3_joint3_sim.dataset",
+    4: "des_y3_joint4_sim.dataset",
+    5: "des_y3_joint5_sim.dataset",
+    6: "des_y3_joint6.dataset",
+}
 
 
-@pytest.mark.parametrize("number", [1, 2, 3, 4])
+@pytest.mark.parametrize("number", [
+    1,
+    2,
+    3,
+    4,
+])
 def test_joint_likelihood_initializes_without_generating_covariance(number):
     """Prepare real measurement rows through the installed Cobaya class.
 
@@ -128,7 +142,14 @@ def test_joint_likelihood_initializes_without_generating_covariance(number):
     likelihood.close()
 
 
-@pytest.mark.parametrize("number", [1, 2, 3, 4, 5, 6])
+@pytest.mark.parametrize("number", [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+])
 def test_evaluate_and_emul2_mcmc_use_the_same_science(number):
     """The EMUL2 sampler input keeps the evaluate example's data and priors.
 
@@ -170,12 +191,18 @@ def test_evaluate_and_emul2_mcmc_use_the_same_science(number):
     assert set(settings["sampler"]) == {"mcmc"}
 
 
-def gaussian_loglike(x, y):
+def gaussian_loglike(
+    x,  # first coordinate of the two-dimensional parameter point
+    y,  # second coordinate of the two-dimensional parameter point
+):
     """Return a two-dimensional unit-width Gaussian log likelihood."""
     return -0.5 * (x*x + y*y) - np.log(2.0*np.pi)
 
 
-def correlated_prior(x, y):
+def correlated_prior(
+    x,  # first coordinate of the two-dimensional parameter point
+    y,  # second coordinate of the two-dimensional parameter point
+):
     """Apply a known external prior along the sum of the two coordinates."""
     return -0.5 * ((x+y)/0.7)**2
 
@@ -199,7 +226,11 @@ def write_analytic_configuration(directory):
         },
         "params": {
             "x": {
-                "prior": {"dist": "norm", "loc": 0.0, "scale": 0.8},
+                "prior": {
+                    "dist": "norm",
+                    "loc": 0.0,
+                    "scale": 0.8,
+                },
                 "latex": "x",
             },
             "y": {
@@ -222,14 +253,21 @@ def analytic_configuration(tmp_path):
     return write_analytic_configuration(directory=tmp_path)
 
 
-def run_example(number, configuration, root, options):
+def run_example(
+    number,  # example number selecting the sampler launcher
+    configuration,  # sampler settings to pass to the example
+    root,  # directory for the test sampler outputs
+    options,  # additional command-line options passed to the launcher
+):
     """Invoke the shared Nautilus driver, with test functions on the import path."""
     environment = dict(os.environ)
-    environment["PYTHONPATH"] = os.pathsep.join([
-        str(PROJECT / "tests"),
-        str(PROJECT / "scripts"),
-        environment.get("PYTHONPATH", ""),
-    ])
+    environment["PYTHONPATH"] = os.pathsep.join(
+        [
+            str(PROJECT / "tests"),
+            str(PROJECT / "scripts"),
+            environment.get("PYTHONPATH", ""),
+        ],
+    )
     environment["OMP_NUM_THREADS"] = "1"
     # OMP_THREAD_LIMIT caps any team a loaded library starts on its own;
     # 6 keeps a stray team small while leaving headroom above the one
@@ -256,22 +294,41 @@ def run_example(number, configuration, root, options):
     ]
     arguments.extend(options)
     return subprocess.run(
-        args=arguments, env=environment, capture_output=True,
-        text=True, timeout=120, check=False,
+        args=arguments,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
     )
 
 
 def test_hybrid_default_keeps_emulator_restrictions(analytic_configuration):
     """Physical opt-in must not relax the LSST hybrid default."""
-    args = parser_for(mode="nautilus", project=PROJECT, example=2).parse_args([])
+    args = parser_for(
+        mode="nautilus",
+        project=PROJECT,
+        example=2,
+    ).parse_args([])
     assert args.input.name == "EXAMPLE_EMUL2_EVALUATE2.yaml"
     assert args.outroot == "EXAMPLE_EMUL2_NAUTILUS2"
     with pytest.raises(ValueError, match="use_emulator: 2"):
         load_model(filename=analytic_configuration)
 
 
-@pytest.mark.parametrize("number", [1, 2, 3, 4, 5, 6])
-def test_each_launcher_uses_shared_check(number, analytic_configuration, tmp_path):
+@pytest.mark.parametrize("number", [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+])
+def test_each_launcher_uses_shared_check(
+    number,  # example number selecting the sampler launcher
+    analytic_configuration,  # sampler configuration for the analytic likelihood test
+    tmp_path,  # temporary directory owned by this test
+):
     """The EMUL2 launchers bind run() to their case; --check leaves no chain.
 
     Each of mcmc/EXAMPLE_EMUL2_NAUTILUS<n>.py, min/EXAMPLE_EMUL2_MINIMIZE<n>.py
@@ -282,24 +339,55 @@ def test_each_launcher_uses_shared_check(number, analytic_configuration, tmp_pat
     """
     import ast
 
-    for folder, mode, name in (("mcmc", "nautilus", "NAUTILUS"),
-                               ("min", "minimize", "MINIMIZE"),
-                               ("prof", "profile", "PROFILE")):
+    for (
+        folder,
+        mode,
+        name,
+    ) in (
+        (
+            "mcmc",
+            "nautilus",
+            "NAUTILUS",
+        ),
+        (
+            "min",
+            "minimize",
+            "MINIMIZE",
+        ),
+        (
+            "prof",
+            "profile",
+            "PROFILE",
+        ),
+    ):
         path = PROJECT / folder / f"EXAMPLE_EMUL2_{name}{number}.py"
-        calls = [node for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
-                 if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "run"]
+        calls = [
+            node
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+            if isinstance(node, ast.Call) and getattr(
+                node.func,
+                "id",
+                None,
+            ) == "run"
+        ]
         assert len(calls) == 1, path.name
         keywords = {item.arg: item.value for item in calls[0].keywords}
         assert ast.literal_eval(keywords["mode"]) == mode, path.name
         assert ast.literal_eval(keywords["example"]) == number, path.name
         assert ast.literal_eval(keywords["mcmc_config"]) is True, path.name
-        args = parser_for(mode=mode, project=PROJECT, example=number,
-                          mcmc_config=True).parse_args([])
+        args = parser_for(
+            mode=mode,
+            project=PROJECT,
+            example=number,
+            mcmc_config=True,
+        ).parse_args([])
         assert args.input == PROJECT / f"mcmc/EXAMPLE_EMUL2_MCMC{number}.yaml"
         assert args.input.is_file()
     result = run_example(
-        number=number, configuration=analytic_configuration,
-        root=tmp_path, options=["--check"],
+        number=number,
+        configuration=analytic_configuration,
+        root=tmp_path,
+        options=["--check"],
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Sampled parameter order:" in result.stdout
@@ -309,13 +397,20 @@ def test_each_launcher_uses_shared_check(number, analytic_configuration, tmp_pat
 
 # Nautilus settings of the one analytic sample both tests below read.
 SAMPLE_OPTIONS = [
-    "--nlive", "40",
-    "--nnetworks", "1",
-    "--neff", "50",
-    "--maxfeval", "4000",
-    "--flive", "0.05",
-    "--seed", "42",
-    "--outroot", "analytic",
+    "--nlive",
+    "40",
+    "--nnetworks",
+    "1",
+    "--neff",
+    "50",
+    "--maxfeval",
+    "4000",
+    "--flive",
+    "0.05",
+    "--seed",
+    "42",
+    "--outroot",
+    "analytic",
 ]
 
 
@@ -325,8 +420,10 @@ def analytic_sample(tmp_path_factory):
     root = tmp_path_factory.mktemp("analytic_sample")
     configuration = write_analytic_configuration(directory=root)
     result = run_example(
-        number=1, configuration=configuration,
-        root=root, options=SAMPLE_OPTIONS,
+        number=1,
+        configuration=configuration,
+        root=root,
+        options=SAMPLE_OPTIONS,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     return configuration, root
@@ -342,7 +439,11 @@ def test_sample_scores_match_the_analytic_posterior(analytic_sample):
     x = chain[:, 2]
     y = chain[:, 3]
     expected = gaussian_loglike(x=x, y=y) + correlated_prior(x=x, y=y)
-    np.testing.assert_allclose(actual=-chain[:, 1], desired=expected, atol=2.0e-14)
+    np.testing.assert_allclose(
+        actual=-chain[:, 1],
+        desired=expected,
+        atol=2.0e-14,
+    )
 
 
 def test_existing_output_is_not_overwritten(analytic_sample):
@@ -353,8 +454,10 @@ def test_existing_output_is_not_overwritten(analytic_sample):
     for path in prefix.parent.iterdir():
         before[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
     repeated = run_example(
-        number=1, configuration=configuration,
-        root=root, options=SAMPLE_OPTIONS,
+        number=1,
+        configuration=configuration,
+        root=root,
+        options=SAMPLE_OPTIONS,
     )
     output = repeated.stdout + repeated.stderr
     assert repeated.returncode != 0, output

@@ -41,7 +41,8 @@ import pytest
 HARNESS_NAME = "des_3pcf_cocoa_test_utils"
 if HARNESS_NAME not in sys.modules:
     harness_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+        os.path.dirname(os.path.abspath(__file__)),
+        "cocoa_test_utils.py",
     )
     harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
     sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
@@ -118,15 +119,42 @@ raise RuntimeError("The oversized request unexpectedly returned.")
 """
 
 
-@pytest.mark.parametrize("kind,counts", [
-    ("sources", (INT_MAX, 2)),
-    ("sources", (2, INT_MAX)),
-    ("feedback", (INT_MAX, 4, 4, 4)),
-    ("feedback", (4, INT_MAX, 4, 4)),
-    ("feedback", (4, 4, INT_MAX, 4)),
-    ("feedback", (4, 4, 4, INT_MAX)),
-])
-def test_bridge_refuses_overflow_before_array_reads(compiled, kind, counts):
+@pytest.mark.parametrize(
+    "kind,counts",
+    [
+        ("sources", (INT_MAX, 2)),
+        ("sources", (2, INT_MAX)),
+        ("feedback", (
+            INT_MAX,
+            4,
+            4,
+            4,
+        )),
+        ("feedback", (
+            4,
+            INT_MAX,
+            4,
+            4,
+        )),
+        ("feedback", (
+            4,
+            4,
+            INT_MAX,
+            4,
+        )),
+        ("feedback", (
+            4,
+            4,
+            4,
+            INT_MAX,
+        )),
+    ],
+)
+def test_bridge_refuses_overflow_before_array_reads(
+    compiled,  # compiled DES 3PCF interface under test
+    kind,  # sources or feedback native setter
+    counts,  # positive axis counts whose product exceeds INT_MAX
+):
     """This test refuses a flat size that cannot fit the core's int count.
 
     A one-value NaN sentinel makes the order of validation observable without

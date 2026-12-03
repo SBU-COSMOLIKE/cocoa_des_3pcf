@@ -38,7 +38,8 @@ from theory.bihalofit.variance import reference_physics_model
 HARNESS_NAME = "des_3pcf_cocoa_test_utils"
 if HARNESS_NAME not in sys.modules:
     harness_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+        os.path.dirname(os.path.abspath(__file__)),
+        "cocoa_test_utils.py",
     )
     harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
     sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
@@ -52,7 +53,12 @@ if HARNESS_NAME not in sys.modules:
 u = sys.modules[HARNESS_NAME]
 
 
-def analytic_bispectrum(*, sides, redshifts, amplitude):
+def analytic_bispectrum(
+    *,
+    sides,  # positive triangle magnitudes [n,3], in h/Mpc, any side order
+    redshifts,  # one redshift per triangle [n]
+    amplitude,  # B normalization in (Mpc/h)^6
+):
     """Evaluate the known multilinear ln B function at physical triangles.
 
     Arguments:
@@ -75,31 +81,74 @@ def analytic_bispectrum(*, sides, redshifts, amplitude):
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
 @pytest.mark.parametrize("boost", [1, 3])
-def test_off_grid_baseline_and_input_ownership(compiled, adapter, boost):
+def test_off_grid_baseline_and_input_ownership(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+    boost,  # refinement multiplier for the interpolation tables
+):
     """Off-grid values, side permutations and copied storage share one answer."""
     baseline = u.baseline_input(boost=boost)
     inputs = u.supplied_inputs()
     factory = getattr(compiled, adapter).PhysicsModelWithBispectrum
-    model = reference_physics_model(factory=factory, **inputs, baseline=baseline)
+    model = reference_physics_model(
+        factory=factory,
+        **inputs,
+        baseline=baseline,
+    )
     baseline["log_bispectrum"][:] = 100.0
     inputs["omega_m_z"][:] = 0.9
     sides = np.array([
-        [0.3, 0.4, 0.5],
-        [1.2, 0.8, 1.0],
-        [1.0e-12, 1.0, 1.0 + 5.0e-13],
+        [
+            0.3,
+            0.4,
+            0.5,
+        ],
+        [
+            1.2,
+            0.8,
+            1.0,
+        ],
+        [
+            1.0e-12,
+            1.0,
+            1.0 + 5.0e-13,
+        ],
     ])
-    redshifts = np.array([0.25, 1.4, 0.7])
-    expected = analytic_bispectrum(sides=sides, redshifts=redshifts, amplitude=7.0)
+    redshifts = np.array([
+        0.25,
+        1.4,
+        0.7,
+    ])
+    expected = analytic_bispectrum(
+        sides=sides,
+        redshifts=redshifts,
+        amplitude=7.0,
+    )
     fractions = model.background_matter_fraction(redshifts=redshifts)
-    np.testing.assert_allclose(actual=fractions, desired=0.3, rtol=4.0e-15)
+    np.testing.assert_allclose(
+        actual=fractions,
+        desired=0.3,
+        rtol=4.0e-15,
+    )
     actual = model.matter(sides=sides, redshifts=redshifts)
     copied = model.matter_notebook(sides=sides[:, ::-1], redshifts=redshifts)
-    np.testing.assert_allclose(actual=actual, desired=expected, rtol=2.0e-14)
-    np.testing.assert_allclose(actual=copied, desired=expected, rtol=2.0e-14)
+    np.testing.assert_allclose(
+        actual=actual,
+        desired=expected,
+        rtol=2.0e-14,
+    )
+    np.testing.assert_allclose(
+        actual=copied,
+        desired=expected,
+        rtol=2.0e-14,
+    )
 
 
 @pytest.mark.parametrize("source_readers", [False, True])
-def test_tree_power_and_raw_alignment_unchanged(compiled, source_readers):
+def test_tree_power_and_raw_alignment_unchanged(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    source_readers,  # upstream spline readers used for the independent comparison
+):
     """Replacing full B leaves tree, P and every raw IA component unchanged."""
     ordinary_inputs = u.physical_inputs()
     ordinary_inputs["source_readers"] = source_readers
@@ -108,13 +157,31 @@ def test_tree_power_and_raw_alignment_unchanged(compiled, source_readers):
     original = reference_physics_model(factory=compiled.PhysicsModel, **ordinary_inputs)
     factory = compiled.production.PhysicsModelWithBispectrum
     replacement = reference_physics_model(
-        factory=factory, **supplied, baseline=u.baseline_input()
+        factory=factory,
+        **supplied,
+        baseline=u.baseline_input(),
     )
-    sides = np.array([[0.03, 0.04, 0.05], [0.2, 0.3, 0.4]])
+    sides = np.array([[
+        0.03,
+        0.04,
+        0.05,
+    ], [
+        0.2,
+        0.3,
+        0.4,
+    ]])
     redshifts = np.array([0.2, 1.3])
     np.testing.assert_array_equal(
-        x=replacement.matter(sides=sides, redshifts=redshifts, component=1),
-        y=original.matter(sides=sides, redshifts=redshifts, component=1),
+        x=replacement.matter(
+            sides=sides,
+            redshifts=redshifts,
+            component=1,
+        ),
+        y=original.matter(
+            sides=sides,
+            redshifts=redshifts,
+            component=1,
+        ),
     )
     parameters = {
         "a1": 0.4,
@@ -126,15 +193,27 @@ def test_tree_power_and_raw_alignment_unchanged(compiled, source_readers):
         parameters["power_mode"] = mode
         np.testing.assert_array_equal(
             x=replacement.ia(
-                sides=sides, redshifts=redshifts, parameters=parameters
+                sides=sides,
+                redshifts=redshifts,
+                parameters=parameters,
             ),
             y=original.ia(
-                sides=sides, redshifts=redshifts, parameters=parameters
+                sides=sides,
+                redshifts=redshifts,
+                parameters=parameters,
             ),
         )
         np.testing.assert_array_equal(
-            x=replacement.power(k=sides[:, 0].copy(), z=redshifts, mode=mode),
-            y=original.power(k=sides[:, 0].copy(), z=redshifts, mode=mode),
+            x=replacement.power(
+                k=sides[:, 0].copy(),
+                z=redshifts,
+                mode=mode,
+            ),
+            y=original.power(
+                k=sides[:, 0].copy(),
+                z=redshifts,
+                mode=mode,
+            ),
         )
 
 
@@ -142,19 +221,45 @@ def test_constant_baseline_projection_and_retained_grid(compiled):
     """A constant B gives its exact radial-weight sum and survives model deletion."""
     factory = compiled.production.PhysicsModelWithBispectrum
     model = reference_physics_model(
-        factory=factory, **u.supplied_inputs(), baseline=u.baseline_input(varying=False)
+        factory=factory,
+        **u.supplied_inputs(),
+        baseline=u.baseline_input(varying=False),
     )
-    bins = np.array([0, 1, 0], dtype=np.int32)
-    sides = np.array([[120.0, 180.0, 250.0], [200.0, 270.0, 340.0]])
+    bins = np.array([
+        0,
+        1,
+        0,
+    ], dtype=np.int32)
+    sides = np.array([[
+        120.0,
+        180.0,
+        250.0,
+    ], [
+        200.0,
+        270.0,
+        340.0,
+    ]])
     radial = model.radial()
     kernel_product = radial["lens"][0] * radial["lens"][1] * radial["lens"][0]
     # radial.lens stores W/[chi(1+z)], the same finite kernel used by GGG.
     measure = radial["dchi"] * (1.0 + radial["z"])**3 / radial["chi"]
     expected = 7.0 * np.sum(measure * kernel_product)
-    actual = model.projected(sides=sides, bins=bins, parameters={"a1": 0.0})
-    np.testing.assert_allclose(actual=actual, desired=expected, rtol=4.0e-14)
+    actual = model.projected(
+        sides=sides,
+        bins=bins,
+        parameters={"a1": 0.0},
+    )
+    np.testing.assert_allclose(
+        actual=actual,
+        desired=expected,
+        rtol=4.0e-14,
+    )
     settings = u.compact_grid_settings(reference_mode=0)
-    grid = model.projection_grid(bins=bins, parameters={"a1": 0.0}, settings=settings)
+    grid = model.projection_grid(
+        bins=bins,
+        parameters={"a1": 0.0},
+        settings=settings,
+    )
     before = grid.projected(sides=sides)
     del model
     gc.collect()
@@ -165,19 +270,29 @@ def test_supplied_baseline_and_feedback_remain_distinct(compiled):
     """R_B multiplies the selected B baseline while quadratic IA stays fixed."""
     baseline = u.baseline_input(varying=False)
     response = {}
-    for name in ("z", "logk", "logu", "v"):
+    for name in (
+        "z",
+        "logk",
+        "logu",
+        "v",
+    ):
         response[name] = baseline[name].copy()
     response["log_power"] = np.full(
-        shape=response["z"].size * response["logk"].size, fill_value=np.log(0.8)
+        shape=response["z"].size * response["logk"].size,
+        fill_value=np.log(0.8),
     )
     response["log_bispectrum"] = np.full(
-        shape=baseline["log_bispectrum"].size, fill_value=np.log(0.6)
+        shape=baseline["log_bispectrum"].size,
+        fill_value=np.log(0.6),
     )
     response["boost"] = 2
     response["clamp"] = 0
     factory = compiled.production.PhysicsModelWithBispectrum
     model = reference_physics_model(
-        factory=factory, **u.supplied_inputs(), baseline=baseline, feedback=response
+        factory=factory,
+        **u.supplied_inputs(),
+        baseline=baseline,
+        feedback=response,
     )
     parameters = {
         "a1": 0.4,
@@ -185,23 +300,49 @@ def test_supplied_baseline_and_feedback_remain_distinct(compiled):
         "bta": 0.9,
         "ct": 0.2,
     }
-    bins = np.array([0, 1, 0], dtype=np.int32)
-    sides = np.array([[120.0, 180.0, 250.0], [200.0, 270.0, 340.0]])
+    bins = np.array([
+        0,
+        1,
+        0,
+    ], dtype=np.int32)
+    sides = np.array([[
+        120.0,
+        180.0,
+        250.0,
+    ], [
+        200.0,
+        270.0,
+        340.0,
+    ]])
     reference_baseline = model.projected(
-        sides=sides, bins=bins, parameters=parameters, component=1
+        sides=sides,
+        bins=bins,
+        parameters=parameters,
+        component=1,
     )
     reference_residual = model.projected(
-        sides=sides, bins=bins, parameters=parameters, component=2
+        sides=sides,
+        bins=bins,
+        parameters=parameters,
+        component=2,
     )
     parameters["feedback_amplitude"] = 1.0
     changed_baseline = model.projected(
-        sides=sides, bins=bins, parameters=parameters, component=1
+        sides=sides,
+        bins=bins,
+        parameters=parameters,
+        component=1,
     )
     changed_residual = model.projected(
-        sides=sides, bins=bins, parameters=parameters, component=2
+        sides=sides,
+        bins=bins,
+        parameters=parameters,
+        component=2,
     )
     np.testing.assert_allclose(
-        actual=changed_baseline, desired=0.6 * reference_baseline, rtol=4.0e-14
+        actual=changed_baseline,
+        desired=0.6 * reference_baseline,
+        rtol=4.0e-14,
     )
     np.testing.assert_array_equal(x=changed_residual, y=reference_residual)
 
@@ -209,115 +350,182 @@ def test_supplied_baseline_and_feedback_remain_distinct(compiled):
 def test_covariance_uses_supplied_b_in_each_b_family(compiled):
     """Doubling B doubles the cubic mean/PB and quadruples BB, with fixed P."""
     inputs = u.supplied_inputs()
-    inputs["los_z"] = np.array([0.15, 0.5, 1.0, 1.8])
+    inputs["los_z"] = np.array([
+        0.15,
+        0.5,
+        1.0,
+        1.8,
+    ])
     factory = compiled.production.PhysicsModelWithBispectrum
     first_baseline = u.baseline_input(amplitude=7.0, varying=False)
     second_baseline = u.baseline_input(amplitude=14.0, varying=False)
-    first = reference_physics_model(factory=factory, **inputs, baseline=first_baseline)
-    second = reference_physics_model(factory=factory, **inputs, baseline=second_baseline)
+    first = reference_physics_model(
+        factory=factory,
+        **inputs,
+        baseline=first_baseline,
+    )
+    second = reference_physics_model(
+        factory=factory,
+        **inputs,
+        baseline=second_baseline,
+    )
     request = u.covariance_arguments()
     mean_first, terms_first = compiled.production.physical_covariance(
-        model=first, inputs=request
+        model=first,
+        inputs=request,
     )
     mean_second, terms_second = compiled.production.physical_covariance(
-        model=second, inputs=request
+        model=second,
+        inputs=request,
     )
     cubic = request["row_kind"] == 1
     np.testing.assert_allclose(
-        actual=mean_second[cubic], desired=2.0 * mean_first[cubic], rtol=4.0e-14
+        actual=mean_second[cubic],
+        desired=2.0 * mean_first[cubic],
+        rtol=4.0e-14,
     )
     np.testing.assert_array_equal(x=mean_second[~cubic], y=mean_first[~cubic])
     # The six families are Gaussian, BB, P*T, P*B, connected, and SSC.
     # Only BB and P*B contain the selected matter bispectrum. Other halo
     # moments keep their separate model; no fitted one-halo B is requested.
-    for term in (0, 2, 4, 5):
+    for term in (
+        0,
+        2,
+        4,
+        5,
+    ):
         np.testing.assert_array_equal(x=terms_second[term], y=terms_first[term])
     assert np.any(terms_first[1] != 0.0)
     assert np.any(terms_first[3] != 0.0)
     np.testing.assert_allclose(
-        actual=terms_second[1], desired=4.0 * terms_first[1], rtol=8.0e-14
+        actual=terms_second[1],
+        desired=4.0 * terms_first[1],
+        rtol=8.0e-14,
     )
     np.testing.assert_allclose(
-        actual=terms_second[3], desired=2.0 * terms_first[3], rtol=8.0e-14
+        actual=terms_second[3],
+        desired=2.0 * terms_first[3],
+        rtol=8.0e-14,
     )
 
 
 def test_bridge_replacement_clear_and_owned_lifetime(compiled):
     """A/B/A rebuilds, identical resends reuse, and clearing restores the fit."""
     inputs = u.physical_inputs()
-    u.install_bridge(compiled=compiled, inputs=inputs, install_scalars=False)
+    u.install_bridge(
+        compiled=compiled,
+        inputs=inputs,
+        install_scalars=False,
+    )
     core = compiled.core
     matter_fraction = np.full(shape=inputs["z"].shape, fill_value=0.3)
     first_table = u.baseline_input(varying=False)
     core.set_baseline_bispectrum(
-        baseline=first_table, omega_m_z=matter_fraction, sigma8=0.8
+        baseline=first_table,
+        omega_m_z=matter_fraction,
+        sigma8=0.8,
     )
     first = core.model_from_core()
     core.set_baseline_bispectrum(
-        baseline=first_table, omega_m_z=matter_fraction, sigma8=0.8
+        baseline=first_table,
+        omega_m_z=matter_fraction,
+        sigma8=0.8,
     )
     assert core.model_from_core() is first
-    sides = np.array([[0.3, 0.4, 0.5]])
+    sides = np.array([[
+        0.3,
+        0.4,
+        0.5,
+    ]])
     redshifts = np.array([0.4])
     expected = first.matter(sides=sides, redshifts=redshifts)
-    second_table = u.baseline_input(amplitude=13.0, varying=False, boost=3)
+    second_table = u.baseline_input(
+        amplitude=13.0,
+        varying=False,
+        boost=3,
+    )
     core.set_baseline_bispectrum(
-        baseline=second_table, omega_m_z=matter_fraction, sigma8=0.8
+        baseline=second_table,
+        omega_m_z=matter_fraction,
+        sigma8=0.8,
     )
     second = core.model_from_core()
     assert second is not first
     second_table["log_bispectrum"][:] = 100.0
     np.testing.assert_allclose(
-        actual=second.matter(sides=sides, redshifts=redshifts), desired=13.0
+        actual=second.matter(sides=sides, redshifts=redshifts),
+        desired=13.0,
     )
     np.testing.assert_array_equal(
-        x=first.matter(sides=sides, redshifts=redshifts), y=expected
+        x=first.matter(sides=sides, redshifts=redshifts),
+        y=expected,
     )
     core.set_baseline_bispectrum(
-        baseline=first_table, omega_m_z=matter_fraction, sigma8=0.8
+        baseline=first_table,
+        omega_m_z=matter_fraction,
+        sigma8=0.8,
     )
     restored = core.model_from_core()
     np.testing.assert_array_equal(
-        x=restored.matter(sides=sides, redshifts=redshifts), y=expected
+        x=restored.matter(sides=sides, redshifts=redshifts),
+        y=expected,
     )
     core.set_baseline_bispectrum(baseline=None)
     # Clearing removes the input; it never chooses a second matter model.
     # Refusal is tested in a child below because native errors are fatal.
     core.initial_setup()
     np.testing.assert_array_equal(
-        x=restored.matter(sides=sides, redshifts=redshifts), y=expected
+        x=restored.matter(sides=sides, redshifts=redshifts),
+        y=expected,
     )
-    u.install_bridge(compiled=compiled, inputs=inputs, install_scalars=True)
+    u.install_bridge(
+        compiled=compiled,
+        inputs=inputs,
+        install_scalars=True,
+    )
     core.set_baseline_bispectrum(
-        baseline=first_table, omega_m_z=matter_fraction, sigma8=0.8,
+        baseline=first_table,
+        omega_m_z=matter_fraction,
+        sigma8=0.8,
     )
     fresh = core.model_from_core()
     np.testing.assert_array_equal(
-        x=fresh.matter(sides=sides, redshifts=redshifts), y=expected
+        x=fresh.matter(sides=sides, redshifts=redshifts),
+        y=expected,
     )
     core.initial_setup()
 
 
-@pytest.mark.parametrize("field", [
-    "z",
-    "logk",
-    "logu",
-    "v",
-    "log_bispectrum",
-    "boost",
-    "clamp",
-    "omega_m_z",
-    "sigma8",
-    "signed_zero",
-    "z_count",
-    "k_count",
-    "u_count",
-    "v_count",
-])
-def test_every_supplied_bridge_value_invalidates(compiled, field):
+@pytest.mark.parametrize(
+    "field",
+    [
+        "z",
+        "logk",
+        "logu",
+        "v",
+        "log_bispectrum",
+        "boost",
+        "clamp",
+        "omega_m_z",
+        "sigma8",
+        "signed_zero",
+        "z_count",
+        "k_count",
+        "u_count",
+        "v_count",
+    ],
+)
+def test_every_supplied_bridge_value_invalidates(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    field,  # supplied model input changed to test invalidation
+):
     """A same-size value change builds once; its identical resend reuses."""
     inputs = u.physical_inputs()
-    u.install_bridge(compiled=compiled, inputs=inputs, install_scalars=False)
+    u.install_bridge(
+        compiled=compiled,
+        inputs=inputs,
+        install_scalars=False,
+    )
     baseline = u.baseline_input(varying=False)
     if field == "signed_zero":
         baseline["log_bispectrum"][0] = 0.0
@@ -325,7 +533,9 @@ def test_every_supplied_bridge_value_invalidates(compiled, field):
     sigma8 = 0.8
     core = compiled.core
     core.set_baseline_bispectrum(
-        baseline=baseline, omega_m_z=matter_fraction, sigma8=sigma8
+        baseline=baseline,
+        omega_m_z=matter_fraction,
+        sigma8=sigma8,
     )
     original = core.model_from_core()
     if field == "z":
@@ -362,39 +572,59 @@ def test_every_supplied_bridge_value_invalidates(compiled, field):
             num=original_axis.size + 1,
         )
         size = 1
-        for name in ("z", "logk", "logu", "v"):
+        for name in (
+            "z",
+            "logk",
+            "logu",
+            "v",
+        ):
             size *= baseline[name].size
         baseline["log_bispectrum"] = np.full(shape=size, fill_value=np.log(7.0))
     core.set_baseline_bispectrum(
-        baseline=baseline, omega_m_z=matter_fraction, sigma8=sigma8
+        baseline=baseline,
+        omega_m_z=matter_fraction,
+        sigma8=sigma8,
     )
     changed = core.model_from_core()
     assert changed is not original
     core.set_baseline_bispectrum(
-        baseline=baseline, omega_m_z=matter_fraction, sigma8=sigma8
+        baseline=baseline,
+        omega_m_z=matter_fraction,
+        sigma8=sigma8,
     )
     assert core.model_from_core() is changed
     core.initial_setup()
 
 
-@pytest.mark.parametrize("case", [
-    "one_halo",
-    "three_halo",
-    "missing_baseline",
-    "cleared_baseline",
-    "out_of_date_baseline",
-    "domain",
-    "nonfinite",
-    "background_size",
-])
-def test_supplied_refusals_in_fresh_process(compiled, case):
+@pytest.mark.parametrize(
+    "case",
+    [
+        "one_halo",
+        "three_halo",
+        "missing_baseline",
+        "cleared_baseline",
+        "out_of_date_baseline",
+        "domain",
+        "nonfinite",
+        "background_size",
+    ],
+)
+def test_supplied_refusals_in_fresh_process(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    case,  # named input configuration selected for this comparison
+):
     """Unsupported pieces and out-of-domain/nonfinite tables exit explicitly."""
     environment = dict(os.environ)
     environment["OMP_NUM_THREADS"] = "1"
     u.serial_blas(environment)
     environment["THREEPCF_TEST_INTERFACE"] = str(Path(compiled.__file__).parent)
     run = subprocess.run(
-        args=[sys.executable, str(u.TESTS_DIR / "refusal_worker.py"), "supplied", case],
+        args=[
+            sys.executable,
+            str(u.TESTS_DIR / "refusal_worker.py"),
+            "supplied",
+            case,
+        ],
         env=environment,
         capture_output=True,
         text=True,

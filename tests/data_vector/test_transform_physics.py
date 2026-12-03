@@ -18,7 +18,12 @@ import numpy as np
 from scipy.special import eval_legendre
 
 
-def gaussian_multipoles(ell, lmax, scale, extra_first_leg_power=False):
+def gaussian_multipoles(
+    ell,  # positive Fourier radii, [n]
+    lmax,  # highest Legendre degree
+    scale,  # a in exp[-a sum(ell_i^2)], positive squared-angle units
+    extra_first_leg_power=False,  # multiply B by ell1^2 to break leg symmetry
+):
     """Project the analytic B onto the documented minus-cosine Legendre basis.
 
     Arguments:
@@ -46,16 +51,25 @@ def gaussian_multipoles(ell, lmax, scale, extra_first_leg_power=False):
     )
     if extra_first_leg_power:
         bispectrum *= first_squared
-    multipoles = np.empty((lmax + 1, ell.size, ell.size))
+    multipoles = np.empty((
+        lmax + 1,
+        ell.size,
+        ell.size,
+    ))
     for degree in range(lmax + 1):
         polynomial = eval_legendre(degree, cosine)
         multipoles[degree] = (2 * degree + 1) / 2 * np.sum(
-            bispectrum * weights * polynomial, axis=2
+            bispectrum * weights * polynomial,
+            axis=2,
         )
     return multipoles
 
 
-def gaussian_moment(variables, means, scale):
+def gaussian_moment(
+    variables,  # vertex indices and spin signs of the Gaussian factors
+    means,  # Gaussian means at the triangle vertices
+    scale,  # Gaussian width parameter setting the centroid covariance
+):
     """Apply Wick's recursion to a polynomial in complex Gaussian variables.
 
     Each variable is (vertex, spin_sign), with sign +1 for kx+i ky and
@@ -71,7 +85,9 @@ def gaussian_moment(variables, means, scale):
     if sign == -1:
         first_mean = -first_mean.conj()
     result = first_mean * gaussian_moment(
-        variables=variables[1:], means=means, scale=scale
+        variables=variables[1:],
+        means=means,
+        scale=scale,
     )
     for partner in range(1, len(variables)):
         other_vertex, other_sign = variables[partner]
@@ -82,13 +98,18 @@ def gaussian_moment(variables, means, scale):
             covariance = 2 / (3 * scale)
         remaining = variables[1:partner] + variables[partner + 1:]
         result += covariance * gaussian_moment(
-            variables=remaining, means=means, scale=scale
+            variables=remaining,
+            means=means,
+            scale=scale,
         )
     return result
 
 
 def gaussian_centroid_components(
-    theta, phi, scale, extra_first_leg_power=False
+    theta,  # two side lengths, [n], in a common angular unit
+    phi,  # counterclockwise opening angles, [nphi], radians
+    scale,  # Gaussian width parameter setting the centroid covariance
+    extra_first_leg_power=False,  # apply ell2^2 at physical vertex r2
 ):
     """Evaluate exact Gaussian moments in the counterclockwise triangle.
 
@@ -129,7 +150,12 @@ def gaussian_centroid_components(
     quadratic = quadratic - (vertex2 * vertex3.conj()).real
     normalization = np.exp(-quadratic / (6 * scale))
     normalization /= 48 * np.pi ** 2 * scale ** 2
-    result = np.empty((4, theta.size, theta.size, phi.size), dtype=complex)
+    result = np.empty((
+        4,
+        theta.size,
+        theta.size,
+        phi.size,
+    ), dtype=complex)
     result[0] = -normalization * means[0] ** 2
     result[0] *= means[1] ** 2 * means[2] ** 2
     result[0] /= rotations[0] * rotations[1] * rotations[2]
@@ -164,7 +190,9 @@ def gaussian_centroid_components(
                 phase *= rotations[vertex] ** (-sign)
             variables.extend([(1, 1), (1, -1)])
             moment = gaussian_moment(
-                variables=variables, means=means, scale=scale
+                variables=variables,
+                means=means,
+                scale=scale,
             )
             result[component] = -normalization * moment * phase
     return result
@@ -178,24 +206,46 @@ def test_analytic_spin_phases_and_domain_refinement(compiled):
     This check extends that interval; it measures numerical convergence,
     not execution speed. The allowed 0.2% error belongs only to this toy.
     """
-    phi = np.array([0.6, 1.2, 2.2])
+    phi = np.array([
+        0.6,
+        1.2,
+        2.2,
+    ])
     errors = []
     for lower, upper in ((0.005, 15.0), (0.0001, 50.0)):
-        ell = np.geomspace(start=lower, stop=upper, num=192)
+        ell = np.geomspace(
+            start=lower,
+            stop=upper,
+            num=192,
+        )
         full_theta = 1 / ell[::-1]
-        indices = np.array([
-            np.argmin(abs(full_theta - 1.0)),
-            np.argmin(abs(full_theta - 1.6)),
-        ], dtype=np.int32)
-        multipoles = gaussian_multipoles(ell=ell, lmax=32, scale=0.5)
+        indices = np.array(
+            [
+                np.argmin(abs(full_theta - 1.0)),
+                np.argmin(abs(full_theta - 1.6)),
+            ],
+            dtype=np.int32,
+        )
+        multipoles = gaussian_multipoles(
+            ell=ell,
+            lmax=32,
+            scale=0.5,
+        )
         plan = compiled.production.TransformPlan(
-            ell=ell, phi=phi, indices=indices, lmax=32, mmax=32,
-            npsi=0, projection="centroid_tatt",
+            ell=ell,
+            phi=phi,
+            indices=indices,
+            lmax=32,
+            mmax=32,
+            npsi=0,
+            projection="centroid_tatt",
         )
         real, imag = plan.natural_components(b_l=multipoles)
         actual = real + 1j * imag
         expected = gaussian_centroid_components(
-            theta=plan.theta, phi=phi, scale=0.5
+            theta=plan.theta,
+            phi=phi,
+            scale=0.5,
         )
         component_errors = []
         for component in range(4):
@@ -212,8 +262,13 @@ def test_analytic_spin_phases_and_domain_refinement(compiled):
     # values (the extended Fourier interval), so this check runs on the
     # finer domain.
     main_plan = compiled.production.TransformPlan(
-        ell=ell, phi=phi, indices=indices, lmax=32, mmax=32,
-        npsi=0, projection="centroid_main",
+        ell=ell,
+        phi=phi,
+        indices=indices,
+        lmax=32,
+        mmax=32,
+        npsi=0,
+        projection="centroid_main",
     )
     main_real, main_imag = main_plan.natural_components(b_l=multipoles)
     main_error = np.max(abs(main_real + 1j * main_imag - expected))
@@ -229,32 +284,65 @@ def test_ordered_legs_against_asymmetric_gaussian_moments(compiled):
     old transpose shortcut must fail here; no source-bin averaging can
     be presumed by the numerical transform.
     """
-    ell = np.geomspace(start=0.0001, stop=50.0, num=192)
+    ell = np.geomspace(
+        start=0.0001,
+        stop=50.0,
+        num=192,
+    )
     full_theta = 1 / ell[::-1]
-    indices = np.array([
-        np.argmin(abs(full_theta - 1.0)),
-        np.argmin(abs(full_theta - 1.6)),
-    ], dtype=np.int32)
-    phi = np.array([0.6, 1.2, 2.2])
+    indices = np.array(
+        [
+            np.argmin(abs(full_theta - 1.0)),
+            np.argmin(abs(full_theta - 1.6)),
+        ],
+        dtype=np.int32,
+    )
+    phi = np.array([
+        0.6,
+        1.2,
+        2.2,
+    ])
     multipoles = gaussian_multipoles(
-        ell=ell, lmax=32, scale=0.5, extra_first_leg_power=True
+        ell=ell,
+        lmax=32,
+        scale=0.5,
+        extra_first_leg_power=True,
     )
     plan = compiled.production.TransformPlan(
-        ell=ell, phi=phi, indices=indices, lmax=32, mmax=32,
-        npsi=0, projection="centroid_tatt", ordered_legs=True,
+        ell=ell,
+        phi=phi,
+        indices=indices,
+        lmax=32,
+        mmax=32,
+        npsi=0,
+        projection="centroid_tatt",
+        ordered_legs=True,
     )
     real, imag = plan.natural_components(b_l=multipoles)
     actual = real + 1j * imag
     expected = gaussian_centroid_components(
-        theta=plan.theta, phi=phi, scale=0.5, extra_first_leg_power=True
+        theta=plan.theta,
+        phi=phi,
+        scale=0.5,
+        extra_first_leg_power=True,
     )
     for component in range(4):
         scale = np.max(abs(expected[component]))
-        np.testing.assert_allclose(actual[component], expected[component],
-                                   rtol=0, atol=0.003 * scale)
+        np.testing.assert_allclose(
+            actual[component],
+            expected[component],
+            rtol=0,
+            atol=0.003 * scale,
+        )
     historical_plan = compiled.production.TransformPlan(
-        ell=ell, phi=phi, indices=indices, lmax=32, mmax=32,
-        npsi=0, projection="centroid_tatt", ordered_legs=False,
+        ell=ell,
+        phi=phi,
+        indices=indices,
+        lmax=32,
+        mmax=32,
+        npsi=0,
+        projection="centroid_tatt",
+        ordered_legs=False,
     )
     old_real, old_imag = historical_plan.natural_components(b_l=multipoles)
     historical_error = np.max(abs(old_real + 1j * old_imag - expected))

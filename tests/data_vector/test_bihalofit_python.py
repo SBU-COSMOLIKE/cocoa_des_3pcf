@@ -60,20 +60,50 @@ if HARNESS_NAME not in sys.modules:
 u = sys.modules[HARNESS_NAME]
 
 
-def make_producer(block_size=65536, boost=2):
+def make_producer(
+    block_size=65536,  # maximum number of entries evaluated together
+    boost=2,  # refinement multiplier for the interpolation tables
+):
     """Use small explicit axes for ownership tests, not survey accuracy."""
     return BiHalofitProducer(
-        z=np.linspace(start=0.0, stop=2.0, num=4),
-        logk=np.linspace(start=-4.0, stop=2.0, num=5),
-        logu=np.linspace(start=-5.0, stop=0.0, num=4),
-        v=np.linspace(start=0.0, stop=1.0, num=4),
-        block_size=block_size, boost=boost)
+        z=np.linspace(
+            start=0.0,
+            stop=2.0,
+            num=4,
+        ),
+        logk=np.linspace(
+            start=-4.0,
+            stop=2.0,
+            num=5,
+        ),
+        logu=np.linspace(
+            start=-5.0,
+            stop=0.0,
+            num=4,
+        ),
+        v=np.linspace(
+            start=0.0,
+            stop=1.0,
+            num=4,
+        ),
+        block_size=block_size,
+        boost=boost,
+    )
 
 
 @pytest.mark.parametrize("source_readers", [False, True])
-@pytest.mark.parametrize("fit_nz,table_boost", [(17, 4), (33, 8), (65, 16)])
-def test_native_equation_with_pinned_inputs(compiled, tmp_path,
-                                          source_readers, fit_nz, table_boost):
+@pytest.mark.parametrize("fit_nz,table_boost", [
+    (17, 4),
+    (33, 8),
+    (65, 16),
+])
+def test_native_equation_with_pinned_inputs(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    tmp_path,  # temporary directory owned by this test
+    source_readers,  # upstream spline readers used for the independent comparison
+    fit_nz,  # number of redshift nodes for the BiHalofit fit
+    table_boost,  # refinement factor for the uniformly sampled interpolation table
+):
     """Compare all four diagnostics at three coefficient/read resolutions.
 
     The 2e-11 allowance is for library arithmetic, not interpolation error
@@ -84,8 +114,10 @@ def test_native_equation_with_pinned_inputs(compiled, tmp_path,
     native, supplied = u.comparison_inputs(source_readers=source_readers,
                                          fit_nz=fit_nz)
     native["table_boost"] = table_boost
-    archive = json.loads(Path(__file__).with_name(
-        "reference_retired_c_bihalofit.json").read_text())
+    archive = json.loads(
+        Path(__file__).with_name(
+        "reference_retired_c_bihalofit.json").read_text(),
+    )
     key = f"equation_{int(source_readers)}_{fit_nz}_{table_boost}"
     assert input_hashes(arrays=native, settings={}) == archive["cases"][key]["inputs"]
     sides, redshift = u.query_triangles()
@@ -106,8 +138,12 @@ def test_native_equation_with_pinned_inputs(compiled, tmp_path,
                 supplied[name] = saved[name].copy()
         sides = saved["query_sides"].copy()
         redshift = saved["query_redshift"].copy()
-    model = BiHalofit(**supplied, fit_nz=fit_nz, table_boost=table_boost,
-                      source_readers=source_readers)
+    model = BiHalofit(
+        **supplied,
+        fit_nz=fit_nz,
+        table_boost=table_boost,
+        source_readers=source_readers,
+    )
     report = {
         "inputs_npz_sha256": hashlib.sha256(
             input_path.read_bytes()).hexdigest(),
@@ -117,15 +153,24 @@ def test_native_equation_with_pinned_inputs(compiled, tmp_path,
         "relative_errors": {},
     }
     for component in range(4):
-        actual = u.evaluate_triangles(model=model, sides=sides, redshift=redshift,
-                          component=component)
+        actual = u.evaluate_triangles(
+            model=model,
+            sides=sides,
+            redshift=redshift,
+            component=component,
+        )
         expected = u.retired_matter(
             case=f"equation_{int(source_readers)}_{fit_nz}_{table_boost}",
             component=component,
         )
         relative = float(np.max(np.abs(actual / expected - 1.0)))
         report["relative_errors"][str(component)] = relative
-        np.testing.assert_allclose(actual, expected, rtol=2.0e-11, atol=0.0)
+        np.testing.assert_allclose(
+            actual,
+            expected,
+            rtol=2.0e-11,
+            atol=0.0,
+        )
     (tmp_path / "comparison.json").write_text(json.dumps(report, indent=2))
 
 
@@ -134,28 +179,83 @@ def test_scalar_permutations_and_component_sum():
     unused, supplied = u.comparison_inputs()
     model = BiHalofit(**supplied)
     sides, redshift = u.query_triangles()
-    full = u.evaluate_triangles(model=model, sides=sides, redshift=redshift)
-    one = u.evaluate_triangles(model=model, sides=sides, redshift=redshift, component=2)
-    three = u.evaluate_triangles(model=model, sides=sides, redshift=redshift, component=3)
+    full = u.evaluate_triangles(
+        model=model,
+        sides=sides,
+        redshift=redshift,
+    )
+    one = u.evaluate_triangles(
+        model=model,
+        sides=sides,
+        redshift=redshift,
+        component=2,
+    )
+    three = u.evaluate_triangles(
+        model=model,
+        sides=sides,
+        redshift=redshift,
+        component=3,
+    )
     np.testing.assert_array_equal(full, one + three)
-    for permutation in ((1, 2, 0), (2, 0, 1), (2, 1, 0)):
-        permuted = u.evaluate_triangles(model=model, sides=sides[:, permutation],
-                            redshift=redshift)
+    for permutation in (
+        (
+            1,
+            2,
+            0,
+        ),
+        (
+            2,
+            0,
+            1,
+        ),
+        (
+            2,
+            1,
+            0,
+        ),
+    ):
+        permuted = u.evaluate_triangles(
+            model=model,
+            sides=sides[:, permutation],
+            redshift=redshift,
+        )
         np.testing.assert_array_equal(permuted, full)
 
-    scalar = model.evaluate(k1=0.8, k2=1.3, k3=1.8, z=0.4)
-    np.testing.assert_allclose(scalar, full[2], rtol=0.0, atol=0.0)
-    equilateral = model.evaluate(k1=0.1, k2=0.1, k3=0.1, z=0.0, component=1)
+    scalar = model.evaluate(
+        k1=0.8,
+        k2=1.3,
+        k3=1.8,
+        z=0.4,
+    )
+    np.testing.assert_allclose(
+        scalar,
+        full[2],
+        rtol=0.0,
+        atol=0.0,
+    )
+    equilateral = model.evaluate(
+        k1=0.1,
+        k2=0.1,
+        k3=0.1,
+        z=0.0,
+        component=1,
+    )
     # model._linear is the private linear-power reader; reading it pins
     # the exact power the equation consumed.
     power = np.exp(model._linear.read(coordinates=np.log(0.1),
                                       endpoint_power=True))
-    np.testing.assert_allclose(equilateral, (12.0 / 7.0) * power**2,
-                               rtol=2.0e-15)
+    np.testing.assert_allclose(
+        equilateral,
+        (12.0 / 7.0) * power**2,
+        rtol=2.0e-15,
+    )
 
 
 @pytest.mark.parametrize("source_readers", [False, True])
-def test_shared_variance_python_and_c_equations(compiled, source_readers):
+def test_shared_variance_python_and_c_equations(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    source_readers,  # upstream spline readers used for the independent comparison
+):
     """The same shared anchors must give the same fit in both languages.
 
     Supply the variance arrays explicitly, so differences cannot come from
@@ -168,66 +268,134 @@ def test_shared_variance_python_and_c_equations(compiled, source_readers):
     engine = SharedVariance(compiled=compiled)
     tables = dict(native)
     parameters = {"omega_b": 0.05, "h": 0.7}
-    anchors = fit_redshifts(zmax=native["z"][-1], fit_nz=native["fit_nz"],
-                            source_readers=source_readers)
+    anchors = fit_redshifts(
+        zmax=native["z"][-1],
+        fit_nz=native["fit_nz"],
+        source_readers=source_readers,
+    )
     snapshot, unused = engine.prepare(
-        tables=tables, parameters=parameters, metadata={}, z=anchors,
+        tables=tables,
+        parameters=parameters,
+        metadata={},
+        z=anchors,
     )
     variance = {}
-    for name in ("z", "rnl", "neff", "sigma8"):
+    for name in (
+        "z",
+        "rnl",
+        "neff",
+        "sigma8",
+    ):
         variance[name] = snapshot[name]
     native["variance"] = variance
-    model = BiHalofit(**supplied, variance=variance, source_readers=source_readers)
+    model = BiHalofit(
+        **supplied,
+        variance=variance,
+        source_readers=source_readers,
+    )
     sides, redshift = u.query_triangles()
     for component in range(4):
-        actual = u.evaluate_triangles(model=model, sides=sides, redshift=redshift,
-                          component=component)
-        expected = u.retired_matter(case=f"shared_{int(source_readers)}",
-                                   component=component)
-        np.testing.assert_allclose(actual, expected, rtol=2.0e-11, atol=0.0)
+        actual = u.evaluate_triangles(
+            model=model,
+            sides=sides,
+            redshift=redshift,
+            component=component,
+        )
+        expected = u.retired_matter(
+            case=f"shared_{int(source_readers)}",
+            component=component,
+        )
+        np.testing.assert_allclose(
+            actual,
+            expected,
+            rtol=2.0e-11,
+            atol=0.0,
+        )
 
 
-@pytest.mark.parametrize("count", [7, 8, 1000, 2000])
+@pytest.mark.parametrize("count", [
+    7,
+    8,
+    1000,
+    2000,
+])
 def test_simpson_matches_independent_scipy(count):
     """The even-node closing interval must not be replaced by a trapezoid."""
-    coordinates = np.linspace(start=-2.0, stop=3.0, num=count)
+    coordinates = np.linspace(
+        start=-2.0,
+        stop=3.0,
+        num=count,
+    )
     values = np.stack((np.exp(0.3 * coordinates), coordinates**3), axis=0)
     spacing = (coordinates[-1] - coordinates[0]) / (count - 1)
     actual = _simpson_uniform(values=values, spacing=spacing)
-    expected = simpson(y=values, dx=spacing, axis=-1)
-    np.testing.assert_allclose(actual, expected, rtol=2.0e-15, atol=2.0e-15)
+    expected = simpson(
+        y=values,
+        dx=spacing,
+        axis=-1,
+    )
+    np.testing.assert_allclose(
+        actual,
+        expected,
+        rtol=2.0e-15,
+        atol=2.0e-15,
+    )
 
 
-@pytest.mark.parametrize("shape", [-1.2, -1.0, -0.1, 0.0, 0.3, 1.5])
+@pytest.mark.parametrize("shape", [
+    -1.2,
+    -1.0,
+    -0.1,
+    0.0,
+    0.3,
+    1.5,
+])
 def test_gaussian_tail_without_positive_shape_assumption(shape):
     """Check upper gamma against its independently integrated definition."""
-    lower = np.asarray([0.02, 0.5, 3.0])
+    lower = np.asarray([
+        0.02,
+        0.5,
+        3.0,
+    ])
     actual = _upper_gamma(shape=shape, lower=lower)
     expected = []
     for boundary in lower:
         def integrand(value):
             return value**(shape - 1.0) * np.exp(-value)
-        value, error = quad(func=integrand, a=boundary, b=np.inf,
-                            epsabs=2.0e-12, epsrel=2.0e-12)
+        value, error = quad(
+            func=integrand,
+            a=boundary,
+            b=np.inf,
+            epsabs=2.0e-12,
+            epsrel=2.0e-12,
+        )
         expected.append(value)
-    np.testing.assert_allclose(actual, expected, rtol=2.0e-11, atol=2.0e-12)
+    np.testing.assert_allclose(
+        actual,
+        expected,
+        rtol=2.0e-11,
+        atol=2.0e-12,
+    )
 
 
-@pytest.mark.parametrize("shape", [
-    -1.000000000001,
-    -1.0,
-    -0.00100001,
-    -0.001,
-    -0.00099999,
-    -1.0e-8,
-    -1.0e-12,
-    0.0,
-    1.0e-12,
-    1.0e-8,
-    0.00099999,
-    0.001,
-    0.00100001,
-])
+@pytest.mark.parametrize(
+    "shape",
+    [
+        -1.000000000001,
+        -1.0,
+        -0.00100001,
+        -0.001,
+        -0.00099999,
+        -1.0e-8,
+        -1.0e-12,
+        0.0,
+        1.0e-12,
+        1.0e-8,
+        0.00099999,
+        0.001,
+        0.00100001,
+    ],
+)
 def test_gaussian_tail_at_near_zero_shape(shape):
     """Compare special-function boundaries with an 80-digit independent value.
 
@@ -236,31 +404,40 @@ def test_gaussian_tail_at_near_zero_shape(shape):
     zero, the algorithm's shape boundary, a negative-integer recurrence
     crossing, the x=1 split, and the large-x underflow limit.
     """
-    lower = np.asarray([
-        1.0e-300,
-        1.0e-12,
-        1.0e-6,
-        0.02,
-        0.5,
-        1.0,
-        1.0 + 1.0e-12,
-        3.0,
-        10.0,
-        100.0,
-        700.0,
-        1000.0,
-    ])
+    lower = np.asarray(
+        [
+            1.0e-300,
+            1.0e-12,
+            1.0e-6,
+            0.02,
+            0.5,
+            1.0,
+            1.0 + 1.0e-12,
+            3.0,
+            10.0,
+            100.0,
+            700.0,
+            1000.0,
+        ],
+    )
     actual = _upper_gamma(shape=shape, lower=lower)
     expected = []
     with mpmath.workdps(80):
         for boundary in lower:
-            value = mpmath.gammainc(mpmath.mpf(shape),
-                                    mpmath.mpf(float(boundary)), mpmath.inf)
+            value = mpmath.gammainc(
+                mpmath.mpf(shape),
+                mpmath.mpf(float(boundary)),
+                mpmath.inf,
+            )
             expected.append(float(value))
     expected = np.asarray(expected)
     positive = expected > 0.0
-    np.testing.assert_allclose(actual[positive], expected[positive],
-                               rtol=2.0e-12, atol=0.0)
+    np.testing.assert_allclose(
+        actual[positive],
+        expected[positive],
+        rtol=2.0e-12,
+        atol=0.0,
+    )
     np.testing.assert_array_equal(actual[~positive], expected[~positive])
 
 
@@ -270,12 +447,26 @@ def test_background_is_an_explicit_input():
     original = BiHalofit(**supplied)
     supplied["omega_m_z"] = supplied["omega_m_z"] + 0.1
     changed = BiHalofit(**supplied)
-    redshift = np.asarray([0.0, 0.5, 1.3, 2.0])
+    redshift = np.asarray([
+        0.0,
+        0.5,
+        1.3,
+        2.0,
+    ])
     old = original._coefficients(redshift=redshift)
     new = changed._coefficients(redshift=redshift)
-    np.testing.assert_allclose(new["d"] / old["d"], 10.0**(-0.086 * 0.1),
-                               rtol=3.0e-15)
-    for name in ("radius", "loga", "b", "mu", "alpha_shape"):
+    np.testing.assert_allclose(
+        new["d"] / old["d"],
+        10.0**(-0.086 * 0.1),
+        rtol=3.0e-15,
+    )
+    for name in (
+        "radius",
+        "loga",
+        "b",
+        "mu",
+        "alpha_shape",
+    ):
         np.testing.assert_array_equal(new[name], old[name])
 
 
@@ -286,31 +477,89 @@ def test_table_matches_direct_nodes_and_block_sizes():
     one_block = make_producer(block_size=10000)
     first = small_blocks.prepare(tables=supplied)
     second = one_block.prepare(tables=supplied)
-    np.testing.assert_array_equal(first["native"]["log_bispectrum"],
-                                  second["native"]["log_bispectrum"])
-    shape = (small_blocks.z.size, small_blocks.logk.size,
-             small_blocks.logu.size, small_blocks.v.size)
+    np.testing.assert_array_equal(
+        first["native"]["log_bispectrum"],
+        second["native"]["log_bispectrum"],
+    )
+    shape = (
+        small_blocks.z.size,
+        small_blocks.logk.size,
+        small_blocks.logu.size,
+        small_blocks.v.size,
+    )
     model = BiHalofit(**supplied)
     logarithm = first["native"]["log_bispectrum"].reshape(shape)
-    for iz, ik, iu, iv in ((0, 0, 0, 0), (1, 2, 3, 1), (3, 4, 2, 3)):
+    for (
+        iz,
+        ik,
+        iu,
+        iv,
+    ) in (
+        (
+            0,
+            0,
+            0,
+            0,
+        ),
+        (
+            1,
+            2,
+            3,
+            1,
+        ),
+        (
+            3,
+            4,
+            2,
+            3,
+        ),
+    ):
         middle = np.exp(small_blocks.logk[ik])
         short = middle * np.exp(small_blocks.logu[iu])
         long = middle + small_blocks.v[iv] * short
-        value = model.evaluate(k1=short, k2=middle, k3=long,
-                               z=small_blocks.z[iz])
-        np.testing.assert_allclose(logarithm[iz, ik, iu, iv], np.log(value),
-                                   rtol=0.0, atol=0.0)
+        value = model.evaluate(
+            k1=short,
+            k2=middle,
+            k3=long,
+            z=small_blocks.z[iz],
+        )
+        np.testing.assert_allclose(
+            logarithm[iz, ik, iu, iv],
+            np.log(value),
+            rtol=0.0,
+            atol=0.0,
+        )
     assert set(first["native"]) == {
-        "z", "logk", "logu", "v", "log_bispectrum", "boost", "clamp"}
+        "z",
+        "logk",
+        "logu",
+        "v",
+        "log_bispectrum",
+        "boost",
+        "clamp",
+    }
     assert first["native"]["clamp"] == 0
 
 
-@pytest.mark.parametrize("changed", [
-    "k", "z", "omega_m_redshift",
-    "p_linear0", "growth", "omega_m_z", "ns", "sigma8",
-    "fit_nz", "table_boost", "source_readers", "variance_nodes",
-    "slope_nodes", "radius_rtol",
-])
+@pytest.mark.parametrize(
+    "changed",
+    [
+        "k",
+        "z",
+        "omega_m_redshift",
+        "p_linear0",
+        "growth",
+        "omega_m_z",
+        "ns",
+        "sigma8",
+        "fit_nz",
+        "table_boost",
+        "source_readers",
+        "variance_nodes",
+        "slope_nodes",
+        "radius_rtol",
+    ],
+)
 def test_cache_keys_and_retained_old_outputs(changed):
     """Every consumed quantity rebuilds; A/B/A remains deterministic."""
     unused, supplied = u.comparison_inputs()
@@ -401,19 +650,34 @@ def test_shared_producer_never_pairs_one_key_with_another_result():
                 actual = future.result()
                 np.testing.assert_array_equal(
                     actual["native"]["log_bispectrum"],
-                    expected[index]["native"]["log_bispectrum"])
+                    expected[index]["native"]["log_bispectrum"],
+                )
         for index, tables in enumerate(inputs):
             actual = producer.prepare(tables=tables)
             np.testing.assert_array_equal(
                 actual["native"]["log_bispectrum"],
-                expected[index]["native"]["log_bispectrum"])
+                expected[index]["native"]["log_bispectrum"],
+            )
 
 
-@pytest.mark.parametrize("bad", ["shape", "irregular", "nonfinite"])
+@pytest.mark.parametrize("bad", [
+    "shape",
+    "irregular",
+    "nonfinite",
+])
 def test_invalid_baseline_is_rejected_before_native_construction(bad):
     """A finite uniform logarithmic table is part of the native contract."""
-    axis = np.linspace(start=0.0, stop=1.0, num=4)
-    values = np.zeros(shape=(4, 4, 4, 4))
+    axis = np.linspace(
+        start=0.0,
+        stop=1.0,
+        num=4,
+    )
+    values = np.zeros(shape=(
+        4,
+        4,
+        4,
+        4,
+    ))
     redshift = axis.copy()
     if bad == "shape":
         values = values[:, :, :, :3]
@@ -422,28 +686,62 @@ def test_invalid_baseline_is_rejected_before_native_construction(bad):
     else:
         values[0, 0, 0, 0] = np.nan
     with pytest.raises(ValueError):
-        check_bispectrum(baseline={"native": {
-            "z": redshift,
-            "logk": axis,
-            "logu": axis - 1.0,
-            "v": axis,
-            "log_bispectrum": values.ravel(),
-            "boost": 2,
-            "clamp": 0,
-        }})
+        check_bispectrum(
+            baseline={"native": {
+                "z": redshift,
+                "logk": axis,
+                "logu": axis - 1.0,
+                "v": axis,
+                "log_bispectrum": values.ravel(),
+                "boost": 2,
+                "clamp": 0,
+            }},
+        )
 
 
 def test_invalid_physical_queries_are_explicit():
     """The direct equation does not hide invalid triangles or extrapolate z."""
     unused, supplied = u.comparison_inputs()
     model = BiHalofit(**supplied)
-    for sides in ((0.0, 1.0, 1.0), (0.1, 0.2, 1.0), (np.nan, 1.0, 1.0)):
+    for sides in (
+        (
+            0.0,
+            1.0,
+            1.0,
+        ),
+        (
+            0.1,
+            0.2,
+            1.0,
+        ),
+        (
+            np.nan,
+            1.0,
+            1.0,
+        ),
+    ):
         with pytest.raises(ValueError):
-            model.evaluate(k1=sides[0], k2=sides[1], k3=sides[2], z=0.2)
+            model.evaluate(
+                k1=sides[0],
+                k2=sides[1],
+                k3=sides[2],
+                z=0.2,
+            )
     with pytest.raises(ValueError, match="outside"):
-        model.evaluate(k1=1.0, k2=1.0, k3=1.0, z=2.1)
+        model.evaluate(
+            k1=1.0,
+            k2=1.0,
+            k3=1.0,
+            z=2.1,
+        )
     with pytest.raises(ValueError, match="component"):
-        model.evaluate(k1=1.0, k2=1.0, k3=1.0, z=0.2, component=4)
+        model.evaluate(
+            k1=1.0,
+            k2=1.0,
+            k3=1.0,
+            z=0.2,
+            component=4,
+        )
 
 
 class ArrayPower:
@@ -452,7 +750,11 @@ class ArrayPower:
     def __init__(self, little_h):
         self.little_h = little_h
 
-    def P(self, z, k):
+    def P(
+        self,
+        z,  # redshift values at which the field is requested
+        k,  # wavenumbers at which the power is requested
+    ):
         wave = np.asarray(k) / self.little_h
         power_h = 2.0e4 * wave / (1.0 + (wave / 0.15)**2)**1.8
         if np.ndim(z) == 1:
@@ -469,7 +771,11 @@ class ArrayProvider:
         self.sigma8 = 0.8
         self.pk_requests = []
 
-    def get_Hubble(self, z, units):
+    def get_Hubble(
+        self,
+        z,  # redshift values at which the field is requested
+        units,  # unit convention requested for the Hubble rate
+    ):
         assert units == "km/s/Mpc"
         return np.full(np.asarray(z).shape, 100.0 * self.little_h)
 
@@ -494,53 +800,97 @@ class ArrayProvider:
         return ArrayPower(little_h=self.little_h)
 
 
-@pytest.mark.parametrize("variance_source,variance_growth", [
-    ("local", "factorized"),
-    ("shared", "factorized"),
-    ("shared", "evolving"),
-])
-def test_actual_theory_base_and_provider_contract(variance_source, variance_growth):
+@pytest.mark.parametrize(
+    "variance_source,variance_growth",
+    [
+        ("local", "factorized"),
+        ("shared", "factorized"),
+        ("shared", "evolving"),
+    ],
+)
+def test_actual_theory_base_and_provider_contract(
+    variance_source,  # choice between local variance and the shared native implementation
+    variance_growth,  # choice of growth prescription used for the variance
+):
     """Exercise Cobaya's real Theory state management with explicit arrays."""
-    background = np.linspace(start=0.0, stop=2.0, num=5)
-    theory = bihalofit(info={
-        "baseline_z": np.linspace(start=0.0, stop=2.0, num=4).tolist(),
-        "baseline_logk": np.linspace(start=-4.0, stop=2.0, num=4).tolist(),
-        "baseline_logu": np.linspace(start=-5.0, stop=0.0, num=4).tolist(),
-        "baseline_v": np.linspace(start=0.0, stop=1.0, num=4).tolist(),
-        "background_z": background.tolist(),
-        "power_k": np.geomspace(start=1.0e-5, stop=1.0e3, num=96).tolist(),
-        "stop_at_error": True,
-        "variance_source": variance_source,
-        "variance_module": "cosmolike_des_3pcf_interface",
-        "variance_growth": variance_growth,
-    })
+    background = np.linspace(
+        start=0.0,
+        stop=2.0,
+        num=5,
+    )
+    theory = bihalofit(
+        info={
+            "baseline_z": np.linspace(
+                start=0.0,
+                stop=2.0,
+                num=4,
+            ).tolist(),
+            "baseline_logk": np.linspace(
+                start=-4.0,
+                stop=2.0,
+                num=4,
+            ).tolist(),
+            "baseline_logu": np.linspace(
+                start=-5.0,
+                stop=0.0,
+                num=4,
+            ).tolist(),
+            "baseline_v": np.linspace(
+                start=0.0,
+                stop=1.0,
+                num=4,
+            ).tolist(),
+            "background_z": background.tolist(),
+            "power_k": np.geomspace(
+                start=1.0e-5,
+                stop=1.0e3,
+                num=96,
+            ).tolist(),
+            "stop_at_error": True,
+            "variance_source": variance_source,
+            "variance_module": "cosmolike_des_3pcf_interface",
+            "variance_growth": variance_growth,
+        },
+    )
     provider = ArrayProvider()
     theory.initialize_with_provider(provider=provider)
     requirements = theory.get_requirements()
     assert requirements["Pk_interpolator"]["k_max"] == 5.0
     assert requirements["Pk_interpolator"]["nonlinear"] is False
     assert "Omega_nu_massive" in requirements
-    assert theory.check_cache_and_compute(params_values_dict={},
-                                          dependency_params=[provider.sigma8])
+    assert theory.check_cache_and_compute(
+        params_values_dict={},
+        dependency_params=[provider.sigma8],
+    )
     baseline = theory.get_matter_bispectrum()
     sampled = theory.get_matter_bispectrum_background()
     expected = (provider.get_Omega_b(z=background)
                 + provider.get_Omega_cdm(z=background)
                 + provider.get_Omega_nu_massive(z=background))
-    np.testing.assert_allclose(sampled["omega_m_z"], expected, rtol=2.0e-15)
-    assert theory.check_cache_and_compute(params_values_dict={},
-                                          dependency_params=[provider.sigma8])
+    np.testing.assert_allclose(
+        sampled["omega_m_z"],
+        expected,
+        rtol=2.0e-15,
+    )
+    assert theory.check_cache_and_compute(
+        params_values_dict={},
+        dependency_params=[provider.sigma8],
+    )
     assert theory.get_matter_bispectrum() is baseline
     provider.sigma8 = 0.82
-    assert theory.check_cache_and_compute(params_values_dict={},
-                                          dependency_params=[provider.sigma8])
+    assert theory.check_cache_and_compute(
+        params_values_dict={},
+        dependency_params=[provider.sigma8],
+    )
     changed = theory.get_matter_bispectrum()
     assert changed is not baseline
     if variance_source == "shared":
         # This explicit provider changes only its sigma8 scalar. Its P and
         # normalized growth stay fixed, so shared smoothing keeps B fixed.
-        np.testing.assert_array_equal(changed["native"]["log_bispectrum"],
-                                      baseline["native"]["log_bispectrum"])
+        np.testing.assert_array_equal(
+            changed["native"]["log_bispectrum"],
+            baseline["native"]["log_bispectrum"],
+        )
         record = theory.current_state["bihalofit_variance_record"]
         assert record["growth_mode"] == variance_growth
     assert provider.pk_requests[0]["extrap_kmax"] > 700.0
@@ -575,7 +925,11 @@ def test_actual_theory_base_and_provider_contract(variance_source, variance_grow
     variance = None
     if variance_source == "local":
         from theory.bihalofit.variance import ReferenceVariance
-        variance, independent_normalization, unused = ReferenceVariance().prepare(
+        (
+            variance,
+            independent_normalization,
+            unused,
+        ) = ReferenceVariance().prepare(
             tables=table,
             fit_nz=theory.fit_nz,
             table_boost=theory.table_boost,
@@ -587,14 +941,24 @@ def test_actual_theory_base_and_provider_contract(variance_source, variance_grow
         table["omega_m"] = float(table["omega_m_z"][0])
         table["p_linear"] = table["growth"][:, None]**2 * table["p_linear0"][None, :]
         snapshot, unused = theory._variance_engine.prepare(
-            tables=table, parameters={"omega_b": 0.05, "h": provider.little_h},
+            tables=table,
+            parameters={"omega_b": 0.05, "h": provider.little_h},
             metadata={"omega_nu_h2": 0.01 * provider.little_h**2},
-            z=theory._fit_z, growth_mode=variance_growth,
+            z=theory._fit_z,
+            growth_mode=variance_growth,
         )
         variance = {}
-        for name in ("z", "rnl", "neff", "sigma8"):
+        for name in (
+            "z",
+            "rnl",
+            "neff",
+            "sigma8",
+        ):
             variance[name] = snapshot[name]
     expected_owner = theory._producer.prepare(tables=table, variance=variance)
-    np.testing.assert_allclose(changed["native"]["log_bispectrum"],
-                               expected_owner["native"]["log_bispectrum"],
-                               rtol=2.0e-14, atol=2.0e-14)
+    np.testing.assert_allclose(
+        changed["native"]["log_bispectrum"],
+        expected_owner["native"]["log_bispectrum"],
+        rtol=2.0e-14,
+        atol=2.0e-14,
+    )

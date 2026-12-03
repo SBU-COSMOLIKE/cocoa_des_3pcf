@@ -37,9 +37,12 @@ def coefficients(degrees_of_freedom):
     for degree in range(2, 7):
         basis = BASES[degree]
         columns = [moment(*entry) for entry in basis]
-        matrix = sp.Matrix([
-            [column.get(entry, 0) for column in columns] for entry in basis
-        ]).subs(nu, degrees_of_freedom)
+        matrix = sp.Matrix(
+            [
+                [column.get(entry, 0) for column in columns]
+                for entry in basis
+            ],
+        ).subs(nu, degrees_of_freedom)
         target = sp.eye(len(basis))[:, 0]
         answer = matrix.inv(method='DM')[:, 0]
         assert matrix * answer == target
@@ -50,7 +53,10 @@ def coefficients(degrees_of_freedom):
     return result
 
 
-def gaussian_orders(sample, weights):
+def gaussian_orders(
+    sample,  # sample covariance matrices, with the two matrix axes last
+    weights,  # coefficients of the bias-corrected matrix-power polynomials
+):
     """Build corrected powers and the three inverse polynomials in order.
 
     sample has shape (..., p, p). Multiplication uses matrix @; trace
@@ -61,7 +67,14 @@ def gaussian_orders(sample, weights):
     powers = [np.broadcast_to(identity, sample.shape), sample]
     for degree in range(2, 7):
         powers.append(powers[-1] @ sample)
-    traces = [np.trace(a=value, axis1=-2, axis2=-1) for value in powers]
+    traces = [
+        np.trace(
+            a=value,
+            axis1=-2,
+            axis2=-1,
+        )
+        for value in powers
+    ]
     corrected = [identity, sample]
     for degree in range(2, 7):
         value = np.zeros_like(sample)
@@ -76,7 +89,11 @@ def gaussian_orders(sample, weights):
               - 5*corrected[3] + corrected[4])
     sixth = (7*identity - 21*sample + 35*corrected[2] - 35*corrected[3]
              + 21*corrected[4] - 7*corrected[5] + corrected[6])
-    return np.stack([second, fourth, sixth])
+    return np.stack([
+        second,
+        fourth,
+        sixth,
+    ])
 
 
 def distinct_orders(vectors):
@@ -90,16 +107,31 @@ def distinct_orders(vectors):
     assert vectors.shape[1] >= 12 and vectors.shape[1] % 2 == 0
     identity = np.eye(vectors.shape[-1])
     difference = (vectors[:, 0::2] - vectors[:, 1::2]) / np.sqrt(2.)
-    shape = (len(vectors), vectors.shape[-1], vectors.shape[-1])
+    shape = (
+        len(vectors),
+        vectors.shape[-1],
+        vectors.shape[-1],
+    )
     means = [np.broadcast_to(identity, shape).copy()]
     means += [np.zeros(shape) for _ in range(6)]
     for count in range(1, difference.shape[1]+1):
         value = difference[:, count-1]
         factor = identity - value[..., :, None] * value[..., None, :]
-        for degree in range(min(count, 6), 0, -1):
+        for degree in range(
+            min(count, 6),
+            0,
+            -1,
+        ):
             means[degree] = ((count-degree)/count * means[degree]
                             + degree/count * (means[degree-1] @ factor))
-    estimates = np.stack([sum(means[:order+1]) for order in (2, 4, 6)])
+    estimates = np.stack([
+        sum(means[:order+1])
+        for order in (
+            2,
+            4,
+            6,
+        )
+    ])
     return (estimates + estimates.swapaxes(-1, -2)) / 2.
 
 
@@ -113,12 +145,20 @@ def targets(covariance):
     for degree in range(1, 7):
         term = term @ residual
         total = total + term
-        if degree in (2, 4, 6):
+        if degree in (
+            2,
+            4,
+            6,
+        ):
             result.append(total.copy())
     return np.asarray(result), np.linalg.solve(a=covariance, b=identity)
 
 
-def summarize(estimates, truth, exact):
+def summarize(
+    estimates,  # precision estimates ordered by approximation and realization
+    truth,  # expected precision polynomial at each approximation order
+    exact,  # exact inverse used to assess the remaining approximation error
+):
     """Separate mean bias, individual scatter, exact-inverse error and PD."""
     count = estimates.shape[1]
     mean = estimates.mean(axis=1)
@@ -131,8 +171,16 @@ def summarize(estimates, truth, exact):
     exact_rms /= np.linalg.norm(exact)
     nonpositive = np.mean(np.linalg.eigvalsh(estimates)[..., 0] <= 0., axis=1)
     maximum_z = np.max(np.abs(mean-truth)/se, axis=(-2, -1))
-    return np.column_stack([maximum_z, rms, exact_rms, nonpositive,
-                            mean[:, 0, 0]-truth[:, 0, 0], se[:, 0, 0]])
+    return np.column_stack(
+        [
+            maximum_z,
+            rms,
+            exact_rms,
+            nonpositive,
+            mean[:, 0, 0]-truth[:, 0, 0],
+            se[:, 0, 0],
+        ],
+    )
 
 
 def main():
@@ -147,7 +195,11 @@ def main():
     truth, exact = targets(covariance=inverse@covariance@inverse.T)
     all_truth = np.concatenate([truth, truth])
     rows = []
-    for case, sigma in enumerate((0., .25, .5)):
+    for case, sigma in enumerate((
+        0.,
+        .25,
+        .5,
+    )):
         rng = np.random.default_rng(seed=4815)
         if case == 0:
             factor = np.linalg.cholesky(covariance)
@@ -156,23 +208,48 @@ def main():
             latent = np.log1p(variance*covariance)
             factor = np.linalg.cholesky(latent)
         batches = []
-        for start in range(0, 32000, 1000):
-            draws = rng.normal(size=(1000, 128, 2)) @ factor.T
+        for start in range(
+            0,
+            32000,
+            1000,
+        ):
+            draws = rng.normal(size=(
+                1000,
+                128,
+                2,
+            )) @ factor.T
             if case:
                 draws = np.expm1(draws-np.diag(latent)/2.)/np.sqrt(variance)
             white = draws @ inverse.T
             centered = white-white.mean(axis=1, keepdims=True)
             sample = centered.swapaxes(-1, -2) @ centered / 127.
-            batches.append(np.concatenate([
-                gaussian_orders(sample=sample, weights=weights),
-                distinct_orders(vectors=white),
-            ]))
+            batches.append(
+                np.concatenate(
+                    [
+                        gaussian_orders(sample=sample, weights=weights),
+                        distinct_orders(vectors=white),
+                    ],
+                ),
+            )
         estimates = np.concatenate(batches, axis=1)
-        summary = summarize(estimates=estimates, truth=all_truth, exact=exact)
+        summary = summarize(
+            estimates=estimates,
+            truth=all_truth,
+            exact=exact,
+        )
         for method, row in enumerate(summary):
-            rows.append([case, method, *row])
-        print('case', case, 'rows Wishart 2,4,6; distinct 2,4,6\n', summary,
-              flush=True)
+            rows.append([
+                case,
+                method,
+                *row,
+            ])
+        print(
+            'case',
+            case,
+            'rows Wishart 2,4,6; distinct 2,4,6\n',
+            summary,
+            flush=True,
+        )
     np.savetxt(
         fname=output/'toy_summary.txt',
         X=rows,

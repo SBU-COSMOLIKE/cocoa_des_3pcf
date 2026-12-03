@@ -29,7 +29,10 @@ from theory.bihalofit.variance import reference_physics_model
 REFERENCE_DIRECTORY = Path(__file__).with_name("reference_bihalofit")
 
 
-def test_supplied_full_mean_in_fixed_joint_covariance(compiled, tmp_path):
+def test_supplied_full_mean_in_fixed_joint_covariance(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    tmp_path,  # temporary directory owned by this test
+):
     """Refinement reduces the full joint error and leaves two-point rows fixed.
 
     Input arrays, synthetic data, summed covariance and the all-one mask
@@ -75,7 +78,12 @@ def test_supplied_full_mean_in_fixed_joint_covariance(compiled, tmp_path):
     # and the stronger fine-grid 5e-5 budget below unchanged.
     two_point_reference = None
     report = {
-        "row_order": ["Map3", "xi+", "xi-", "Map2"],
+        "row_order": [
+            "Map3",
+            "xi+",
+            "xi-",
+            "Map2",
+        ],
         "scope": "controlled integration input set, not survey data",
         "inputs_npz_sha256": hashlib.sha256(
             input_path.read_bytes()).hexdigest(),
@@ -84,40 +92,91 @@ def test_supplied_full_mean_in_fixed_joint_covariance(compiled, tmp_path):
         "native_extension_sha256": hashlib.sha256(
             Path(compiled.__file__).read_bytes()).hexdigest(),
         "measurement_array_sha256": input_hashes(
-            arrays={"data": data, "covariance": covariance, "mask": mask},
-            settings={}),
+            arrays={
+                "data": data,
+                "covariance": covariance,
+                "mask": mask,
+            },
+            settings={},
+        ),
         "cases": [],
     }
     errors = []
-    for counts in ((9, 33, 17, 9), (17, 65, 33, 17)):
+    for counts in ((
+        9,
+        33,
+        17,
+        9,
+    ), (
+        17,
+        65,
+        33,
+        17,
+    )):
         producer = BiHalofitProducer(
-            z=np.linspace(start=0.0, stop=2.0, num=counts[0]),
-            logk=np.linspace(start=-8.0, stop=5.0, num=counts[1]),
-            logu=np.linspace(start=-9.0, stop=0.0, num=counts[2]),
-            v=np.linspace(start=0.0, stop=1.0, num=counts[3]),
-            boost=2, domain="error")
-        baseline = producer.prepare(tables=supplied, fit_nz=41, table_boost=8)
+            z=np.linspace(
+                start=0.0,
+                stop=2.0,
+                num=counts[0],
+            ),
+            logk=np.linspace(
+                start=-8.0,
+                stop=5.0,
+                num=counts[1],
+            ),
+            logu=np.linspace(
+                start=-9.0,
+                stop=0.0,
+                num=counts[2],
+            ),
+            v=np.linspace(
+                start=0.0,
+                stop=1.0,
+                num=counts[3],
+            ),
+            boost=2,
+            domain="error",
+        )
+        baseline = producer.prepare(
+            tables=supplied,
+            fit_nz=41,
+            table_boost=8,
+        )
         inputs = dict(native)
-        for unused in ("omega_de", "w0", "wa", "ns"):
+        for unused in (
+            "omega_de",
+            "w0",
+            "wa",
+            "ns",
+        ):
             del inputs[unused]
         inputs["omega_m_z"] = baseline["background_omega_m_z"]
         inputs["baseline"] = dict(baseline["native"])
         factory = compiled.production.PhysicsModelWithBispectrum
         model = reference_physics_model(factory=factory, **inputs)
         mean, unused_terms = compiled.production.physical_covariance(
-            model=model, inputs=covariance_input)
+            model=model,
+            inputs=covariance_input,
+        )
         if two_point_reference is None:
             two_point_reference = mean[1:].copy()
         np.testing.assert_array_equal(mean[1:], two_point_reference)
         residual = np.linalg.solve(a=cholesky, b=mean - data)
         error = float(residual @ residual)
         errors.append(error)
-        report["cases"].append({
-            "coarse_counts": list(counts),
-            "delta_chi2": error,
-            "baseline": baseline["metadata"],
-        })
+        report["cases"].append(
+            {
+                "coarse_counts": list(counts),
+                "delta_chi2": error,
+                "baseline": baseline["metadata"],
+            },
+        )
     (tmp_path / "comparison.json").write_text(
-        json.dumps(report, indent=2, allow_nan=False) + "\n")
+        json.dumps(
+            report,
+            indent=2,
+            allow_nan=False,
+        ) + "\n",
+    )
     assert errors[1] < errors[0]
     assert errors[1] < 5.0e-5

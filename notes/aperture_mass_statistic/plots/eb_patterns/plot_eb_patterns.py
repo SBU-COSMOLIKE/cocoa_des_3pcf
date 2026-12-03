@@ -47,13 +47,33 @@ rings = np.asarray(data['ring_radii'])
 nstick = int(data['sticks_per_ring'])
 half = float(data['stick_half_length'])
 
-fig, axes = plt.subplots(1, 2, figsize=(8.0, 4.0))
+fig, axes = plt.subplots(
+    1,
+    2,
+    figsize=(8.0, 4.0),
+)
 fig.subplots_adjust(wspace=0.08)
 titles = ['E pattern (tangential)', 'B pattern (swirl)']
 offsets = [np.pi / 2.0, np.pi / 4.0]   # stick angle relative to the
 colors = [BLUE, ORANGE]                # radial direction
-for ax, title, offset, color in zip(axes, titles, offsets, colors):
-    ax.plot([0.0], [0.0], marker='o', color='black', markersize=5)
+for (
+    ax,
+    title,
+    offset,
+    color,
+) in zip(
+    axes,
+    titles,
+    offsets,
+    colors,
+):
+    ax.plot(
+        [0.0],
+        [0.0],
+        marker='o',
+        color='black',
+        markersize=5,
+    )
     for radius in rings:
         for position in 2.0 * np.pi * np.arange(nstick) / nstick:
             x = radius * np.cos(position)
@@ -61,8 +81,13 @@ for ax, title, offset, color in zip(axes, titles, offsets, colors):
             stick = position + offset
             dx = half * np.cos(stick)
             dy = half * np.sin(stick)
-            ax.plot([x - dx, x + dx], [y - dy, y + dy], color=color,
-                    linewidth=2.0, solid_capstyle='round')
+            ax.plot(
+                [x - dx, x + dx],
+                [y - dy, y + dy],
+                color=color,
+                linewidth=2.0,
+                solid_capstyle='round',
+            )
     ax.set_title(title, fontsize=12)
     ax.set_aspect('equal')
     ax.set_xticks([])

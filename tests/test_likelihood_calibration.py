@@ -31,7 +31,10 @@ PROJECT = Path(__file__).resolve().parents[1]
 COCOA = PROJECT.parents[1]
 
 
-def row_factors(bins, point):
+def row_factors(
+    bins,  # source-bin labels for the shear legs of each survey row
+    point,  # parameter dictionary with DES_M1..DES_M4
+):
     """Return the product of (1 + m_i) over the shear legs of each row.
 
     Arguments:
@@ -67,7 +70,12 @@ def test_calibration_rescales_each_row_and_restores():
     # The displaced point changes only the four calibrations.
     # ----------------------------------------------------------------------
     second = dict(first)
-    second.update(DES_M1=0.04, DES_M2=-0.02, DES_M3=0.01, DES_M4=-0.03)
+    second.update(
+        DES_M1=0.04,
+        DES_M2=-0.02,
+        DES_M3=0.01,
+        DES_M4=-0.03,
+    )
 
     with get_model(info_or_yaml_or_file=info) as model:
         likelihood = model.likelihood["des_3pcf.joint_shear"]
@@ -87,5 +95,10 @@ def test_calibration_rescales_each_row_and_restores():
     assert np.all(np.isfinite(baseline)) and np.any(baseline != 0.0)
 
     ratio = row_factors(bins=bins, point=second) / row_factors(bins=bins, point=first)
-    np.testing.assert_allclose(displaced, baseline * ratio, rtol=1.0e-14, atol=0.0)
+    np.testing.assert_allclose(
+        displaced,
+        baseline * ratio,
+        rtol=1.0e-14,
+        atol=0.0,
+    )
     np.testing.assert_array_equal(restored.view(np.uint64), baseline.view(np.uint64))

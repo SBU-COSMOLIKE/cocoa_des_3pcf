@@ -40,39 +40,92 @@ def test_unequal_aperture_labels_and_covariance_order(tmp_path):
     """
     columns = []
     for name, values in (
-        ("BIN1", [3, 1]), ("BIN2", [1, 1]), ("BIN3", [2, 2]),
-    ):
-        columns.append(fits.Column(name=name, format="K", array=np.array(values)))
-    for name, values in (
-        ("THETA1", [3.0, 5.0]), ("THETA2", [5.0, 5.0]),
-        ("THETA3", [10.0, 5.0]),
+        ("BIN1", [3, 1]),
+        ("BIN2", [1, 1]),
+        ("BIN3", [2, 2]),
     ):
         columns.append(fits.Column(
-            name=name, format="D", unit="arcmin", array=np.array(values),
+            name=name,
+            format="K",
+            array=np.array(values),
         ))
-    columns.append(fits.Column(
-        name="VALUE", format="D", array=np.array([1.0e-9, 2.0e-9]),
-    ))
+    for name, values in (
+        ("THETA1", [3.0, 5.0]),
+        ("THETA2", [5.0, 5.0]),
+        ("THETA3", [10.0, 5.0]),
+    ):
+        columns.append(
+            fits.Column(
+                name=name,
+                format="D",
+                unit="arcmin",
+                array=np.array(values),
+            ),
+        )
+    columns.append(
+        fits.Column(
+            name="VALUE",
+            format="D",
+            array=np.array([1.0e-9, 2.0e-9]),
+        ),
+    )
     table = fits.BinTableHDU.from_columns(columns=columns, name="map3")
     covariance = fits.ImageHDU(data=np.array([[4.0, 1.0], [1.0, 9.0]]), name="COVMAT")
     covariance.header["NAME_0"] = "map3"
     covariance.header["STRT_0"] = 0
     path = tmp_path / "map3.fits"
-    fits.HDUList([fits.PrimaryHDU(), table, covariance]).writeto(fileobj=path)
+    fits.HDUList([
+        fits.PrimaryHDU(),
+        table,
+        covariance,
+    ]).writeto(fileobj=path)
     with fits.open(path) as hdus:
         hdu = hdus["map3"]
-        bins = np.column_stack([convert._bin_column(hdu.data, name, 3)
-                                for name in ("BIN1", "BIN2", "BIN3")])
-        angles = np.column_stack([convert._angle_column(hdu, name)
-                                  for name in ("THETA1", "THETA2", "THETA3")])
+        bins = np.column_stack(
+            [
+                convert._bin_column(
+                    hdu.data,
+                    name,
+                    3,
+                )
+                for name in (
+                    "BIN1",
+                    "BIN2",
+                    "BIN3",
+                )
+            ],
+        )
+        angles = np.column_stack(
+            [
+                convert._angle_column(hdu, name)
+                for name in (
+                    "THETA1",
+                    "THETA2",
+                    "THETA3",
+                )
+            ],
+        )
     kind = np.array(["map3", "map3"])
-    np.testing.assert_array_equal(bins[0], [2, 0, 1])
-    np.testing.assert_allclose(angles[0], np.array([3.0, 5.0, 10.0]) * ARCMIN_TO_RADIAN)
+    np.testing.assert_array_equal(bins[0], [
+        2,
+        0,
+        1,
+    ])
+    np.testing.assert_allclose(angles[0], np.array([
+        3.0,
+        5.0,
+        10.0,
+    ]) * ARCMIN_TO_RADIAN)
     matrix = convert.read_covariance(path, kind)
     np.testing.assert_array_equal(matrix, [[4.0, 1.0], [1.0, 9.0]])
     covariance.header["NAME_0"] = "xip"
-    fits.HDUList([fits.PrimaryHDU(), table, covariance]).writeto(
-        fileobj=path, overwrite=True,
+    fits.HDUList([
+        fits.PrimaryHDU(),
+        table,
+        covariance,
+    ]).writeto(
+        fileobj=path,
+        overwrite=True,
     )
     with pytest.raises(ValueError, match="must be map3"):
         convert.read_covariance(path, kind)
@@ -113,14 +166,29 @@ def test_log_quadrature_measure_and_shape_noise():
     Returns:
       nothing; an extra log-Jacobian or factor of two fails these checks.
     """
-    nodes, weights = quadrature(lower=0.1, upper=10.0, count=32, logarithmic=True)
-    np.testing.assert_allclose(np.sum(weights / nodes), np.log(100.0), rtol=1.0e-14)
+    nodes, weights = quadrature(
+        lower=0.1,
+        upper=10.0,
+        count=32,
+        logarithmic=True,
+    )
     np.testing.assert_allclose(
-        np.sum(weights * nodes), 0.5 * (100.0 - 0.01), rtol=1.0e-14,
+        np.sum(weights / nodes),
+        np.log(100.0),
+        rtol=1.0e-14,
+    )
+    np.testing.assert_allclose(
+        np.sum(weights * nodes),
+        0.5 * (100.0 - 0.01),
+        rtol=1.0e-14,
     )
     noise = shape_noise(number_density=[2.0, 4.0], sigma_component=[0.3, 0.2])
-    np.testing.assert_allclose(np.diag(noise), np.array([0.09 / 2.0, 0.04 / 4.0])
-                               * ARCMIN_TO_RADIAN**2, rtol=1.0e-14)
+    np.testing.assert_allclose(
+        np.diag(noise),
+        np.array([0.09 / 2.0, 0.04 / 4.0])
+                               * ARCMIN_TO_RADIAN**2,
+        rtol=1.0e-14,
+    )
     assert noise[0, 1] == 0.0
 
 
@@ -133,10 +201,19 @@ def test_fft_grid_preserves_requested_bins_and_minimum_size():
     width = np.log(150.0) / 25.0
     lower = ARCMIN_TO_RADIAN * np.exp(width * np.arange(25))
     ell, indices = aligned_fft_grid(
-        theta_lower=lower, dlnt=width, ell_min=0.1, ell_max=1.0e6, minimum_size=151,
+        theta_lower=lower,
+        dlnt=width,
+        ell_min=0.1,
+        ell_max=1.0e6,
+        minimum_size=151,
     )
     assert ell.size >= 151
     assert ell.size % 2 == 0
     assert ell[0] <= 0.1
     assert ell[-1] >= 1.0e6
-    np.testing.assert_allclose(1.0 / ell[::-1][indices], lower, rtol=2.0e-12, atol=0.0)
+    np.testing.assert_allclose(
+        1.0 / ell[::-1][indices],
+        lower,
+        rtol=2.0e-12,
+        atol=0.0,
+    )

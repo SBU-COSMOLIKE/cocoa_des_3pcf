@@ -18,7 +18,10 @@ from scipy.special import eval_legendre, roots_legendre
 
 
 @pytest.mark.parametrize("node_count", [512, 1024])
-def test_high_order_coupling_against_direct_integral(compiled, node_count):
+def test_high_order_coupling_against_direct_integral(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    node_count,  # number of angular quadrature nodes in the direct integral
+):
     """Check all L=0..50 and M=0..100 at seven side-ratio angles.
 
     For z=exp(i*delta) and t=tan(psi), the geometric phase is
@@ -40,7 +43,10 @@ def test_high_order_coupling_against_direct_integral(compiled, node_count):
         np.pi / 2.0,
     ])
     actual = compiled.production.legendre_coupling(
-        psi=psi, lmax=50, mmax=100, npsi=0,
+        psi=psi,
+        lmax=50,
+        mmax=100,
+        npsi=0,
     )
     nodes, weights = roots_legendre(n=node_count)
     angle = (nodes + 1.0) * np.pi / 2.0
@@ -70,6 +76,8 @@ def test_high_order_coupling_against_direct_integral(compiled, node_count):
         psi.size,
     )
     np.testing.assert_allclose(
-        actual=actual, desired=direct, rtol=0.0,
+        actual=actual,
+        desired=direct,
+        rtol=0.0,
         atol=4.0 * np.pi**2 * 1.0e-11,
     )

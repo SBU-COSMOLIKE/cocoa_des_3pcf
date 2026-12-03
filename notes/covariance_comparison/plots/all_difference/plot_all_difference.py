@@ -58,7 +58,11 @@ difference = 100. * (first - second) / scale
 limit = 27.
 assert np.max(a=np.abs(difference)) <= limit
 fig = plt.figure(figsize=(5.2, 6.2), constrained_layout=True)
-grid = fig.add_gridspec(nrows=2, ncols=1, height_ratios=[1., 0.42])
+grid = fig.add_gridspec(
+    nrows=2,
+    ncols=1,
+    height_ratios=[1., 0.42],
+)
 ax = fig.add_subplot(grid[0])
 artist = ax.imshow(
     X=difference,
@@ -68,13 +72,21 @@ artist = ax.imshow(
     vmax=limit,
     interpolation="nearest",
 )
-fig.colorbar(mappable=artist, ax=ax, label="Normalized covariance difference [%]")
+fig.colorbar(
+    mappable=artist,
+    ax=ax,
+    label="Normalized covariance difference [%]",
+)
 histogram = fig.add_subplot(grid[1])
 # The histogram includes all entries, including symmetric duplicates. It
 # describes this matrix; its bars are not independent statistical samples.
 histogram.hist(
     x=difference.ravel(),
-    bins=np.linspace(start=-limit, stop=limit, num=33),
+    bins=np.linspace(
+        start=-limit,
+        stop=limit,
+        num=33,
+    ),
     histtype="step",
     color="#0072B2",
     linewidth=2.4,
@@ -82,12 +94,25 @@ histogram.hist(
 histogram.set_xlabel("Normalized covariance difference [%]", fontsize=12)
 histogram.set_ylabel("Matrix entries", fontsize=12)
 ax.set_title(label="Second-order Eifler minus direct simulations", fontsize=12)
-ax.set_xticks(ticks=[3.5, 11.5], labels=['Squared apertures', 'Cubed apertures'], rotation=35, ha="right")
+ax.set_xticks(
+    ticks=[3.5, 11.5],
+    labels=['Squared apertures', 'Cubed apertures'],
+    rotation=35,
+    ha="right",
+)
 ax.set_yticks(ticks=[3.5, 11.5], labels=['Squared apertures', 'Cubed apertures'])
 # Eight squared-moment rows precede eight cubed-moment rows. The boundary
 # marks a change of observable, not a change of matrix normalization.
-ax.axhline(y=7.5, color="0.25", linewidth=0.6)
-ax.axvline(x=7.5, color="0.25", linewidth=0.6)
+ax.axhline(
+    y=7.5,
+    color="0.25",
+    linewidth=0.6,
+)
+ax.axvline(
+    x=7.5,
+    color="0.25",
+    linewidth=0.6,
+)
 ax.tick_params(axis="both", labelsize=11)
 fig.savefig(fname=folder / "all_difference.pdf")
 fig.savefig(fname=folder / "all_difference.png", dpi=300)

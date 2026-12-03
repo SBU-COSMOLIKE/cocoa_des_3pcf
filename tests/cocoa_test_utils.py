@@ -141,7 +141,10 @@ def notebook_code_cells(filename):
     return cells
 
 
-def notebook_cell(filename, identifier):
+def notebook_cell(
+    filename,  # notebook path relative to the project folder
+    identifier,  # the cell's "id" field in the .ipynb JSON
+):
     """Return the source of the code cell with a persistent cell ID.
 
     Arguments:
@@ -186,7 +189,11 @@ def notebook_functions(filename):
             continue
         # compile names the cell in any traceback; exec runs it with the
         # module's namespace, so every name it defines lands in the module.
-        code = compile(source, f"{filename}, cell {index}", "exec")
+        code = compile(
+            source,
+            f"{filename}, cell {index}",
+            "exec",
+        )
         exec(code, module.__dict__)
         count += 1
     if 0 == count:
@@ -210,7 +217,11 @@ def amplitude_reports(forecast):
     from cosmolike_notebook_utils import fisher as cnu
 
     source = notebook_cell(filename=IA_NOTEBOOK, identifier="example-fisher-ia-16")
-    namespace = dict(np=np, cnu=cnu, forecasts={"toy": forecast})
+    namespace = dict(
+        np=np,
+        cnu=cnu,
+        forecasts={"toy": forecast},
+    )
     exec(source, namespace)
     return namespace["amplitude_forecasts"]["toy"]
 
@@ -227,8 +238,16 @@ def physical_inputs():
     """
     import numpy as np
 
-    k = np.geomspace(start=1.0e-5, stop=1.0e3, num=96)
-    redshift = np.linspace(start=0.0, stop=2.0, num=41)
+    k = np.geomspace(
+        start=1.0e-5,
+        stop=1.0e3,
+        num=96,
+    )
+    redshift = np.linspace(
+        start=0.0,
+        stop=2.0,
+        num=41,
+    )
     linear = 2.0e4 * k / (1.0 + (k / 0.15) ** 2) ** 1.8
     nonlinear0 = linear * (1.0 + (k / 0.35) ** 2) ** 0.22
     nonlinear = nonlinear0[None, :] / (1.0 + redshift[:, None]) ** 2.4
@@ -252,7 +271,11 @@ def physical_inputs():
         "wa": 0.0,
         "ns": 0.965,
         "sigma8": 0.8,
-        "los_z": np.linspace(start=0.005, stop=2.0, num=25),
+        "los_z": np.linspace(
+            start=0.005,
+            stop=2.0,
+            num=25,
+        ),
         "kernel_nz": 101,
         "source_readers": True,
         "table_boost": 8,
@@ -294,13 +317,25 @@ def supplied_inputs():
     import numpy as np
 
     inputs = physical_inputs()
-    for name in ("omega_de", "w0", "wa", "ns"):
+    for name in (
+        "omega_de",
+        "w0",
+        "wa",
+        "ns",
+    ):
         del inputs[name]
     inputs["omega_m_z"] = np.full(shape=inputs["z"].shape, fill_value=0.3)
     return inputs
 
 
-def baseline_input(*, amplitude=7.0, boost=2, varying=True, clamp=0, zmax=2.0):
+def baseline_input(
+    *,
+    amplitude=7.0,  # positive B normalization in (Mpc/h)^6
+    boost=2,  # dense intervals per input interval
+    varying=True,  # include known multilinear coordinate dependence when true
+    clamp=0,  # explicit boundary policy; zero rejects queries outside the table
+    zmax=2.0,  # upper redshift of the analytic bispectrum table
+):
     """Return a fresh analytic ln B table in the native coordinate convention.
 
     Arguments:
@@ -314,11 +349,33 @@ def baseline_input(*, amplitude=7.0, boost=2, varying=True, clamp=0, zmax=2.0):
     """
     import numpy as np
 
-    redshift = np.linspace(start=0.0, stop=zmax, num=4)
-    logk = np.linspace(start=-16.0, stop=16.0, num=5)
-    logu = np.linspace(start=-40.0, stop=0.0, num=6)
-    shape = np.linspace(start=0.0, stop=1.0, num=4)
-    coordinates = np.meshgrid(redshift, logk, logu, shape, indexing="ij")
+    redshift = np.linspace(
+        start=0.0,
+        stop=zmax,
+        num=4,
+    )
+    logk = np.linspace(
+        start=-16.0,
+        stop=16.0,
+        num=5,
+    )
+    logu = np.linspace(
+        start=-40.0,
+        stop=0.0,
+        num=6,
+    )
+    shape = np.linspace(
+        start=0.0,
+        stop=1.0,
+        num=4,
+    )
+    coordinates = np.meshgrid(
+        redshift,
+        logk,
+        logu,
+        shape,
+        indexing="ij",
+    )
     values = np.full(shape=coordinates[0].shape, fill_value=np.log(amplitude))
     if varying:
         values += 0.03 * coordinates[0] + 0.02 * coordinates[1]
@@ -336,19 +393,47 @@ def baseline_input(*, amplitude=7.0, boost=2, varying=True, clamp=0, zmax=2.0):
     }
 
 
-def paired_input(power=0.8, bispectrum=0.6, boost=2):
+def paired_input(
+    power=0.8,  # constant feedback-to-baseline power ratio
+    bispectrum=0.6,  # constant feedback-to-baseline bispectrum ratio
+    boost=2,  # table refinement multiplier for the feedback inputs
+):
     """Specify independent constant ratios over a broad explicit clamped domain."""
     import numpy as np
     from theory.bacco_bispectrum.response import FeedbackPair
 
-    z = np.linspace(0.0, 2.0, 4)
-    logk = np.linspace(-12.0, 12.0, 4)
-    logu = np.linspace(-12.0, 0.0, 4)
-    v = np.linspace(0.0, 1.0, 4)
+    z = np.linspace(
+        0.0,
+        2.0,
+        4,
+    )
+    logk = np.linspace(
+        -12.0,
+        12.0,
+        4,
+    )
+    logu = np.linspace(
+        -12.0,
+        0.0,
+        4,
+    )
+    v = np.linspace(
+        0.0,
+        1.0,
+        4,
+    )
     return FeedbackPair(
-        z=z, logk=logk, logu=logu, v=v,
+        z=z,
+        logk=logk,
+        logu=logu,
+        v=v,
         log_power=np.full(shape=(4, 4), fill_value=np.log(power)),
-        log_bispectrum=np.full(shape=(4, 4, 4, 4), fill_value=np.log(bispectrum)),
+        log_bispectrum=np.full(shape=(
+            4,
+            4,
+            4,
+            4,
+        ), fill_value=np.log(bispectrum)),
         metadata={
             "name": "independent constant response test",
             "source_url": "analytic constant ratios; no hydro calibration",
@@ -362,7 +447,11 @@ def paired_input(power=0.8, bispectrum=0.6, boost=2):
     )
 
 
-def logarithmic_rule(lower, upper, count):
+def logarithmic_rule(
+    lower,  # positive lower integration bound
+    upper,  # positive upper integration bound
+    count,  # order of the Gauss-Legendre integration rule
+):
     """Return positive nodes and weights for an integral over dx.
 
     A Gauss-Legendre rule is constructed in ln(x). Multiplication by x
@@ -388,11 +477,31 @@ def covariance_arguments():
     """
     import numpy as np
 
-    ell, dell = logarithmic_rule(lower=10.0, upper=8000.0, count=8)
-    window, dwindow = logarithmic_rule(lower=0.02, upper=300.0, count=28)
-    radius, dr = logarithmic_rule(lower=1.0e-6, upper=0.03, count=32)
-    wave, dwave = logarithmic_rule(lower=1.0e-5, upper=500.0, count=192)
-    mass, dmass = logarithmic_rule(lower=1.0e11, upper=2.0e14, count=3)
+    ell, dell = logarithmic_rule(
+        lower=10.0,
+        upper=8000.0,
+        count=8,
+    )
+    window, dwindow = logarithmic_rule(
+        lower=0.02,
+        upper=300.0,
+        count=28,
+    )
+    radius, dr = logarithmic_rule(
+        lower=1.0e-6,
+        upper=0.03,
+        count=32,
+    )
+    wave, dwave = logarithmic_rule(
+        lower=1.0e-5,
+        upper=500.0,
+        count=192,
+    )
+    mass, dmass = logarithmic_rule(
+        lower=1.0e11,
+        upper=2.0e14,
+        count=3,
+    )
     nangle = 8
     angle = (np.arange(nangle) + 0.5) * (2.0 * np.pi / nangle)
     theta = np.zeros(shape=(4, 2), dtype=np.float64)
@@ -408,16 +517,57 @@ def covariance_arguments():
         "dphi": np.full(shape=nangle, fill_value=2.0 * np.pi / nangle),
         "radius": radius,
         "dr": dr,
-        "profile_radius": np.concatenate(([0.0], np.geomspace(1.0e-7, 0.04, 96))),
+        "profile_radius": np.concatenate(([0.0], np.geomspace(
+            1.0e-7,
+            0.04,
+            96,
+        ))),
         "k": wave,
         "dk": dwave,
         "mass": mass,
         "dmass": dmass,
-        "field_source": np.asarray([0, 1, 0, 1], dtype=np.int32),
-        "field_radius": np.asarray([0.002, 0.003, 0.0, 0.0]),
-        "row_kind": np.asarray([1, 2, 3, 0], dtype=np.int32),
+        "field_source": np.asarray([
+            0,
+            1,
+            0,
+            1,
+        ], dtype=np.int32),
+        "field_radius": np.asarray([
+            0.002,
+            0.003,
+            0.0,
+            0.0,
+        ]),
+        "row_kind": np.asarray([
+            1,
+            2,
+            3,
+            0,
+        ], dtype=np.int32),
         "row_fields": np.asarray(
-            [[0, 0, 1], [2, 3, 0], [2, 3, 0], [0, 1, 0]], dtype=np.int32
+            [
+                [
+                    0,
+                    0,
+                    1,
+                ],
+                [
+                    2,
+                    3,
+                    0,
+                ],
+                [
+                    2,
+                    3,
+                    0,
+                ],
+                [
+                    0,
+                    1,
+                    0,
+                ],
+            ],
+            dtype=np.int32,
         ),
         "theta": theta,
         "theta_weight": theta_weight,
@@ -441,7 +591,11 @@ def covariance_arguments():
     }
 
 
-def pin_inputs(path, dictionaries, numpy):
+def pin_inputs(
+    path,  # output archive for the pinned numerical inputs
+    dictionaries,  # named arrays and settings to preserve for the comparison
+    numpy,  # imported NumPy module used for array operations
+):
     """Save and reload inputs, preserving scalar/array distinctions."""
     saved = {}
     for group, mapping in dictionaries.items():
@@ -464,7 +618,12 @@ def pin_inputs(path, dictionaries, numpy):
 # ---- core bridge state ------------------------------------------------------
 
 
-def install_bridge(*, compiled, inputs, install_scalars):
+def install_bridge(
+    *,
+    compiled,  # current compiled extension
+    inputs,  # physical_inputs dictionary
+    install_scalars,  # install legacy fit parameters only when requested
+):
     """Install small controlled arrays in core structs, without building a model.
 
     Arguments:
@@ -480,12 +639,17 @@ def install_bridge(*, compiled, inputs, install_scalars):
     core = compiled.core
     core.initial_setup()
     core.set_cosmological_parameters(
-        omega_matter=0.3, omega_baryon=0.05, hubble=70.0, omega_nu_h2=0.0
+        omega_matter=0.3,
+        omega_baryon=0.05,
+        hubble=70.0,
+        omega_nu_h2=0.0,
     )
     logarithmic_wave = np.log10(inputs["k"])
     linear = inputs["growth"][:, None]**2 * inputs["p_linear0"][None, :]
     core.set_linear_power_spectrum(
-        log10k=logarithmic_wave, z=inputs["z"], lnP=np.log(linear).ravel(order="F")
+        log10k=logarithmic_wave,
+        z=inputs["z"],
+        lnP=np.log(linear).ravel(order="F"),
     )
     core.set_non_linear_power_spectrum(
         log10k=logarithmic_wave,
@@ -499,12 +663,27 @@ def install_bridge(*, compiled, inputs, install_scalars):
     core.set_source_sample(nofz=np.ascontiguousarray(source_columns))
     core.set_nuisance_shear_photoz(bias=np.zeros(shape=2))
     core.set_los(z=inputs["los_z"])
-    core.set_resolution(kernel_nz=101, source_readers=1, table_boost=8, fit_nz=33)
+    core.set_resolution(
+        kernel_nz=101,
+        source_readers=1,
+        table_boost=8,
+        fit_nz=33,
+    )
     if install_scalars:
-        core.set_scalars(ns=0.965, sigma8=0.8, w0=-1.0, wa=0.0)
+        core.set_scalars(
+            ns=0.965,
+            sigma8=0.8,
+            w0=-1.0,
+            wa=0.0,
+        )
 
 
-def install_alignment(*, core, changed=None, linear_only=False):
+def install_alignment(
+    *,
+    core,  # compiled module's process-global core bindings
+    changed=None,  # coefficient name to increase by 0.15, or None
+    linear_only=False,  # set quadratic and counterterm coefficients to zero
+):
     """Install nonzero power-law intrinsic alignments.
 
     Every coefficient has a nonzero effect in the chosen test. Changing one
@@ -542,7 +721,11 @@ def install_alignment(*, core, changed=None, linear_only=False):
     core.set_nuisance_ia_ct(ct=values["ct"])
 
 
-def install_state(*, compiled, supplied=False):
+def install_state(
+    *,
+    compiled,  # extension selected by the test session
+    supplied=False,  # use a constant rather than varying analytic B table
+):
     """Install a controlled background and absolute B.
 
     A complete state prevents reuse from an earlier test from hiding a missing
@@ -558,7 +741,11 @@ def install_state(*, compiled, supplied=False):
     import numpy as np
 
     inputs = physical_inputs()
-    install_bridge(compiled=compiled, inputs=inputs, install_scalars=True)
+    install_bridge(
+        compiled=compiled,
+        inputs=inputs,
+        install_scalars=True,
+    )
     core = compiled.core
     core.set_baseline_bispectrum(
         baseline=baseline_input(varying=not supplied),
@@ -610,8 +797,16 @@ def make_covariance_model(compiled):
     import numpy as np
     from theory.bihalofit.variance import reference_physics_model
 
-    wave = np.geomspace(start=1.0e-5, stop=1.0e3, num=96)
-    redshift = np.linspace(start=0.0, stop=2.0, num=41)
+    wave = np.geomspace(
+        start=1.0e-5,
+        stop=1.0e3,
+        num=96,
+    )
+    redshift = np.linspace(
+        start=0.0,
+        stop=2.0,
+        num=41,
+    )
     linear = 2.0e4 * wave / (1.0 + (wave / 0.15) ** 2) ** 1.8
     nonlinear0 = linear * (1.0 + (wave / 0.35) ** 2) ** 0.22
     nonlinear = nonlinear0[None, :] / (1.0 + redshift[:, None]) ** 2.4
@@ -635,7 +830,12 @@ def make_covariance_model(compiled):
         wa=0.0,
         ns=0.965,
         sigma8=0.8,
-        los_z=np.asarray([0.15, 0.5, 1.0, 1.8], dtype=np.float64),
+        los_z=np.asarray([
+            0.15,
+            0.5,
+            1.0,
+            1.8,
+        ], dtype=np.float64),
         kernel_nz=101,
     )
 
@@ -651,15 +851,29 @@ def model_inputs(version):
     import numpy as np
 
     alternate = version == "b"
-    wave = np.geomspace(1.0e-5, 1000.0, 72 if alternate else 64)
-    z = np.linspace(0.0, 2.0, 29 if alternate else 25)
+    wave = np.geomspace(
+        1.0e-5,
+        1000.0,
+        72 if alternate else 64,
+    )
+    z = np.linspace(
+        0.0,
+        2.0,
+        29 if alternate else 25,
+    )
     linear = (2.3e4 if alternate else 2.0e4) * wave
     linear /= (1.0 + (wave / 0.15) ** 2) ** 1.8
     nonlinear = linear * (1.0 + (wave / 0.35) ** 2) ** 0.22
-    sources = np.asarray([
-        z**2 * np.exp(-(z / scale) ** 1.5)
-        for scale in ([0.55, 0.85, 1.1] if alternate else [0.6, 0.95])
-    ])
+    sources = np.asarray(
+        [
+            z**2 * np.exp(-(z / scale) ** 1.5)
+            for scale in ([
+                0.55,
+                0.85,
+                1.1,
+            ] if alternate else [0.6, 0.95])
+        ],
+    )
     omega_m = 0.32 if alternate else 0.3
     return {
         "k": wave,
@@ -676,7 +890,16 @@ def model_inputs(version):
         "wa": 0.0,
         "ns": 0.965,
         "sigma8": 0.82 if alternate else 0.8,
-        "los_z": np.asarray([0.2, 0.5, 1.0, 1.6] if alternate else [0.2, 0.7, 1.4]),
+        "los_z": np.asarray([
+            0.2,
+            0.5,
+            1.0,
+            1.6,
+        ] if alternate else [
+            0.2,
+            0.7,
+            1.4,
+        ]),
         "kernel_nz": 81 if alternate else 65,
     }
 
@@ -692,31 +915,159 @@ def base_inputs(size="base"):
     from numpy.polynomial.legendre import leggauss
 
     sizes = {
-        "base": (5, 8, 8, 18, 2, 5, 2, 96),
-        "grow": (7, 11, 12, 26, 3, 7, 3, 112),
-        "shrink": (4, 6, 6, 12, 1, 3, 1, 80),
+        "base": (
+            5,
+            8,
+            8,
+            18,
+            2,
+            5,
+            2,
+            96,
+        ),
+        "grow": (
+            7,
+            11,
+            12,
+            26,
+            3,
+            7,
+            3,
+            112,
+        ),
+        "shrink": (
+            4,
+            6,
+            6,
+            12,
+            1,
+            3,
+            1,
+            80,
+        ),
     }
-    nl, nw, nr, npf, nm, na, nt, nk = sizes[size]
-    ell, dell = logarithmic_rule(12.0, 2400.0, nl)
-    window, dwindow = logarithmic_rule(0.03, 700.0, nw)
-    radius, dr = logarithmic_rule(1.0e-6, 0.015, nr)
-    wave, dwave = logarithmic_rule(1.0e-5, 500.0, nk)
-    mass, dmass = logarithmic_rule(1.0e11, 1.0e14, nm)
+    (
+        nl,
+        nw,
+        nr,
+        npf,
+        nm,
+        na,
+        nt,
+        nk,
+    ) = sizes[size]
+    ell, dell = logarithmic_rule(
+        12.0,
+        2400.0,
+        nl,
+    )
+    window, dwindow = logarithmic_rule(
+        0.03,
+        700.0,
+        nw,
+    )
+    radius, dr = logarithmic_rule(
+        1.0e-6,
+        0.015,
+        nr,
+    )
+    wave, dwave = logarithmic_rule(
+        1.0e-5,
+        500.0,
+        nk,
+    )
+    mass, dmass = logarithmic_rule(
+        1.0e11,
+        1.0e14,
+        nm,
+    )
     phi = (np.arange(na) + 0.37) * (2.0 * np.pi / na)
-    sources = [0, 1, 0, 1]
-    radii = [0.002, 0.003, 0.0, 0.0]
-    kinds = [1, 2, 3, 0]
-    fields = [[0, 0, 1], [2, 3, 0], [2, 3, 0], [0, 1, 0]]
+    sources = [
+        0,
+        1,
+        0,
+        1,
+    ]
+    radii = [
+        0.002,
+        0.003,
+        0.0,
+        0.0,
+    ]
+    kinds = [
+        1,
+        2,
+        3,
+        0,
+    ]
+    fields = [
+        [
+            0,
+            0,
+            1,
+        ],
+        [
+            2,
+            3,
+            0,
+        ],
+        [
+            2,
+            3,
+            0,
+        ],
+        [
+            0,
+            1,
+            0,
+        ],
+    ]
     if size == "grow":
         sources += [0, 1]
         radii += [0.003, 0.002]
         kinds += [1, 2]
-        fields += [[5, 4, 0], [2, 2, 0]]
+        fields += [[
+            5,
+            4,
+            0,
+        ], [
+            2,
+            2,
+            0,
+        ]]
     elif size == "shrink":
-        sources = [0, 1, 0]
-        radii = [0.002, 0.003, 0.0]
-        kinds = [1, 2, 0]
-        fields = [[0, 0, 1], [2, 2, 0], [0, 1, 0]]
+        sources = [
+            0,
+            1,
+            0,
+        ]
+        radii = [
+            0.002,
+            0.003,
+            0.0,
+        ]
+        kinds = [
+            1,
+            2,
+            0,
+        ]
+        fields = [
+            [
+                0,
+                0,
+                1,
+            ],
+            [
+                2,
+                2,
+                0,
+            ],
+            [
+                0,
+                1,
+                0,
+            ],
+        ]
     theta = np.zeros(shape=(len(kinds), nt))
     theta_weight = np.zeros_like(theta)
     edges = np.zeros(shape=(len(kinds), 2))
@@ -736,7 +1087,11 @@ def base_inputs(size="base"):
         "dphi": np.full(shape=na, fill_value=2.0 * np.pi / na),
         "radius": radius,
         "dr": dr,
-        "profile_radius": np.concatenate(([0.0], np.geomspace(1.0e-7, 0.05, npf))),
+        "profile_radius": np.concatenate(([0.0], np.geomspace(
+            1.0e-7,
+            0.05,
+            npf,
+        ))),
         "profile_upsample": 3,
         "k": wave,
         "dk": dwave,
@@ -772,21 +1127,34 @@ def base_inputs(size="base"):
 # ---- BiHalofit comparison inputs --------------------------------------------
 
 
-def comparison_inputs(source_readers=False, fit_nz=33):
+def comparison_inputs(
+    source_readers=False,  # upstream spline readers used for the independent comparison
+    fit_nz=33,  # number of redshift nodes for the BiHalofit fit
+):
     """Supply legacy Omega_m samples only for an identified equation test."""
     from theory.bihalofit.model import fit_redshifts
 
     native = physical_inputs()
     native["source_readers"] = source_readers
     native["fit_nz"] = fit_nz
-    anchor = fit_redshifts(zmax=native["z"][-1], fit_nz=fit_nz,
-                           source_readers=source_readers)
+    anchor = fit_redshifts(
+        zmax=native["z"][-1],
+        fit_nz=fit_nz,
+        source_readers=source_readers,
+    )
     # This is a comparison fixture, not the provider implementation. Choosing
     # identical old background values isolates the numerical equation port.
     matter = native["omega_m"] * (1.0 + anchor)**3
     omega = matter / (matter + native["omega_de"])
     supplied = {}
-    for name in ("k", "p_linear0", "z", "growth", "ns", "sigma8"):
+    for name in (
+        "k",
+        "p_linear0",
+        "z",
+        "growth",
+        "ns",
+        "sigma8",
+    ):
         supplied[name] = native[name]
     supplied["omega_m_redshift"] = anchor
     supplied["omega_m_z"] = omega
@@ -797,17 +1165,61 @@ def query_triangles():
     """Include unequal, flattened and strongly squeezed physical triangles."""
     import numpy as np
 
-    sides = np.asarray([
-        [0.03, 0.04, 0.05],
-        [0.17, 0.11, 0.23],
-        [0.8, 1.3, 1.8],
-        [2.0, 2.3, 4.1],
-        [0.02, 1.0, 1.01],
-        [6.0, 9.0, 11.0],
-        [1.0e-10, 1.0, 1.0],
-        [0.1, 0.2, 0.3],
-    ], dtype=np.float64)
-    redshift = np.asarray([0.0, 0.15, 0.4, 0.8, 1.2, 1.9, 0.6, 2.0])
+    sides = np.asarray(
+        [
+            [
+                0.03,
+                0.04,
+                0.05,
+            ],
+            [
+                0.17,
+                0.11,
+                0.23,
+            ],
+            [
+                0.8,
+                1.3,
+                1.8,
+            ],
+            [
+                2.0,
+                2.3,
+                4.1,
+            ],
+            [
+                0.02,
+                1.0,
+                1.01,
+            ],
+            [
+                6.0,
+                9.0,
+                11.0,
+            ],
+            [
+                1.0e-10,
+                1.0,
+                1.0,
+            ],
+            [
+                0.1,
+                0.2,
+                0.3,
+            ],
+        ],
+        dtype=np.float64,
+    )
+    redshift = np.asarray([
+        0.0,
+        0.15,
+        0.4,
+        0.8,
+        1.2,
+        1.9,
+        0.6,
+        2.0,
+    ])
     return sides, redshift
 
 
@@ -908,8 +1320,16 @@ def specified_physical_inputs(specification):
     """
     import numpy as np
 
-    k = np.geomspace(start=1.0e-5, stop=1.0e3, num=specification["nk"])
-    z = np.linspace(start=0.0, stop=2.0, num=specification["nz"])
+    k = np.geomspace(
+        start=1.0e-5,
+        stop=1.0e3,
+        num=specification["nk"],
+    )
+    z = np.linspace(
+        start=0.0,
+        stop=2.0,
+        num=specification["nz"],
+    )
     linear = 2.0e4 * k / (1.0 + (k / 0.15)**2)**1.8
     nonlinear = (linear[None, :] * (1.0 + (k[None, :] / 0.35)**2)**0.22
                  / (1.0 + z[:, None])**2.4)
@@ -931,7 +1351,11 @@ def specified_physical_inputs(specification):
         "wa": 0.0,
         "ns": 0.965,
         "sigma8": 0.8,
-        "los_z": np.linspace(start=0.02, stop=1.9, num=specification["nlos"]),
+        "los_z": np.linspace(
+            start=0.02,
+            stop=1.9,
+            num=specification["nlos"],
+        ),
         "kernel_nz": specification["kernel_nz"],
         "fit_nz": specification["fit_nz"],
         "table_boost": specification["table_boost"],
@@ -943,15 +1367,24 @@ def specified_physical_inputs(specification):
         # Move both endpoints at fixed count to test coordinate invalidation.
         log10k = np.linspace(
             start=np.log10(k[0] * 1.03),
-            stop=np.log10(k[-1] * 1.07), num=k.size,
+            stop=np.log10(k[-1] * 1.07),
+            num=k.size,
         )
         inputs["k"] = 10.0**log10k
     elif variant == "z":
         # Vary the spacing on two uniform pieces while preserving zero,
         # the upper endpoint and the total count, as Cocoa producers do.
         split = z.size // 2
-        low_z = np.linspace(start=0.0, stop=0.8, num=split + 1)
-        high_z = np.linspace(start=0.8, stop=z[-1], num=z.size - split)
+        low_z = np.linspace(
+            start=0.0,
+            stop=0.8,
+            num=split + 1,
+        )
+        high_z = np.linspace(
+            start=0.8,
+            stop=z[-1],
+            num=z.size - split,
+        )
         inputs["z"] = np.concatenate((low_z, high_z[1:]))
     elif variant == "linear":
         inputs["p_linear0"] *= 1.0 + 0.12 * np.tanh(np.log(k / 0.2))
@@ -969,8 +1402,14 @@ def specified_physical_inputs(specification):
     elif variant == "source_order":
         inputs["sources"] = sources[::-1].copy()
     elif variant == "cosmology":
-        inputs.update(omega_m=0.31, omega_de=0.69, w0=-0.9, wa=0.1,
-                      ns=0.98, sigma8=0.83)
+        inputs.update(
+            omega_m=0.31,
+            omega_de=0.69,
+            w0=-0.9,
+            wa=0.1,
+            ns=0.98,
+            sigma8=0.83,
+        )
     return inputs
 
 
@@ -981,15 +1420,36 @@ def small_transform_inputs():
     """Return a finite asymmetric multipole table and small output grid."""
     import numpy as np
 
-    ell = np.geomspace(start=0.03, stop=30.0, num=24)
-    phi = np.array([0.4, 1.1, 2.5])
-    indices = np.array([7, 11, 15], dtype=np.int32)
-    multipoles = np.zeros((4, ell.size, ell.size))
+    ell = np.geomspace(
+        start=0.03,
+        stop=30.0,
+        num=24,
+    )
+    phi = np.array([
+        0.4,
+        1.1,
+        2.5,
+    ])
+    indices = np.array([
+        7,
+        11,
+        15,
+    ], dtype=np.int32)
+    multipoles = np.zeros((
+        4,
+        ell.size,
+        ell.size,
+    ))
     for degree in range(4):
         multipoles[degree] = (-0.2) ** degree * np.exp(
-            -0.4 * ell[:, None] - 0.2 * ell[None, :]
+            -0.4 * ell[:, None] - 0.2 * ell[None, :],
         )
-    return ell, phi, indices, multipoles
+    return (
+        ell,
+        phi,
+        indices,
+        multipoles,
+    )
 
 
 def configuration(case):
@@ -1009,8 +1469,16 @@ def configuration(case):
         "nell": 12,
         "lmax": 3,
         "mmax": 3,
-        "indices": [2, 5, 8],
-        "phi": [0.43, 1.11, 2.03],
+        "indices": [
+            2,
+            5,
+            8,
+        ],
+        "phi": [
+            0.43,
+            1.11,
+            2.03,
+        ],
         "ell_scale": 1.0,
         "nu1": 1.01,
         "nu2": 1.01,
@@ -1038,8 +1506,19 @@ def configuration(case):
             "nell": 24,
             "lmax": 5,
             "mmax": 6,
-            "indices": [2, 7, 12, 16],
-            "phi": [0.3, 0.7, 1.1, 1.5, 2.1],
+            "indices": [
+                2,
+                7,
+                12,
+                16,
+            ],
+            "phi": [
+                0.3,
+                0.7,
+                1.1,
+                1.5,
+                2.1,
+            ],
             "padding": 4,
             "nfilter": 4,
             "nsample": 3,
@@ -1060,9 +1539,17 @@ def configuration(case):
             "order2": 0,
         },
         "ell_values": {"ell_scale": 1.17},
-        "selected_values": {"indices": [1, 4, 7]},
+        "selected_values": {"indices": [
+            1,
+            4,
+            7,
+        ]},
         "selected_count": {"indices": [2, 7]},
-        "phi_values": {"phi": [0.51, 1.23, 2.11]},
+        "phi_values": {"phi": [
+            0.51,
+            1.23,
+            2.11,
+        ]},
         "nu1": {"nu1": 0.81},
         "nu2": {"nu2": 1.34},
         "xy": {"xy": 1.23},
@@ -1116,11 +1603,18 @@ def notebook_view(values):
     return view
 
 
-def make_plan(compiled, settings):
+def make_plan(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    settings,  # numerical settings used to prepare this calculation
+):
     """Construct an owned plan and retain its caller's mutable arguments."""
     import numpy as np
 
-    ell = np.geomspace(start=20.0, stop=2000.0, num=settings["nell"])
+    ell = np.geomspace(
+        start=20.0,
+        stop=2000.0,
+        num=settings["nell"],
+    )
     ell *= settings["ell_scale"]
     arguments = {
         "ell": ell,
@@ -1128,9 +1622,20 @@ def make_plan(compiled, settings):
         "indices": np.asarray(settings["indices"], dtype=np.int32),
     }
     for name in (
-        "lmax", "mmax", "nu1", "nu2", "xy", "dlnt", "padding",
-        "window", "window_width", "npsi", "dphi", "projection",
-        "convention", "ordered_legs",
+        "lmax",
+        "mmax",
+        "nu1",
+        "nu2",
+        "xy",
+        "dlnt",
+        "padding",
+        "window",
+        "window_width",
+        "npsi",
+        "dphi",
+        "projection",
+        "convention",
+        "ordered_legs",
     ):
         arguments[name] = settings[name]
     compiled.set_omp_threads(nthreads=settings["threads"])
@@ -1138,16 +1643,25 @@ def make_plan(compiled, settings):
     return plan, arguments
 
 
-def natural(compiled, adapter, plan, multipoles):
+def natural(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+    plan,  # owned shear three-point transform plan with its angular geometry
+    multipoles,  # ordered Fourier bispectrum multipoles supplied to the transform
+):
     """Call the chosen C++ route while keeping the C geometry identical."""
     if adapter == "notebook":
         return compiled.notebook.natural_components(
-            plan=plan, b_l=notebook_view(values=multipoles),
+            plan=plan,
+            b_l=notebook_view(values=multipoles),
         )
     return plan.natural_components(b_l=multipoles)
 
 
-def aperture_arguments(plan, settings):
+def aperture_arguments(
+    plan,  # owned shear three-point transform plan with its angular geometry
+    settings,  # numerical settings used to prepare this calculation
+):
     """Give finite weights the same radial lower edges and chosen midpoint."""
     import numpy as np
 
@@ -1155,11 +1669,13 @@ def aperture_arguments(plan, settings):
     radius = float(np.median(centers)) * settings["filter_scale"]
     filters = np.empty((settings["nfilter"], 3))
     for index in range(settings["nfilter"]):
-        filters[index] = radius * np.array([
-            0.8 + 0.1 * index,
-            1.0 + 0.07 * index,
-            1.2 + 0.13 * index,
-        ])
+        filters[index] = radius * np.array(
+            [
+                0.8 + 0.1 * index,
+                1.0 + 0.07 * index,
+                1.2 + 0.13 * index,
+            ],
+        )
     return {
         "d2": centers,
         "d3": centers.copy(),
@@ -1170,7 +1686,10 @@ def aperture_arguments(plan, settings):
     }
 
 
-def plan_and_weights(compiled, workers):
+def plan_and_weights(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    workers,  # number of workers used by the native calculation
+):
     """Use ten Fourier nodes with the established three-side/angle selection.
 
     Returns the plan, its mutable caller arguments and a (real, imag)
@@ -1185,19 +1704,38 @@ def plan_and_weights(compiled, workers):
     plan, arguments = make_plan(compiled=compiled, settings=settings)
     weight_arguments = aperture_arguments(plan=plan, settings=settings)
     weights = compiled.production.aperture_weights(**weight_arguments)
-    return plan, arguments, weights
-
-
-def old_route(compiled, grid):
-    """Evaluate a fresh two-step plan without calling the retained-map entry."""
-    plan, arguments, weights = plan_and_weights(compiled=compiled, workers=1)
-    multipoles = grid.multipoles(ell=arguments["ell"], component=0)
-    return plan.aperture_from_multipoles(
-        b_l=multipoles, weights_real=weights[0], weights_imag=weights[1],
+    return (
+        plan,
+        arguments,
+        weights,
     )
 
 
-def retained_route(compiled, adapter, plan, grid, weights):
+def old_route(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    grid,  # prepared bispectrum projection grid used for interpolation
+):
+    """Evaluate a fresh two-step plan without calling the retained-map entry."""
+    (
+        plan,
+        arguments,
+        weights,
+    ) = plan_and_weights(compiled=compiled, workers=1)
+    multipoles = grid.multipoles(ell=arguments["ell"], component=0)
+    return plan.aperture_from_multipoles(
+        b_l=multipoles,
+        weights_real=weights[0],
+        weights_imag=weights[1],
+    )
+
+
+def retained_route(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+    plan,  # owned shear three-point transform plan with its angular geometry
+    grid,  # prepared bispectrum projection grid used for interpolation
+    weights,  # real and imaginary aperture contraction weights
+):
     """Use borrowed production weights or read-only strided notebook copies."""
     if adapter == "notebook":
         return compiled.notebook.aperture_from_grid(
@@ -1207,11 +1745,17 @@ def retained_route(compiled, adapter, plan, grid, weights):
             weights_imag=notebook_view(values=weights[1]),
         )
     return plan.aperture_from_grid(
-        grid=grid, weights_real=weights[0], weights_imag=weights[1],
+        grid=grid,
+        weights_real=weights[0],
+        weights_imag=weights[1],
     )
 
 
-def assert_bits(actual, expected, context):
+def assert_bits(
+    actual,  # result produced by the route under test
+    expected,  # reference result to compare with the calculated values
+    context,  # calculation or comparison named in a failure message
+):
     """Compare float64 bit patterns, including the sign of an exact zero."""
     import numpy as np
 
@@ -1219,7 +1763,11 @@ def assert_bits(actual, expected, context):
     assert actual.dtype == expected.dtype == np.dtype(np.float64), context
     first = np.ascontiguousarray(actual).view(np.uint64)
     second = np.ascontiguousarray(expected).view(np.uint64)
-    np.testing.assert_array_equal(first, second, err_msg=context)
+    np.testing.assert_array_equal(
+        first,
+        second,
+        err_msg=context,
+    )
 
 
 # ---- projection grids (data_vector) -----------------------------------------
@@ -1242,10 +1790,17 @@ def source_bins():
     """Keep unequal ordered bins so a scalar side sort cannot hide a change."""
     import numpy as np
 
-    return np.asarray([0, 1, 0], dtype=np.int32)
+    return np.asarray([
+        0,
+        1,
+        0,
+    ], dtype=np.int32)
 
 
-def make_model(compiled, adapter):
+def make_model(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+):
     """Build the same immutable physical model through either public adapter."""
     import numpy as np
     from theory.bihalofit.variance import reference_physics_model
@@ -1258,7 +1813,11 @@ def make_model(compiled, adapter):
     return reference_physics_model(factory=compiled.production.PhysicsModel, **inputs)
 
 
-def settings_for_test(reference_mode, scaling, multipoles=False):
+def settings_for_test(
+    reference_mode,  # selector for the reference interpolation used in the comparison
+    scaling,  # selector for scaling the signed residual during interpolation
+    multipoles=False,  # whether to prepare the projected bispectrum multipoles
+):
     """Keep geometry fixed while choosing the signed residual representation."""
     settings = compact_grid_settings(reference_mode=reference_mode)
     settings["residual_scaling"] = scaling
@@ -1267,7 +1826,12 @@ def settings_for_test(reference_mode, scaling, multipoles=False):
     return settings
 
 
-def make_grid(model, adapter, parameters, settings):
+def make_grid(
+    model,  # prepared physical model supplying the requested predictions
+    adapter,  # public interface to exercise (production or notebook)
+    parameters,  # physical parameters supplied to the projected model
+    settings,  # numerical settings used to prepare this calculation
+):
     """Call the borrowing or copying grid constructor with identical physics."""
     bins = source_bins()
     if adapter == "notebook":
@@ -1283,7 +1847,12 @@ def make_grid(model, adapter, parameters, settings):
     )
 
 
-def read_grid(grid, adapter, sides, component):
+def read_grid(
+    grid,  # prepared bispectrum projection grid used for interpolation
+    adapter,  # public interface to exercise (production or notebook)
+    sides,  # side lengths of the triangles to evaluate
+    component,  # bispectrum or projected component to query
+):
     """Read independent output arrays; notebook triangles use Fortran layout."""
     import numpy as np
 
@@ -1295,7 +1864,12 @@ def read_grid(grid, adapter, sides, component):
     return grid.projected(sides=sides, component=component)
 
 
-def direct_values(model, sides, parameters, component):
+def direct_values(
+    model,  # prepared physical model supplying the requested predictions
+    sides,  # side lengths of the triangles to evaluate
+    parameters,  # physical parameters supplied to the projected model
+    component,  # bispectrum or projected component to query
+):
     """Use physical radial quadrature without projected-table interpolation."""
     return model.projected(
         sides=sides,
@@ -1305,7 +1879,10 @@ def direct_values(model, sides, parameters, component):
     )
 
 
-def gravity_scale(model, sides):
+def gravity_scale(
+    model,  # prepared physical model supplying the requested predictions
+    sides,  # side lengths of the triangles to evaluate
+):
     """Use positive GGG to measure absolute errors at signed residual zeros."""
     import numpy as np
 
@@ -1321,7 +1898,10 @@ def gravity_scale(model, sides):
     return values
 
 
-def physical_puv_knots(grid, settings):
+def physical_puv_knots(
+    grid,  # prepared bispectrum projection grid used for interpolation
+    settings,  # numerical settings used to prepare this calculation
+):
     """Select original knots strictly inside the physical triangle region.
 
     A PUV triple has sides p*(u,v,1-u-v). Physical closure requires each
@@ -1339,14 +1919,34 @@ def physical_puv_knots(grid, settings):
     shape = axes["pu"][::stride]
     middle = shape.size // 2
     specifications = (
-        (1, middle, middle + 1),
-        (perimeter.size // 2, middle + 1, middle + 2),
-        (perimeter.size - 2, middle + 2, middle),
+        (
+            1,
+            middle,
+            middle + 1,
+        ),
+        (
+            perimeter.size // 2,
+            middle + 1,
+            middle + 2,
+        ),
+        (
+            perimeter.size - 2,
+            middle + 2,
+            middle,
+        ),
     )
     triangles = []
-    for scale, first, second in specifications:
+    for (
+        scale,
+        first,
+        second,
+    ) in specifications:
         fractions = np.asarray(
-            [shape[first], shape[second], 1.0 - shape[first] - shape[second]]
+            [
+                shape[first],
+                shape[second],
+                1.0 - shape[first] - shape[second],
+            ],
         )
         assert np.all(fractions > 0.0)
         assert np.all(fractions < 0.5)
@@ -1357,7 +1957,10 @@ def physical_puv_knots(grid, settings):
 # ---- BiHalofit comparisons (data_vector) ------------------------------------
 
 
-def retired_matter(case, component):
+def retired_matter(
+    case,  # named input configuration selected for this comparison
+    component,  # bispectrum or projected component to query
+):
     """Read the independent pre-removal C result and its recorded provenance."""
     import numpy as np
 
@@ -1367,7 +1970,17 @@ def retired_matter(case, component):
     return np.asarray(archive["cases"][case]["matter"][component])
 
 
-def evaluate_triangles(model, sides, redshift, component=0):
+def evaluate_triangles(
+    model,  # prepared physical model supplying the requested predictions
+    sides,  # side lengths of the triangles to evaluate
+    redshift,  # redshift at which to evaluate the model
+    component=0,  # bispectrum or projected component to query
+):
     """Map a [n,3] side array to the explicit broadcast query arguments."""
-    return model.evaluate(k1=sides[:, 0], k2=sides[:, 1], k3=sides[:, 2],
-                          z=redshift, component=component)
+    return model.evaluate(
+        k1=sides[:, 0],
+        k2=sides[:, 1],
+        k3=sides[:, 2],
+        z=redshift,
+        component=component,
+    )

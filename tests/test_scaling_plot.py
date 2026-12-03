@@ -26,7 +26,8 @@ import sys
 HARNESS_NAME = "des_3pcf_cocoa_test_utils"
 if HARNESS_NAME not in sys.modules:
     harness_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cocoa_test_utils.py",
+        os.path.dirname(os.path.abspath(__file__)),
+        "cocoa_test_utils.py",
     )
     harness_spec = importlib.util.spec_from_file_location(HARNESS_NAME, harness_path)
     sys.modules[HARNESS_NAME] = importlib.util.module_from_spec(harness_spec)
@@ -55,23 +56,53 @@ from cosmolike_notebook_utils.plot_thread_scaling import plot_thread_scaling
 def controlled_records(workload_count=2):
     """Return controlled times for one, two or four declared model/workload labels."""
     records = []
-    names = ["Controlled LSST Y1 NLA", "Controlled LSST Y1 TATT",
-             "Controlled 3pcf NLA", "Controlled 3pcf TATT"]
-    baselines = [40.0, 48.0, 28.0, 56.0]
-    variations = np.array([0.8, 0.85, 0.9, 0.95, 0.98,
-                           1.03, 1.05, 1.12, 1.2, 1.3])
+    names = [
+        "Controlled LSST Y1 NLA",
+        "Controlled LSST Y1 TATT",
+        "Controlled 3pcf NLA",
+        "Controlled 3pcf TATT",
+    ]
+    baselines = [
+        40.0,
+        48.0,
+        28.0,
+        56.0,
+    ]
+    variations = np.array([
+        0.8,
+        0.85,
+        0.9,
+        0.95,
+        0.98,
+        1.03,
+        1.05,
+        1.12,
+        1.2,
+        1.3,
+    ])
     for workload, baseline in zip(names[:workload_count], baselines[:workload_count]):
         for repetition in range(10):
-            for threads, speedup in ((1, 1.0), (4, 2.7), (8, 3.8)):
-                records.append({
-                    "workload": workload, "threads": threads,
-                    "repetition": repetition,
-                    "seconds": baseline * variations[repetition] / speedup,
-                })
+            for threads, speedup in (
+                (1, 1.0),
+                (4, 2.7),
+                (8, 3.8),
+            ):
+                records.append(
+                    {
+                        "workload": workload,
+                        "threads": threads,
+                        "repetition": repetition,
+                        "seconds": baseline * variations[repetition] / speedup,
+                    },
+                )
     return records
 
 
-@pytest.mark.parametrize("workload_count", [1, 2, 4])
+@pytest.mark.parametrize("workload_count", [
+    1,
+    2,
+    4,
+])
 def test_complete_points_median_baseline_and_ownership(workload_count):
     """Every supplied ordinate survives, with its own workload's median T1."""
     records = controlled_records(workload_count=workload_count)
@@ -84,7 +115,11 @@ def test_complete_points_median_baseline_and_ownership(workload_count):
         for row in records:
             if row["workload"] != name:
                 continue
-            thread_index = (1, 4, 8).index(row["threads"])
+            thread_index = (
+                1,
+                4,
+                8,
+            ).index(row["threads"])
             data[thread_index, row["repetition"]] = row["seconds"]
         assert not np.any(np.isnan(data)), f"{name} lacks a (threads, repetition) record"
         baseline = np.median(data[0])
@@ -93,13 +128,25 @@ def test_complete_points_median_baseline_and_ownership(workload_count):
         elapsed = axes[0].collections[2 * workload].get_offsets()[:, 1]
         speedup = axes[1].collections[2 * workload].get_offsets()[:, 1]
         np.testing.assert_array_equal(elapsed, data.ravel())
-        np.testing.assert_allclose(speedup, (baseline / data).ravel(), rtol=2.0e-16)
+        np.testing.assert_allclose(
+            speedup,
+            (baseline / data).ravel(),
+            rtol=2.0e-16,
+        )
         summary = axes[1].containers[workload].lines[0].get_ydata()
         np.testing.assert_allclose(summary, baseline / np.median(data, axis=1))
         assert summary[0] == 1.0
     ideal = axes[1].lines[-1]
-    np.testing.assert_array_equal(ideal.get_xdata(), [1, 4, 8])
-    np.testing.assert_array_equal(ideal.get_ydata(), [1, 4, 8])
+    np.testing.assert_array_equal(ideal.get_xdata(), [
+        1,
+        4,
+        8,
+    ])
+    np.testing.assert_array_equal(ideal.get_ydata(), [
+        1,
+        4,
+        8,
+    ])
     explanation = figure.legends[0].get_title().get_text()
     assert "10 parameter points" in explanation
     assert "machine variation" in explanation
@@ -114,15 +161,29 @@ def test_complete_points_median_baseline_and_ownership(workload_count):
 def test_speedup_uses_ratio_of_medians_and_transformed_extrema():
     """The speedup summary differs from the median of the individual ratios."""
     records = controlled_records()
-    changed_times = [1.0, 2.0, 3.0, 4.0, 5.0, 9.0, 10.0, 11.0, 12.0, 13.0]
+    changed_times = [
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        9.0,
+        10.0,
+        11.0,
+        12.0,
+        13.0,
+    ]
     for record in records:
         if record["workload"] == "Controlled LSST Y1 NLA" and record["threads"] == 4:
             record["seconds"] = changed_times[record["repetition"]]
     figure, axes = plot_thread_scaling(records=records)
-    baseline = np.median([
-        row["seconds"] for row in records
-        if row["workload"] == "Controlled LSST Y1 NLA" and row["threads"] == 1
-    ])
+    baseline = np.median(
+        [
+            row["seconds"]
+            for row in records
+            if row["workload"] == "Controlled LSST Y1 NLA" and row["threads"] == 1
+        ],
+    )
     result = axes[1].containers[0]
     summary = result.lines[0].get_ydata()[1]
     assert summary == baseline / 7.0
@@ -132,8 +193,18 @@ def test_speedup_uses_ratio_of_medians_and_transformed_extrema():
     plt.close(figure)
 
 
-@pytest.mark.parametrize("change", ["missing", "duplicate", "negative", "nonfinite",
-                                    "thread", "repetition", "workload"])
+@pytest.mark.parametrize(
+    "change",
+    [
+        "missing",
+        "duplicate",
+        "negative",
+        "nonfinite",
+        "thread",
+        "repetition",
+        "workload",
+    ],
+)
 def test_invalid_records_are_refused_before_drawing(change):
     """Never replace a failed or absent run with a fabricated observation."""
     records = controlled_records()

@@ -21,23 +21,38 @@ WORKER = Path(__file__).with_name("refusal_worker.py")
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
-@pytest.mark.parametrize("case", [
-    "collinear",
-    "underflow",
-    "radius_overflow",
-    "negative_width",
-    "negative_gram_weight",
-    "nonfinite",
-    "result_overflow",
-    "field_index",
-    "triangle_shape",
-    "asymmetric_pair",
-])
-def test_invalid_inputs_stop(case, adapter):
+@pytest.mark.parametrize(
+    "case",
+    [
+        "collinear",
+        "underflow",
+        "radius_overflow",
+        "negative_width",
+        "negative_gram_weight",
+        "nonfinite",
+        "result_overflow",
+        "field_index",
+        "triangle_shape",
+        "asymmetric_pair",
+    ],
+)
+def test_invalid_inputs_stop(
+    case,  # named input configuration selected for this comparison
+    adapter,  # public interface to exercise (production or notebook)
+):
     """Inspect the expected process exit without intercepting core behavior."""
     result = subprocess.run(
-        args=[sys.executable, "-B", str(WORKER), case, adapter],
-        capture_output=True, text=True, check=False, timeout=20
+        args=[
+            sys.executable,
+            "-B",
+            str(WORKER),
+            case,
+            adapter,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=20,
     )
     message = result.stdout + result.stderr
     expected = {

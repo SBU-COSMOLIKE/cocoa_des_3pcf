@@ -23,12 +23,15 @@ sys.path.insert(0, str(PROJECT.parents[1] / "external_modules/code/cosmolike_cor
 from theory.bacco_bispectrum.response import BaccoSettings
 
 
-@pytest.mark.parametrize("settings", [
-    {"nz": "17"},
-    {"high_k_anchor": [10.0]},
-    {"logu_min": -800.0},
-    {"high_z_width": 0.0},
-])
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"nz": "17"},
+        {"high_k_anchor": [10.0]},
+        {"logu_min": -800.0},
+        {"high_z_width": 0.0},
+    ],
+)
 def test_bad_response_controls_fail_with_named_error(settings):
     """Unsupported types and unrepresentable triangle domains fail before allocation."""
     with pytest.raises(ValueError, match="BACCO"):
@@ -70,7 +73,12 @@ else:
     # interpreter. The parent's installation and imported modules stay intact.
     startup = f"import sys; sys.path[:0] = {[str(tmp_path)]!r}\n"
     result = subprocess.run(
-        args=[sys.executable, "-B", "-c", startup + program],
+        args=[
+            sys.executable,
+            "-B",
+            "-c",
+            startup + program,
+        ],
         capture_output=True,
         text=True,
         check=False,

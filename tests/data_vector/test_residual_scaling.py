@@ -55,7 +55,9 @@ u = sys.modules[HARNESS_NAME]
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
 @pytest.mark.parametrize("reference_mode", [0, 1])
 def test_residual_scaling_preserves_physical_coarse_knots(
-    compiled, adapter, reference_mode,
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+    reference_mode,  # selector for the reference interpolation used in the comparison
 ):
     """A change of representation reproduces the original sampled values."""
     compiled.set_omp_threads(nthreads=1)
@@ -75,7 +77,12 @@ def test_residual_scaling_preserves_physical_coarse_knots(
         parameters=parameters,
         component=2,
     )
-    actual = u.read_grid(grid=grid, adapter=adapter, sides=sides, component=2)
+    actual = u.read_grid(
+        grid=grid,
+        adapter=adapter,
+        sides=sides,
+        component=2,
+    )
     scale = u.gravity_scale(model=model, sides=sides)
     assert np.any(expected != 0.0), "The TATT residual was not reached"
     np.testing.assert_allclose(
@@ -87,7 +94,10 @@ def test_residual_scaling_preserves_physical_coarse_knots(
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
-def test_residual_scaling_keeps_both_signs_and_a_zero(compiled, adapter):
+def test_residual_scaling_keeps_both_signs_and_a_zero(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+):
     """The scale stays positive while the physical residual passes through zero.
 
     At this perturbative order the residual is linear in A2 for fixed A1.
@@ -108,11 +118,17 @@ def test_residual_scaling_keeps_both_signs_and_a_zero(compiled, adapter):
     sides = u.physical_puv_knots(grid=initial, settings=settings)[1:2].copy()
     parameters["a2"] = 0.0
     at_zero = u.direct_values(
-        model=model, sides=sides, parameters=parameters, component=2,
+        model=model,
+        sides=sides,
+        parameters=parameters,
+        component=2,
     )[0]
     parameters["a2"] = 1.0
     at_one = u.direct_values(
-        model=model, sides=sides, parameters=parameters, component=2,
+        model=model,
+        sides=sides,
+        parameters=parameters,
+        component=2,
     )[0]
     assert at_one != at_zero, "A2 does not change the selected residual"
     crossing = -at_zero / (at_one - at_zero)
@@ -127,7 +143,10 @@ def test_residual_scaling_keeps_both_signs_and_a_zero(compiled, adapter):
     for amplitude in amplitudes:
         parameters["a2"] = amplitude
         expected = u.direct_values(
-            model=model, sides=sides, parameters=parameters, component=2,
+            model=model,
+            sides=sides,
+            parameters=parameters,
+            component=2,
         )
         references.append(expected[0])
         grid = u.make_grid(
@@ -136,7 +155,12 @@ def test_residual_scaling_keeps_both_signs_and_a_zero(compiled, adapter):
             parameters=parameters,
             settings=settings,
         )
-        actual = u.read_grid(grid=grid, adapter=adapter, sides=sides, component=2)
+        actual = u.read_grid(
+            grid=grid,
+            adapter=adapter,
+            sides=sides,
+            component=2,
+        )
         np.testing.assert_allclose(
             actual=actual / scale,
             desired=expected / scale,
@@ -149,7 +173,11 @@ def test_residual_scaling_keeps_both_signs_and_a_zero(compiled, adapter):
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
 @pytest.mark.parametrize("reference_mode", [0, 1])
-def test_residual_scaling_pure_nla_bits(compiled, adapter, reference_mode):
+def test_residual_scaling_pure_nla_bits(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+    reference_mode,  # selector for the reference interpolation used in the comparison
+):
     """Pure NLA allocates no residual scale and must keep every output bit."""
     compiled.set_omp_threads(nthreads=1)
     model = u.make_model(compiled=compiled, adapter=adapter)
@@ -161,23 +189,47 @@ def test_residual_scaling_pure_nla_bits(compiled, adapter, reference_mode):
             scaling=scaling,
             multipoles=True,
         )
-        grids.append(u.make_grid(
-            model=model,
-            adapter=adapter,
-            parameters=parameters,
-            settings=settings,
-        ))
+        grids.append(
+            u.make_grid(
+                model=model,
+                adapter=adapter,
+                parameters=parameters,
+                settings=settings,
+            ),
+        )
     sides = np.asarray(
-        [[190.0, 280.0, 360.0], [430.0, 170.0, 310.0]],
+        [[
+            190.0,
+            280.0,
+            360.0,
+        ], [
+            430.0,
+            170.0,
+            310.0,
+        ]],
         dtype=np.float64,
     )
-    ell = np.asarray([130.0, 280.0, 610.0], dtype=np.float64)
-    for component in (0, 1, 2):
+    ell = np.asarray([
+        130.0,
+        280.0,
+        610.0,
+    ], dtype=np.float64)
+    for component in (
+        0,
+        1,
+        2,
+    ):
         ordinary = u.read_grid(
-            grid=grids[0], adapter=adapter, sides=sides, component=component,
+            grid=grids[0],
+            adapter=adapter,
+            sides=sides,
+            component=component,
         )
         scaled = u.read_grid(
-            grid=grids[1], adapter=adapter, sides=sides, component=component,
+            grid=grids[1],
+            adapter=adapter,
+            sides=sides,
+            component=component,
         )
         u.assert_bits(
             actual=scaled,
@@ -202,7 +254,10 @@ def test_residual_scaling_pure_nla_bits(compiled, adapter, reference_mode):
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
-def test_residual_scaling_workers_and_retained_query(compiled, adapter):
+def test_residual_scaling_workers_and_retained_query(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+):
     """A retained geometric map reads fresh values and restores prior outputs.
 
     The raw and scaled tables share geometry, so a transform plan may keep
@@ -231,7 +286,11 @@ def test_residual_scaling_workers_and_retained_query(compiled, adapter):
         references.append(u.old_route(compiled=compiled, grid=grid))
     assert not np.array_equal(references[0], references[1])
     try:
-        for workers in (1, 2, 4):
+        for workers in (
+            1,
+            2,
+            4,
+        ):
             compiled.set_omp_threads(nthreads=workers)
             settings = u.settings_for_test(
                 reference_mode=0,
@@ -244,12 +303,28 @@ def test_residual_scaling_workers_and_retained_query(compiled, adapter):
                 parameters=parameters,
                 settings=settings,
             )
-            plan, _, weights = u.plan_and_weights(
+            (
+                plan,
+                _,
+                weights,
+            ) = u.plan_and_weights(
                 compiled=compiled,
                 workers=workers,
             )
-            sequence = (grids[0], threaded, grids[0], grids[1], grids[0])
-            reference_indices = (0, 1, 0, 1, 0)
+            sequence = (
+                grids[0],
+                threaded,
+                grids[0],
+                grids[1],
+                grids[0],
+            )
+            reference_indices = (
+                0,
+                1,
+                0,
+                1,
+                0,
+            )
             for grid, index in zip(sequence, reference_indices):
                 actual = u.retained_route(
                     compiled=compiled,
@@ -268,7 +343,10 @@ def test_residual_scaling_workers_and_retained_query(compiled, adapter):
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
-def test_residual_scaling_controls_wide_perimeter_tail(compiled, adapter):
+def test_residual_scaling_controls_wide_perimeter_tail(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+):
     """Compare well-shaped high-p triangles with direct projected physics.
 
     All triangles stay away from squeezed and flattened boundaries. A huge
@@ -321,12 +399,21 @@ def test_residual_scaling_controls_wide_perimeter_tail(compiled, adapter):
         second_index = np.argmin(np.abs(shape - second_target))
         first = shape[first_index]
         second = shape[second_index]
-        templates.append([first, second, 1.0 - first - second])
+        templates.append([
+            first,
+            second,
+            1.0 - first - second,
+        ])
     templates = np.asarray(templates, dtype=np.float64)
     assert np.all(templates > 0.2)
     assert np.all(templates < 0.45)
     perimeters = np.asarray(
-        [5100.0, 21000.0, 69000.0, 240000.0], dtype=np.float64,
+        [
+            5100.0,
+            21000.0,
+            69000.0,
+            240000.0,
+        ], dtype=np.float64,
     )
     sides = (perimeters[:, None, None] * templates[None, :, :]).reshape(-1, 3)
     expected = u.direct_values(
@@ -339,7 +426,12 @@ def test_residual_scaling_controls_wide_perimeter_tail(compiled, adapter):
     errors = []
     for grid in grids:
         np.testing.assert_array_equal(grid.axes()["pu"], axes["pu"])
-        actual = u.read_grid(grid=grid, adapter=adapter, sides=sides, component=2)
+        actual = u.read_grid(
+            grid=grid,
+            adapter=adapter,
+            sides=sides,
+            component=2,
+        )
         assert np.all(np.isfinite(actual))
         errors.append(float(np.max(np.abs((actual - expected) / gravity))))
     message = f"Raw/scaled/refined maximum GGG-scaled errors: {errors}"

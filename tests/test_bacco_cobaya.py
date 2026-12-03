@@ -111,17 +111,24 @@ def reference_point():
     }
 
 
-@pytest.mark.parametrize("parameter,step", [
-    ("M_c_baccoemu", 0.1),
-    ("eta_baccoemu", 0.05),
-    ("beta_baccoemu", 0.05),
-    ("M1_z0_cen_baccoemu", 0.1),
-    ("theta_inn_baccoemu", 0.05),
-    ("As", 0.03e-9),
-    ("H0", 0.5),
-    ("mnu", 0.02),
-])
-def test_response_dependencies_and_restoration(response_model, parameter, step):
+@pytest.mark.parametrize(
+    "parameter,step",
+    [
+        ("M_c_baccoemu", 0.1),
+        ("eta_baccoemu", 0.05),
+        ("beta_baccoemu", 0.05),
+        ("M1_z0_cen_baccoemu", 0.1),
+        ("theta_inn_baccoemu", 0.05),
+        ("As", 0.03e-9),
+        ("H0", 0.5),
+        ("mnu", 0.02),
+    ],
+)
+def test_response_dependencies_and_restoration(
+    response_model,  # initialized physical model used to measure parameter responses
+    parameter,  # name of the model parameter to perturb
+    step,  # change applied to the selected parameter
+):
     """Every physical input changes P and B; A/B/A preserves retained arrays."""
     model = response_model
     point = reference_point()
@@ -143,7 +150,11 @@ def test_response_dependencies_and_restoration(response_model, parameter, step):
     if parameter.endswith("_baccoemu"):
         assert model.theory["camb"].current_state is camb_state, (
             "a baryon-only change recomputed CAMB")
-    model.loglike(params_values=point, return_derived=False, cached=False)
+    model.loglike(
+        params_values=point,
+        return_derived=False,
+        cached=False,
+    )
     restored = model.provider.get_result("baryon_response")
     for name in ("log_power", "log_bispectrum"):
         np.testing.assert_array_equal(restored["native"][name], saved["native"][name])
@@ -185,9 +196,21 @@ def test_response_matches_offline_preparation(response_model):
     assert metadata["sigma8_cb"] > parameters["sigma8"], (
         metadata["sigma8_cb"], parameters["sigma8"])
     tables = {"k": component.k, "z": component.z}
-    for name, field, nonlinear in (
-        ("p_nonlinear", "delta_tot", True),
-        ("p_linear_nu", "delta_nu", False),
+    for (
+        name,
+        field,
+        nonlinear,
+    ) in (
+        (
+            "p_nonlinear",
+            "delta_tot",
+            True,
+        ),
+        (
+            "p_linear_nu",
+            "delta_nu",
+            False,
+        ),
     ):
         interpolator = model.provider.get_Pk_interpolator(
             var_pair=(field, field),
@@ -228,12 +251,24 @@ def test_massless_neutrinos(response_model):
 # measurement (plain name); cases 3-5 read simulated or synthetic data
 # vectors, marked by the _sim suffix. Case 6 is case 1 with w0wa dark
 # energy and reads the case-1 dataset.
-DATASETS = {1: "des_y3_joint1.dataset", 2: "des_y3_joint2.dataset",
-            3: "des_y3_joint3_sim.dataset", 4: "des_y3_joint4_sim.dataset",
-            5: "des_y3_joint5_sim.dataset", 6: "des_y3_joint6.dataset"}
+DATASETS = {
+    1: "des_y3_joint1.dataset",
+    2: "des_y3_joint2.dataset",
+    3: "des_y3_joint3_sim.dataset",
+    4: "des_y3_joint4_sim.dataset",
+    5: "des_y3_joint5_sim.dataset",
+    6: "des_y3_joint6.dataset",
+}
 
 
-@pytest.mark.parametrize("number", [1, 2, 3, 4, 5, 6])
+@pytest.mark.parametrize("number", [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+])
 def test_numbered_bacco_instructions(number):
     """Uncommenting the taught options preserves matched sampler science.
 
@@ -259,17 +294,31 @@ def test_numbered_bacco_instructions(number):
                 theory_block = True
             if theory_block and not line.startswith("  #"):
                 theory_block = False
-            parameter = any(line.startswith("  # " + name + ":") for name in (
-                "M_c_baccoemu", "eta_baccoemu", "beta_baccoemu",
-                "M1_z0_cen_baccoemu", "theta_inn_baccoemu",
-            ))
+            parameter = any(
+                line.startswith("  # " + name + ":")
+                for name in (
+                    "M_c_baccoemu",
+                    "eta_baccoemu",
+                    "beta_baccoemu",
+                    "M1_z0_cen_baccoemu",
+                    "theta_inn_baccoemu",
+                )
+            )
             if theory_block or parameter:
-                line = line.replace("# ", "", 1)
+                line = line.replace(
+                    "# ",
+                    "",
+                    1,
+                )
             elif line.strip() == "external_baryon_response: false":
                 line = line.replace("false", "true")
             enabled.append(line)
         info = yaml.safe_load("\n".join(enabled))
-        assert set(info["theory"]) == {"camb", "bihalofit", "bacco_bispectrum"}, (
+        assert set(info["theory"]) == {
+            "camb",
+            "bihalofit",
+            "bacco_bispectrum",
+        }, (
             f"case {number}: theory blocks {sorted(info['theory'])}")
         likelihood = info["likelihood"]["des_3pcf.joint_shear"]
         assert likelihood["external_baryon_response"], f"case {number}"
@@ -277,12 +326,20 @@ def test_numbered_bacco_instructions(number):
         assert info["params"]["M_c_baccoemu"] == 14.0, info["params"]["M_c_baccoemu"]
         enabled_cases.append(info)
     for case in enabled_cases[1:]:
-        for section in ("theory", "likelihood", "params", "prior"):
+        for section in (
+            "theory",
+            "likelihood",
+            "params",
+            "prior",
+        ):
             assert case.get(section) == enabled_cases[0].get(section), section
 
 
 @pytest.mark.parametrize("disabled", [False, True])
-def test_cocoa_registration_and_cleanup(tmp_path, disabled):
+def test_cocoa_registration_and_cleanup(
+    tmp_path,  # temporary directory owned by this test
+    disabled,  # whether to disable registration in the isolated Cocoa installation
+):
     """Source the actual new start/stop blocks in an isolated Cocoa tree."""
     theory = tmp_path / "cobaya/cobaya/theories"
     theory.mkdir(parents=True)
@@ -312,7 +369,11 @@ def test_cocoa_registration_and_cleanup(tmp_path, disabled):
     script += f"source {cleanup}\n"
     script += 'test -z "${IGNORE_BACCO_BISPECTRUM_CODE+x}"\n'
     result = subprocess.run(
-        args=["bash", "-c", script],
+        args=[
+            "bash",
+            "-c",
+            script,
+        ],
         capture_output=True,
         text=True,
     )

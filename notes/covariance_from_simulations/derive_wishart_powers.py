@@ -31,7 +31,10 @@ def pairings(items):
             yield [(first, items[j])] + paired
 
 
-def components(count, edges):
+def components(
+    count,  # number of vertices in the contraction graph
+    edges,  # pairs of vertices joined by a contraction
+):
     """Return the connected-component label of each vertex in a small graph.
 
     The same operation counts equal Gaussian-realization indices and
@@ -52,7 +55,10 @@ def components(count, edges):
     return [root(i) for i in range(count)]
 
 
-def moment(chain, traces):
+def moment(
+    chain,  # power of the untraced sample-covariance factor
+    traces,  # powers of the sample covariance inside the individual traces
+):
     """Expand E[S**chain times the specified traces] in powers of R.
 
     Here S = sum_a z_a z_a^T / nu, with independent Gaussian z_a of
@@ -103,22 +109,43 @@ def moment(chain, traces):
 # matrix dimension is two; the contractions are valid in any dimension.
 BASES = {
     2: [(2, ()), (1, (1,))],
-    3: [(3, ()), (2, (1,)), (1, (2,)), (1, (1, 1))],
+    3: [
+        (3, ()),
+        (2, (1,)),
+        (1, (2,)),
+        (1, (1, 1)),
+    ],
     4: [
-        (4, ()), (3, (1,)), (2, (2,)), (2, (1, 1)),
-        (1, (3,)), (1, (2, 1)), (1, (1, 1, 1)),
+        (4, ()),
+        (3, (1,)),
+        (2, (2,)),
+        (2, (1, 1)),
+        (1, (3,)),
+        (1, (2, 1)),
+        (1, (
+            1,
+            1,
+            1,
+        )),
     ],
 }
 
 
-def partitions(total, largest=None):
+def partitions(
+    total,  # total degree to distribute among the trace factors
+    largest=None,  # largest part allowed in this integer partition
+):
     """List trace powers in descending order, without repeated partitions."""
     if total == 0:
         yield ()
         return
     if largest is None:
         largest = total
-    for first in range(min(total, largest), 0, -1):
+    for first in range(
+        min(total, largest),
+        0,
+        -1,
+    ):
         for rest in partitions(total - first, first):
             yield (first,) + rest
 
@@ -126,7 +153,11 @@ def partitions(total, largest=None):
 for degree in (5, 6):
     BASES[degree] = [
         (power, traces)
-        for power in range(degree, 0, -1)
+        for power in range(
+            degree,
+            0,
+            -1,
+        )
         for traces in partitions(degree - power)
     ]
 
@@ -156,14 +187,31 @@ def verify(max_degree=4):
         for j in range(degree):
             scalar /= nu + 2 * j
         assert sp.cancel(sum(coefficients) - scalar) == 0
-        print("DEGREE", degree, "exact matrix and scalar identities passed")
+        print(
+            "DEGREE",
+            degree,
+            "exact matrix and scalar identities passed",
+        )
         for term, coefficient in zip(basis, coefficients):
-            print(" ", term, coefficient)
+            print(
+                " ",
+                term,
+                coefficient,
+            )
 
 
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--max-degree", type=int, choices=[4, 5, 6], default=4)
+    parser.add_argument(
+        "--max-degree",
+        type=int,
+        choices=[
+            4,
+            5,
+            6,
+        ],
+        default=4,
+    )
     arguments = parser.parse_args()
     verify(max_degree=arguments.max_degree)

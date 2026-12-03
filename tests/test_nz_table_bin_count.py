@@ -47,19 +47,49 @@ print("read", reader(0.5, 0), flush=True)
 # For each sample: the exported C reader of the stored table, the function
 # that declares the bin count, and the function that installs the table.
 SAMPLES = {
-    "source": ("zdistr_histo_n", "init_source_sample_size", "set_source_sample"),
-    "lens": ("pf_histo_n", "init_lens_sample_size", "set_lens_sample"),
+    "source": (
+        "zdistr_histo_n",
+        "init_source_sample_size",
+        "set_source_sample",
+    ),
+    "lens": (
+        "pf_histo_n",
+        "init_lens_sample_size",
+        "set_lens_sample",
+    ),
 }
 
 
 @pytest.mark.parametrize("sample", ["source", "lens"])
 @pytest.mark.parametrize("later", [2, 4])
-def test_reader_refuses_a_declared_count_without_its_table(sample, later):
+def test_reader_refuses_a_declared_count_without_its_table(
+    sample,  # sample type selecting the reader and corresponding bin-count setter
+    later,  # source or lens bin count declared after table installation
+):
     """A 3-bin table read after declaring another count is refused."""
-    reader, size, install = SAMPLES[sample]
-    program = PROGRAM.format(reader=reader, size=size, install=install, later=later)
-    result = subprocess.run(args=[sys.executable, "-B", "-c", program],
-                            capture_output=True, text=True, check=False, timeout=120)
+    (
+        reader,
+        size,
+        install,
+    ) = SAMPLES[sample]
+    program = PROGRAM.format(
+        reader=reader,
+        size=size,
+        install=install,
+        later=later,
+    )
+    result = subprocess.run(
+        args=[
+            sys.executable,
+            "-B",
+            "-c",
+            program,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
     output = result.stdout + result.stderr
     assert "matched" in output, output
     assert 0 != result.returncode, output
