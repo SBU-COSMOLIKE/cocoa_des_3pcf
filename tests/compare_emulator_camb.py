@@ -9,7 +9,7 @@ Run from activated Cocoa (one project at a time):
 MPI assigns independent parameter points or Fisher columns to each rank;
 OpenMP accelerates each rank's model evaluations. Keep BLAS at one thread.
 
-The shared Cocoa routine run_matter_emulator_prior_check (cocoa_testing.py
+The shared Cocoa routine run_matter_emulator_prior_check (cocoa_testing/
 in cosmolike_core) replays the saved broad and focused parameter tables
 with one massive neutrino at 0.06 eV. Each point is evaluated twice: with
 CAMB's matter power and with the emulator's. Both routes use the same
