@@ -50,7 +50,7 @@ def test_observables_hold_the_joint_vector_and_follow_parameters():
     np.testing.assert_array_equal(np.unique(tables), np.unique(values[is_xi]))
     np.testing.assert_array_equal(np.unique(map3), np.unique(values[~is_xi]))
     assert map3.size == np.count_nonzero(~is_xi)
-    assert theta.size > 0 and np.all(np.diff(theta) > 0.0)
+    assert 0 < theta.size and np.all(0.0 < np.diff(theta))
     assert radii.size * triplets.shape[0] == map3.size
 
     # A different amplitude 10^9 A_s reaches every Map3 entry.

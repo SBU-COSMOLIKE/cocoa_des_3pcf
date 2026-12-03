@@ -55,7 +55,7 @@ def assert_legend_clear(
     box = legend.get_window_extent()
     for line in ax.get_lines():
         points = line.get_xydata()
-        if points.size == 0:
+        if 0 == points.size:
             continue
         pixels = ax.transData.transform(points)
         inside = ((pixels[:, 0] >= box.x0) & (pixels[:, 0] <= box.x1)
@@ -126,7 +126,7 @@ ax.set_ylabel(data['ylabel'])
 top = float(values.max())
 bottom = min(0.0, float(values.min()))
 pad = 0.1 * (top - bottom)
-ax.set_ylim(bottom - (pad if bottom < 0.0 else 0.0), top + pad)
+ax.set_ylim(bottom - (pad if 0.0 > bottom else 0.0), top + pad)
 legend = ax.legend(
     frameon=False,
     fontsize=11,

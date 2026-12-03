@@ -147,7 +147,7 @@ def test_xi_alone_never_constrains_better_than_the_joint_vector():
     errors, statuses = marginalized_errors(comparison=comparison, names=names)
     assert statuses == {"two_point": "resolved", "joint": "resolved"}, statuses
     ratios = errors["sigma_ratio_two_point_over_joint"]
-    assert np.all(ratios >= 1.0), f"sigma ratios {ratios}"
+    assert np.all(1.0 <= ratios), f"sigma ratios {ratios}"
 
 
 def test_precision_input_gives_the_covariance_input_information():
@@ -207,7 +207,7 @@ def test_rank_failure_is_reported_separately_for_each_experiment():
         comparison=comparison,
         names=["first", "second"],
     )
-    assert statuses["joint"] == "resolved"
+    assert "resolved" == statuses["joint"]
     assert "Unconstrained" in statuses["two_point"]
     assert "sigma_two_point" not in arrays
     assert "sigma_ratio_two_point_over_joint" not in arrays
@@ -306,7 +306,7 @@ def test_supplied_precision_refuses_a_simulation_count(function):
     ) = interleaved_example()
     precision = np.linalg.inv(covariance)
     with pytest.raises(ValueError, match="supplied precision"):
-        if function == "fisher_matrix":
+        if "fisher_matrix" == function:
             fisher_matrix(
                 derivatives=derivative,
                 names=names,

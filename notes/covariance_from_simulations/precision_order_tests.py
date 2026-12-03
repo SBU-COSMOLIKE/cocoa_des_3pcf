@@ -104,7 +104,7 @@ def distinct_orders(vectors):
     unbiased for each truncated target under independent identical sampling
     and a reference fixed independently of these vectors. It need not be PD.
     """
-    assert vectors.shape[1] >= 12 and vectors.shape[1] % 2 == 0
+    assert 12 <= vectors.shape[1] and 0 == vectors.shape[1] % 2
     identity = np.eye(vectors.shape[-1])
     difference = (vectors[:, 0::2] - vectors[:, 1::2]) / np.sqrt(2.)
     shape = (
@@ -169,7 +169,7 @@ def summarize(
     exact_rms = np.sqrt(np.mean(np.sum((estimates-exact)**2,
                                       axis=(-2, -1)), axis=1))
     exact_rms /= np.linalg.norm(exact)
-    nonpositive = np.mean(np.linalg.eigvalsh(estimates)[..., 0] <= 0., axis=1)
+    nonpositive = np.mean(0. >= np.linalg.eigvalsh(estimates)[..., 0], axis=1)
     maximum_z = np.max(np.abs(mean-truth)/se, axis=(-2, -1))
     return np.column_stack(
         [
@@ -201,7 +201,7 @@ def main():
         .5,
     )):
         rng = np.random.default_rng(seed=4815)
-        if case == 0:
+        if 0 == case:
             factor = np.linalg.cholesky(covariance)
         else:
             variance = np.expm1(sigma*sigma)
@@ -260,5 +260,5 @@ def main():
     )
 
 
-if __name__ == '__main__':
+if '__main__' == __name__:
     main()

@@ -166,7 +166,7 @@ class CoordinatorComm:
             return
         worker_comm = WorkerComm(task=task)
         self.worker(worker_comm)
-        assert len(worker_comm.sent) == 1, worker_comm.sent
+        assert 1 == len(worker_comm.sent), worker_comm.sent
         self.result = worker_comm.sent[0]
 
     def Iprobe(self, source):
@@ -323,7 +323,7 @@ def test_manifest_records_one_generation_worker(
 ):
     """ensemble.yaml records exactly one generation worker for both sizes."""
     workers = journals[size]["metadata"]["generation_workers"]
-    assert workers == 1, workers
+    assert 1 == workers, workers
 
 
 def test_one_and_two_rank_journals_are_identical(journals):

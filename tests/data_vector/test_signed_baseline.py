@@ -111,7 +111,7 @@ def prepare_grid(
     settings,  # numerical settings used to prepare this calculation
 ):
     """Exercise both owning adapters without copying any prepared values."""
-    if adapter == "notebook":
+    if "notebook" == adapter:
         return model.projection_grid_notebook(
             bins=BINS,
             parameters=ia,
@@ -131,7 +131,7 @@ def projected(
     component,  # bispectrum or projected component to query
 ):
     """The notebook adapter also receives a non-C-contiguous triangle array."""
-    if adapter == "notebook":
+    if "notebook" == adapter:
         return grid.projected_notebook(
             sides=np.asfortranarray(sides),
             component=component,
@@ -229,8 +229,8 @@ def test_signed_baseline_negative_and_zero_crossing(
         sides=sides,
         amplitude=5.0,
     )
-    assert np.all(gravity > 0.0), "The positive GGG error scale was not reached"
-    assert np.all(strong < 0.0), "The controlled source model did not reach B_NLA<0"
+    assert np.all(0.0 < gravity), "The positive GGG error scale was not reached"
+    assert np.all(0.0 > strong), "The controlled source model did not reach B_NLA<0"
     def scaled_baseline(amplitude):
         """Express the direct signed projection in positive GGG units."""
         value = direct(
@@ -251,16 +251,16 @@ def test_signed_baseline_negative_and_zero_crossing(
         zero / 4.0,
         (5.0 - zero) / 4.0,
     )
-    assert direct(
+    assert 0.0 < direct(
         model=model,
         sides=sides[:1],
         amplitude=zero - delta,
-    )[0] > 0.0
-    assert direct(
+    )[0]
+    assert 0.0 > direct(
         model=model,
         sides=sides[:1],
         amplitude=zero + delta,
-    )[0] < 0.0
+    )[0]
     for amplitude in (
         5.0,
         zero - delta,
@@ -347,7 +347,7 @@ def test_signed_baseline_refinement_away_from_knots(
         sides=sides,
         amplitude=0.0,
     )
-    assert np.all(expected < 0.0)
+    assert np.all(0.0 > expected)
     errors = []
     for count in (7, 13):
         settings = grid_settings(reference_mode=0)

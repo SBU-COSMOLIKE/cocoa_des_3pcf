@@ -296,7 +296,7 @@ def main(argv=None):
         name,
     ) = load_configuration(args.configuration)
     configuration = yaml_dump(info)
-    if args.mode == "total":
+    if "total" == args.mode:
         check_same_configuration(configuration=configuration, output=output)
     (output / (args.mode + "_configuration.yaml")).write_text(configuration)
     print(f"Effective CAMB settings: {camb_settings}", flush=True)
@@ -316,7 +316,7 @@ def main(argv=None):
 
     # The configuration saved above is the example's; only the likelihood
     # class given to Cobaya differs between the two modes.
-    substitute = ExactColdPower if args.mode == "exact" else TotalColdPower
+    substitute = ExactColdPower if "exact" == args.mode else TotalColdPower
     info["likelihood"][name] = dict(info["likelihood"][name] or {}, external=substitute)
     model = get_model(info)
     likelihood = model.likelihood[name]
@@ -338,7 +338,7 @@ def main(argv=None):
         )
     np.save(output / (args.mode + "_vectors.npy"), vectors)
     np.save(output / (args.mode + "_full_vectors.npy"), full_vectors)
-    if args.mode == "exact":
+    if "exact" == args.mode:
         np.save(output / "precision.npy", precision)
     else:
         np.testing.assert_array_equal(precision, np.load(output / "precision.npy"))
@@ -366,5 +366,5 @@ def main(argv=None):
     model.close()
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     main()

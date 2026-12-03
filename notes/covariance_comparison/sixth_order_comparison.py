@@ -47,7 +47,7 @@ def main():
         4,
         6,
     ), polynomials):
-        assert np.linalg.eigvalsh(polynomial)[0] > 0.
+        assert 0. < np.linalg.eigvalsh(polynomial)[0]
         precision = inverse.T @ polynomial @ inverse
         corrected = np.linalg.solve(a=precision, b=np.eye(16))
         corrected_scale = np.sqrt(np.diag(corrected))
@@ -81,5 +81,5 @@ def main():
     )
 
 
-if __name__ == '__main__':
+if '__main__' == __name__:
     main()

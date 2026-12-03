@@ -126,19 +126,19 @@ def test_notebook_clipping_accounting_and_input_preservation():
 def test_notebook_refuses_invalid_source_inputs(problem):
     """Clipping must not conceal invalid coordinates or unusable curves."""
     state = toy_inputs()
-    if problem == "nonfinite_z":
+    if "nonfinite_z" == problem:
         state["redshift"][1] = np.inf
-    elif problem == "negative_z":
+    elif "negative_z" == problem:
         state["redshift"][0] = -0.1
-    elif problem == "repeated_z":
+    elif "repeated_z" == problem:
         state["redshift"][1] = 0.0
-    elif problem == "reversed_z":
+    elif "reversed_z" == problem:
         state["redshift"] = state["redshift"][::-1]
-    elif problem == "nonfinite_density":
+    elif "nonfinite_density" == problem:
         state["densities"][0, 1] = np.nan
-    elif problem == "zero_area":
+    elif "zero_area" == problem:
         state["densities"][:] = 0.0
-    elif problem == "negative_area":
+    elif "negative_area" == problem:
         state["densities"][:] = -1.0
     else:
         state["densities"] = np.zeros(shape=(1, 3))
@@ -157,5 +157,5 @@ def test_notebook_reproduces_bundled_source_samples():
     original = state["source_path"].read_bytes()
     run_cell(identity="source-normalize", namespace=state)
     run_cell(identity="source-verify", namespace=state)
-    assert np.count_nonzero(state["densities"][0] < 0.0) == 12
+    assert 12 == np.count_nonzero(0.0 > state["densities"][0])
     assert state["source_path"].read_bytes() == original

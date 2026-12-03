@@ -211,7 +211,7 @@ class MetalScalarSHT:
             )
             a = np.sqrt((ell**2-order**2)/(4*ell**2-1))
             previous = np.zeros_like(a)
-            valid = ell > 1
+            valid = 1 < ell
             previous[valid] = np.sqrt(
                 ((ell[valid]-1)**2-order**2)
                                      /(4*(ell[valid]-1)**2-1),
@@ -544,7 +544,7 @@ class MetalScalarSHT:
         norm = mx.sum(weight*mx.abs(rhs)**2)
         square = norm
         mx.eval(norm)
-        if float(norm.item()) == 0:
+        if 0 == float(norm.item()):
             return solution, {'iterations': 0, 'normal_residual': 0.}
         # Matrix-free CG: action is H*p with H=area*S^dagger*S. No dense
         # normal matrix is stored. Each iteration needs a full forward and

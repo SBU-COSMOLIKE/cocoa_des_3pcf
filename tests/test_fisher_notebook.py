@@ -71,8 +71,8 @@ def test_numbered_covariance_keeps_all_rows_and_the_cross_block(number):
     info = yaml_load_file(str(PROJECT / f"EXAMPLE_EVALUATE{number}.yaml"))
     dataset = info["likelihood"]["des_3pcf.joint_shear"]["data_file"]
     inputs = IniFile(str(PROJECT / "data" / dataset))
-    assert inputs.string("mask_file") == ""
-    assert inputs.string("compression_file") == ""
+    assert "" == inputs.string("mask_file")
+    assert "" == inputs.string("compression_file")
 
     # Step 2: the rows its geometry keys define: 200 xi+, 200 xi-, 80 Map3.
     radii = [float(value) for value in inputs.string("map3_radii_arcmin").split()]
@@ -100,10 +100,10 @@ def test_numbered_covariance_keeps_all_rows_and_the_cross_block(number):
 
     # Step 3: the ASCII covariance covers all 480 rows, cross block included.
     covariance = read_covariance(path=inputs.relativeFileName("cov_file"), size=480)
-    assert np.any(covariance[:400, 400:] != 0.0), "the xi-Map3 cross block is zero"
+    assert np.any(0.0 != covariance[:400, 400:]), "the xi-Map3 cross block is zero"
     # These Gaussian widths are read by the numbered likelihood; their
     # truncation bounds are not extra Gaussian Fisher information.
-    assert info["params"]["DES_DZ_S3"]["prior"]["scale"] == 0.011
+    assert 0.011 == info["params"]["DES_DZ_S3"]["prior"]["scale"]
 
 
 def test_native_ia_signs_power_choices_and_restoration(compiled):

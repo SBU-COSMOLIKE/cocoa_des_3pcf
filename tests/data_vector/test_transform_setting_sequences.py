@@ -72,7 +72,7 @@ def adapter_array(
     adapter,  # public interface to exercise (production or notebook)
 ):
     """Borrow C-order arrays in production and test copies in notebooks."""
-    if adapter == "notebook":
+    if "notebook" == adapter:
         return u.notebook_view(values=values)
     return np.ascontiguousarray(values)
 
@@ -210,7 +210,7 @@ def plan_snapshot(
         gr=adapter_array(values=gamma_real + 0.13, adapter=adapter),
         gi=adapter_array(values=gamma_imag - 0.07, adapter=adapter),
     )
-    if settings["projection"] != "X":
+    if "X" != settings["projection"]:
         result["combined"] = plan.aperture_from_multipoles(
             b_l=multipoles,
             weights_real=np.ascontiguousarray(real_weight),
@@ -379,12 +379,12 @@ def aperture_snapshot(
         "filters",
     ):
         arguments[name] *= 1.0e-3
-    if case == "aperture_values":
+    if "aperture_values" == case:
         arguments["d2"] *= 1.07
         arguments["d3"] *= 0.93
         arguments["phi"] += 0.08
         arguments["filters"][:, 1] *= 1.1
-    elif case == "aperture_widths":
+    elif "aperture_widths" == case:
         arguments["dlnd"] = 0.18
         arguments["dphi"] = 0.31
     wr, wi = weights(
@@ -483,7 +483,7 @@ def fresh_snapshot(
         check=False,
         timeout=30,
     )
-    assert process.returncode == 0, process.stdout + process.stderr
+    assert 0 == process.returncode, process.stdout + process.stderr
     assert "runtime error:" not in process.stderr
     with np.load(output, allow_pickle=False) as saved:
         return {name: saved[name].copy() for name in saved.files}
@@ -720,8 +720,8 @@ def write_fresh_snapshot(
     np.savez(file=output, **result)
 
 
-if __name__ == "__main__":
-    if len(sys.argv) != 5 or sys.argv[1] != "--snapshot":
+if "__main__" == __name__:
+    if 5 != len(sys.argv) or "--snapshot" != sys.argv[1]:
         raise SystemExit("Use --snapshot ADAPTER CASE OUTPUT.npz.")
     write_fresh_snapshot(
         adapter=sys.argv[2],

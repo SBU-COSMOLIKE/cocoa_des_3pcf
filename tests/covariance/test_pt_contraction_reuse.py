@@ -233,7 +233,7 @@ def test_selected_rows_keep_their_covariance(
             7,
         ],
     )
-    assert terms[2, 1, 1] != 0.0
+    assert 0.0 != terms[2, 1, 1]
     assert terms[2, 5, 5] != terms[2, 1, 1]
     for selected in selections:
         subset = select_rows(inputs=inputs, selected=selected)

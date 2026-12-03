@@ -67,9 +67,9 @@ def invalid_physics_input(case):
 
     compiled.set_omp_threads(nthreads=1)
     inputs = u.physical_inputs()
-    if case == "missing_baseline":
+    if "missing_baseline" == case:
         compiled.PhysicsModel(**inputs)
-    if case == "curved":
+    if "curved" == case:
         inputs["omega_de"] = 0.65
     model = reference_physics_model(factory=compiled.PhysicsModel, **inputs)
     sides = np.asarray([[
@@ -77,7 +77,7 @@ def invalid_physics_input(case):
         15.0,
         20.0,
     ]], dtype=np.float64)
-    if case == "underflow":
+    if "underflow" == case:
         sides[0] = [
             np.nextafter(0.0, 1.0),
             1.0e10,
@@ -88,7 +88,7 @@ def invalid_physics_input(case):
             redshifts=np.asarray([0.0]),
             component=1,
         )
-    elif case == "fractional":
+    elif "fractional" == case:
         model.projected_notebook(
             sides=sides, bins=np.asarray([
                 0.9,
@@ -96,7 +96,7 @@ def invalid_physics_input(case):
                 0.2,
             ])
         )
-    elif case == "wide_signed":
+    elif "wide_signed" == case:
         model.projected_notebook(
             sides=sides,
             bins=np.asarray([
@@ -105,7 +105,7 @@ def invalid_physics_input(case):
                 0,
             ], dtype=np.int64),
         )
-    elif case == "wide_unsigned":
+    elif "wide_unsigned" == case:
         model.projected_notebook(
             sides=sides,
             bins=np.asarray([
@@ -114,7 +114,7 @@ def invalid_physics_input(case):
                 0,
             ], dtype=np.uint64),
         )
-    elif case == "fractional_matrix":
+    elif "fractional_matrix" == case:
         model.projection_grids_notebook(
             bins=np.asarray([[
                 0.9,
@@ -163,7 +163,7 @@ def test_invalid_physics_is_refused(
         timeout=20,
     )
     message = result.stdout + result.stderr
-    assert result.returncode == 1, message
+    assert 1 == result.returncode, message
     assert expected in message
     assert "Traceback" not in message
     assert "runtime error:" not in message
@@ -184,7 +184,7 @@ def test_notebook_keeps_strided_int64_labels(compiled):
         1,
     ], dtype=np.int64)
     bins = original[::-1]
-    assert bins.strides[0] < 0
+    assert 0 > bins.strides[0]
     expected = model.projected(sides=sides, bins=bins.astype(np.int32))
     actual = model.projected_notebook(sides=sides, bins=bins)
     np.testing.assert_array_equal(actual, expected)
@@ -195,7 +195,7 @@ def test_notebook_keeps_strided_int64_labels(compiled):
     ]))
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", required=True)
     arguments = parser.parse_args()

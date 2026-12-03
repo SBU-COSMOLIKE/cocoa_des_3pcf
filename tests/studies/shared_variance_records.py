@@ -186,5 +186,5 @@ def main():
     print_normalization()
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     main()

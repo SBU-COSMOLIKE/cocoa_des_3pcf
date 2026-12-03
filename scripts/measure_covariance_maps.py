@@ -111,7 +111,7 @@ def main():
     output = output.resolve()
     if not output.is_relative_to((PROJECT / "chains").resolve()):
         raise ValueError("Generated measurements must stay in des_3pcf/chains/.")
-    if args.max_runs < 3:
+    if 3 > args.max_runs:
         raise ValueError("--max-runs must be at least three.")
     # Completed passes can append newly downloaded files without rereading
     # hundreds of GB. The small manifest identifies exactly what was measured.
@@ -150,10 +150,10 @@ def main():
         records = [
             row
             for row in records
-            if row[0] in selected_runs and row[1] == 0 and row[2] < 4
+            if row[0] in selected_runs and 0 == row[1] and 4 > row[2]
         ]
     indices = np.load(file=folder / "indices_512.npy", allow_pickle=False)
-    if indices.ndim != 1 or np.unique(indices).size != indices.size:
+    if 1 != indices.ndim or np.unique(indices).size != indices.size:
         raise ValueError("Pixel IDs must be a one-dimensional unique list.")
     start = time.monotonic()
     with threadpool_limits(limits=1, user_api="blas"):
@@ -213,7 +213,7 @@ def main():
                             f"{previous[path.name]}; measure into a fresh folder.",
                         )
                     continue
-                if time.time() - before.st_mtime < 120.:
+                if 120. > time.time() - before.st_mtime:
                     skipped.write(path.name + " recently modified\n")
                     deferred += 1
                     continue
@@ -261,12 +261,12 @@ def main():
                     continue
                 text = " ".join(f"{value:.17e}" for value in vector)
                 moments.write(f"{run} {cut} {draw} " + text + "\n")
-                if cut == 0 and draw == 0:
+                if 0 == cut and 0 == draw:
                     text = " ".join(f"{value:.17e}" for value in aperture.ravel())
                     primary.write(f"{run} " + text + "\n")
                 inputs.write(f"{path.name} {before.st_size} {before.st_mtime_ns}\n")
                 accepted += 1
-                if accepted % 100 == 0:
+                if 0 == accepted % 100:
                     moments.flush()
                     print(f"Measured {accepted}/{len(records)} files", flush=True)
     elapsed = time.monotonic() - start
@@ -288,5 +288,5 @@ def main():
     print(output, flush=True)
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     main()

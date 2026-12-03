@@ -92,7 +92,7 @@ def test_unused_source_triplet_preserves_projected_values(
         0,
     ]], dtype=np.int32)
     prepare = lane_model.projection_grids
-    if adapter == "notebook":
+    if "notebook" == adapter:
         prepare = lane_model.projection_grids_notebook
     alone = prepare(
         bins=bins[:1].copy(),
@@ -116,7 +116,7 @@ def test_unused_source_triplet_preserves_projected_values(
     ))
     expected = alone[0].projected(sides=triangles, component=component)
     actual = paired[0].projected(sides=triangles, component=component)
-    assert np.any(expected != 0.0)
+    assert np.any(0.0 != expected)
     u.assert_bits(
         actual=actual,
         expected=expected,
@@ -131,7 +131,7 @@ def test_extra_legendre_order_preserves_direct_multipoles(
 ):
     """Lmax changes output count, while nmu fixes the same angular quadrature."""
     evaluate = lane_model.multipoles
-    if adapter == "notebook":
+    if "notebook" == adapter:
         evaluate = lane_model.multipoles_notebook
     arguments = {
         "ell": np.array([
@@ -154,7 +154,7 @@ def test_extra_legendre_order_preserves_direct_multipoles(
     }
     three = evaluate(**arguments, lmax=2)
     four = evaluate(**arguments, lmax=3)
-    assert np.any(three != 0.0)
+    assert np.any(0.0 != three)
     u.assert_bits(
         actual=four[:3],
         expected=three,
@@ -186,11 +186,11 @@ def test_unused_ell_preserves_nla_power(
     ])
     model = reference_physics_model(factory=compiled.PhysicsModel, **inputs)
     evaluate = model.nla_power
-    if adapter == "notebook":
+    if "notebook" == adapter:
         evaluate = model.nla_power_notebook
     ell = np.array([83.0, 167.0])
     count = 1
-    if query == "three_to_four":
+    if "three_to_four" == query:
         ell = np.array([
             83.0,
             167.0,
@@ -198,7 +198,7 @@ def test_unused_ell_preserves_nla_power(
             653.0,
         ])
         count = 3
-    elif query == "mixed_extrapolation":
+    elif "mixed_extrapolation" == query:
         ell = np.array([83.0, 1.0e12])
     arguments = {
         "bins": np.array([0, 1], dtype=np.int32),
@@ -207,7 +207,7 @@ def test_unused_ell_preserves_nla_power(
     alone = evaluate(ell=ell[:count].copy(), **arguments)
     extended = evaluate(ell=ell.copy(), **arguments)
     assert np.all(np.isfinite(extended))
-    assert np.any(alone != 0.0)
+    assert np.any(0.0 != alone)
     u.assert_bits(
         actual=extended[:count],
         expected=alone,
@@ -222,7 +222,7 @@ def test_unused_aperture_filter_preserves_full_integral(
 ):
     """One extra radius triple changes lanes but no Fourier integration node."""
     evaluate = lane_model.aperture_full
-    if adapter == "notebook":
+    if "notebook" == adapter:
         evaluate = lane_model.aperture_full_notebook
     ell = np.array([
         83.0,
@@ -265,7 +265,7 @@ def test_unused_aperture_filter_preserves_full_integral(
     }
     alone = evaluate(filters=filters[:1].copy(), **arguments)
     extended = evaluate(filters=filters.copy(), **arguments)
-    assert np.any(alone != 0.0)
+    assert np.any(0.0 != alone)
     u.assert_bits(
         actual=extended[:1],
         expected=alone,

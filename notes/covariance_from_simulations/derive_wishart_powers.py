@@ -136,7 +136,7 @@ def partitions(
     largest=None,  # largest part allowed in this integer partition
 ):
     """List trace powers in descending order, without repeated partitions."""
-    if total == 0:
+    if 0 == total:
         yield ()
         return
     if largest is None:
@@ -180,13 +180,13 @@ def verify(max_degree=4):
         coefficients = [sp.factor(value) for value in coefficients]
         target = sp.eye(len(basis))[:, 0]
         residual = matrix * sp.Matrix(coefficients) - target
-        assert all(sp.cancel(value) == 0 for value in residual)
+        assert all(0 == sp.cancel(value) for value in residual)
         # In one dimension every basis term is the same scalar power.
         # The coefficients must reduce to the chi-square moment correction.
         scalar = nu**degree
         for j in range(degree):
             scalar /= nu + 2 * j
-        assert sp.cancel(sum(coefficients) - scalar) == 0
+        assert 0 == sp.cancel(sum(coefficients) - scalar)
         print(
             "DEGREE",
             degree,
@@ -200,7 +200,7 @@ def verify(max_degree=4):
             )
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(

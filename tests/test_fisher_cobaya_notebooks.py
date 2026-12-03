@@ -193,7 +193,7 @@ def test_notebook_prediction_and_absolute_derivatives(filename):
         for node in ast.parse(source=cell).body:
             if isinstance(node, ast.FunctionDef) and node.name in ("get_dv", "get_s8"):
                 functions.append(node)
-    assert [node.name for node in functions].count("get_dv") == 1
+    assert 1 == [node.name for node in functions].count("get_dv")
     definition = ast.Module(body=functions, type_ignores=[])
     exec(compile(
         definition,
@@ -279,7 +279,7 @@ def test_notebook_prediction_and_absolute_derivatives(filename):
     )
     assert noise["eps"] == steps["DES_A1_1"]
     np.testing.assert_allclose(actual=noise["ddv"], desired=expected[:, 0])
-    assert noise["sigma"] < 1.0e-14
+    assert 1.0e-14 > noise["sigma"]
 
 
 def test_joint_information_and_prior_are_counted_once():

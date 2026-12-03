@@ -164,7 +164,7 @@ def decimal_alignment(
             helicity,  # helicity of the selected shape leg
         ):
             value = vertices[cyclic][helicity]
-            if helicity == 0:
+            if 0 == helicity:
                 value += root_two_thirds * linear * (
                     tree[(cyclic + 1) % 3] + tree[(cyclic + 2) % 3]
                 )
@@ -177,9 +177,9 @@ def decimal_alignment(
         ):
             second = Decimal(0)
             third = Decimal(0)
-            if second_helicity == 0:
+            if 0 == second_helicity:
                 second = root_two_thirds
-            if third_helicity == 0:
+            if 0 == third_helicity:
                 third = root_two_thirds
             value = second * linear * vertices[cyclic][third_helicity]
             value += second * third * linear**2 * tree[(cyclic + 1) % 3]
@@ -200,7 +200,7 @@ def decimal_alignment(
                 second_helicity,
                 third_helicity,
             ):
-                if helicity == 0:
+                if 0 == helicity:
                     factors.append(root_two_thirds)
                 else:
                     factors.append(Decimal(0))
@@ -411,7 +411,7 @@ def test_squeezed_bihalofit_effective_power_sum(squeezed_model):
     redshift = np.asarray(record["redshifts"], dtype=np.float64)
     expected = np.asarray(record["high_precision_bh3"], dtype=np.float64)
     ordinary = np.asarray(record["ordinary_source_bh3"], dtype=np.float64)
-    assert np.max(np.abs(ordinary / expected - 1.0)) > 0.1
+    assert 0.1 < np.max(np.abs(ordinary / expected - 1.0))
     theory = reference_bihalofit(inputs=u.physical_inputs())
     actual = theory.evaluate(
         k1=sides[:, 0],

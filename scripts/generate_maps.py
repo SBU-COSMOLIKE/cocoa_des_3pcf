@@ -243,7 +243,7 @@ def aperture_weights(
                 x = angles / radius
                 weight = pixel_area * x**2 * np.exp(-0.5 * x**2)
                 weight /= 4. * np.pi * radius**2
-                weight[x > 4.] = 0.
+                weight[4. < x] = 0.
                 # Integral of x^3 exp(-x^2/2)/2 from zero to four: the
                 # weight of the filter truncated at 4R, 1 - 9 exp(-8) = 0.99698.
                 truncated_weight = 1. - 9. * np.exp(-8.)
@@ -251,7 +251,7 @@ def aperture_weights(
                     covered = False
             if covered:
                 enclosed.append(index)
-    if len(enclosed) < 64:
+    if 64 > len(enclosed):
         raise ValueError("Fewer than 64 enclosed centers; inspect the footprint.")
     positions = np.linspace(
         0,
@@ -293,7 +293,7 @@ def aperture_weights(
         east_projection = east @ xyz[center]
         north_projection = north @ xyz[center]
         tangent_length2 = east_projection**2 + north_projection**2
-        not_center = angle > 1.e-7
+        not_center = 1.e-7 < angle
         cos2 = np.zeros(shape=len(neighbors))
         sin2 = np.zeros(shape=len(neighbors))
         cos2[not_center] = (east_projection[not_center]**2
@@ -311,10 +311,10 @@ def aperture_weights(
             x = angle / radius
             weight = pixel_area * x**2 * np.exp(-0.5 * x**2)
             weight /= 4. * np.pi * radius**2
-            weight[x > 4.] = 0.
+            weight[4. < x] = 0.
             weight[~not_center] = 0.
             geometry[center_number, 3 + radius_index] = np.sum(a=weight)
-            used = weight > 0.
+            used = 0. < weight
             count = np.count_nonzero(a=used)
             # [row] * count is a Python list holding this sparse-matrix row
             # number once per retained pixel: each retained pixel of this
@@ -347,7 +347,7 @@ def setup(
     the old mask boundary; it does not supply a finer measured DES mask.
     Refining pixels does not extend the supplied harmonic spectrum.
     """
-    if (index_nside < 1 or nside < index_nside or nside % index_nside
+    if (1 > index_nside or nside < index_nside or nside % index_nside
             or nside & (nside-1) or index_nside & (index_nside-1)
             or not 1 <= lmax < 3*nside):
         raise ValueError('Use power-of-two NSIDE refinement and lmax < 3*NSIDE.')
@@ -366,7 +366,7 @@ def setup(
     # harmonics: -sqrt((l + 2)(l - 1)/(l (l + 1))), zero for l < 2, where a
     # spin-2 field has no modes.
     factor = np.zeros(len(ell))
-    valid = ell >= 2
+    valid = 2 <= ell
     factor[valid] = -np.sqrt(
         (ell[valid]+2.)*(ell[valid]-1.) /
                             (ell[valid]*(ell[valid]+1.)),
@@ -477,7 +477,7 @@ def measure_fit_inputs(
             )
             modes.append(result)
             inverse_factor = np.zeros_like(factor)
-            inverse_factor[ell >= 2] = 1./factor[ell >= 2]
+            inverse_factor[2 <= ell] = 1./factor[2 <= ell]
             # The same smoothing and mask must be applied to generated maps
             # when testing this reconstructed distribution.
             smooth = np.exp(-ell*(ell+1)*np.deg2rad(10./60.)**2/2.)
@@ -712,11 +712,11 @@ def fit_point_transform(
     )
     chosen = result.x
     family = 'five-parameter'
-    if np.min(transform_slope_sign(np.linspace(
+    if -1.e-8 > np.min(transform_slope_sign(np.linspace(
         -40.,
         40.,
         4001,
-    ), chosen)) < -1.e-8:
+    ), chosen)):
         # The same paper also gives a four-parameter family with b = 0.
         # Its logarithmic derivative interpolates between positive a1
         # and a2, making it monotone for every real Gaussian input.
@@ -908,7 +908,7 @@ def gaussian_spectra(
         (2*np.arange(lmax+1)+1)/(4*np.pi),
         cl,
     )
-    if np.any(variance <= 0.):
+    if np.any(0. >= variance):
         raise ValueError('The initial signal fit has a nonpositive variance.')
     # Orthonormal Hermite coefficients convert a correlated Gaussian
     # expectation into sum_n a_in*a_jn*rho**n. This avoids reevaluating a
@@ -926,11 +926,11 @@ def gaussian_spectra(
         hermite[degree+1] = (nodes*hermite[degree]-previous_term)/np.sqrt(degree+1)
     coefficients = []
     for values in parameters:
-        if np.min(transform_slope_sign(np.linspace(
+        if -1.e-8 > np.min(transform_slope_sign(np.linspace(
             -40.,
             40.,
             4001,
-        ), values)) < -1.e-8:
+        ), values)):
             raise ValueError('Nonmonotone transformation: refit before generating maps.')
         field = normalized_transform(
             nodes,
@@ -960,7 +960,7 @@ def gaussian_spectra(
             series = coefficients[i]*coefficients[j]
             series[0] = 0.
             relation = np.polynomial.polynomial.polyval(rho, series)
-            if np.any(np.diff(relation) <= 0.):
+            if np.any(0. >= np.diff(relation)):
                 raise ValueError(
                     'The fitted point-transform correlation is not monotone.',
                 )
@@ -1180,7 +1180,7 @@ def generate(args):
     )
 
 
-if __name__ == '__main__':
+if '__main__' == __name__:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         'operation',
@@ -1234,7 +1234,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if not 1 <= args.workers <= 8:
         parser.error('Use one to eight workers; BLAS remains one.')
-    if args.operation == 'fit':
+    if 'fit' == args.operation:
         fit(args)
     else:
         generate(args)

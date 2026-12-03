@@ -118,16 +118,16 @@ def numpy_two_bessel(
             - loggamma((order + 2.5 - exponent) / 2)
             - 1j * frequency * phase_origin,
         )
-        if dlnt > 0:
+        if 0 < dlnt:
             slope = 2.5 - exponent
             kernel *= np.expm1(slope * dlnt) / slope
             kernel /= np.expm1(2 * dlnt) / 2
         if window:
             cutoff = int(window_width * size / 2)
             taper = np.ones(modes.size)
-            if cutoff > 0:
+            if 0 < cutoff:
                 selected = np.abs(modes) > size // 2 - cutoff
-                if cutoff == 1:
+                if 1 == cutoff:
                     taper[selected] = 0
                 else:
                     position = (size // 2 - np.abs(modes[selected]))
@@ -316,8 +316,8 @@ def test_high_order_mellin_recurrence(
     reference = numpy_two_bessel(**arguments)
     actual = compiled.production.two_bessel(**arguments)
     scale = np.max(np.abs(reference))
-    assert scale > 0
-    assert np.max(np.abs(actual - reference)) / scale < 2.0e-11
+    assert 0 < scale
+    assert 2.0e-11 > np.max(np.abs(actual - reference)) / scale
 
 
 def finite_natural_reference(
@@ -380,18 +380,18 @@ def finite_natural_reference(
                 order1=abs(first_order),
                 order2=abs(second_order),
             )
-            if first_order < 0:
+            if 0 > first_order:
                 values *= (-1.0) ** first_order
-            if second_order < 0:
+            if 0 > second_order:
                 values *= (-1.0) ** second_order
             values = values[np.ix_(indices, indices)] / (2 * np.pi) ** 3
-            if component == 0:
+            if 0 == component:
                 modes[0, :, :, mode + mmax] = values
                 modes[0, :, :, -mode + mmax] = values.T
-            elif component == 1:
+            elif 1 == component:
                 modes[1, :, :, mode + mmax] = values.T
                 modes[1, :, :, -mode + mmax] = values
-            elif component == 2:
+            elif 2 == component:
                 modes[2, :, :, mode + mmax] = values
                 modes[3, :, :, -mode + mmax] = values.T
             else:
@@ -684,7 +684,7 @@ def test_geometry_is_owned_and_symmetric_shortcut_agrees(compiled):
     repeated = general.natural_components(b_l=symmetric)
     for part in range(2):
         np.testing.assert_array_equal(actual[part], repeated[part])
-    assert np.all(general.theta > 0)
+    assert np.all(0 < general.theta)
 
 
 def test_smooth_lengths_and_explicit_coupling_interpolation(compiled):

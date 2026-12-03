@@ -186,7 +186,7 @@ def test_reference_variance_retains_inputs_outputs_and_exact_keys():
     ) = engine.prepare(tables=tables)
     np.testing.assert_array_equal(same["rnl"], saved)
     assert same_multiplier == multiplier
-    assert clean["sampling"]["variance_nodes"] == 1000
+    assert 1000 == clean["sampling"]["variance_nodes"]
     changed = dict(tables)
     changed["sigma8"] += 0.02
     (
@@ -202,7 +202,7 @@ def test_reference_variance_retains_inputs_outputs_and_exact_keys():
     ) = engine.prepare(tables=tables)
     np.testing.assert_array_equal(restored["rnl"], saved)
     assert restored_multiplier == multiplier
-    assert original["rnl"][0] == 0.0
+    assert 0.0 == original["rnl"][0]
 
 
 def test_native_model_preserves_supplied_power_amplitude(compiled):
@@ -289,7 +289,7 @@ def test_snapshot_ownership_and_interleaved_owners(compiled):
         parameters=parameters,
     )
     assert restored is not original
-    assert clean_record["sampling"]["mass_nodes"] != 2
+    assert 2 != clean_record["sampling"]["mass_nodes"]
     np.testing.assert_array_equal(restored["rnl"], saved)
     request(
         engine=first,
@@ -401,7 +401,7 @@ def test_power_amplitude_and_growth_are_explicit(compiled):
         parameters=parameters,
         growth_mode="evolving",
     )
-    assert record["growth_mode"] == "evolving"
+    assert "evolving" == record["growth_mode"]
     assert different["rnl"][-1] != evolving["rnl"][-1]
 
 

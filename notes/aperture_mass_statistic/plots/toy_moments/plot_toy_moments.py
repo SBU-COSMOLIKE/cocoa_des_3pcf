@@ -57,7 +57,7 @@ def assert_legend_clear(
     box = legend.get_window_extent()
     for line in ax.get_lines():
         points = line.get_xydata()
-        if points.size == 0:
+        if 0 == points.size:
             continue
         pixels = ax.transData.transform(points)
         inside = ((pixels[:, 0] >= box.x0) & (pixels[:, 0] <= box.x1)

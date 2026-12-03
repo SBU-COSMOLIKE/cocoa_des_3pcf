@@ -239,7 +239,7 @@ def toy_posterior_covariance(parameters):
     # The posterior is symmetric about the best fit, so its covariance is
     # the normalized second moment of the offset from the best fit.
     integrated = np.empty((parameters, parameters))
-    if parameters == 1:
+    if 1 == parameters:
         integrated[0, 0] = line_moment(power=2) / line_moment(power=0)
     else:
         norm = plane_moment(power_u=0, power_v=0)
@@ -534,5 +534,5 @@ def test_factors_match_a_wishart_monte_carlo():
             f"alternative {alternative:8.4f}",
         )
         assert measured == pytest.approx(formula, rel=0.01), name
-        assert abs(measured / alternative - 1.0) > 0.03, (
+        assert 0.03 < abs(measured / alternative - 1.0), (
             f"{name}: the Monte Carlo cannot tell the formula from {alternative}")

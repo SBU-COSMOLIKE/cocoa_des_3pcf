@@ -185,7 +185,7 @@ def test_query_prescriptions_reuse_model(
         "ct_mode": 0,
         "suppress_only": 0,
     }
-    if changed == "power_mode":
+    if "power_mode" == changed:
         settings[changed] = 2
     else:
         settings[changed] = 1
@@ -195,7 +195,7 @@ def test_query_prescriptions_reuse_model(
     assert core.model_from_core() is first
     assert core.model_generation() == generation
     after = projected(model=first, parameters=current)
-    if changed == "suppress_only":
+    if "suppress_only" == changed:
         # This selector caps the legacy feedback transfer. With fb=0 it
         # has no physical contribution, so equality is the expected result.
         np.testing.assert_array_equal(after, before)
@@ -301,7 +301,7 @@ def test_physical_scalars_still_rebuild(
         "w0": -1.0,
         "wa": 0.0,
     }
-    if changed == "omega_m":
+    if "omega_m" == changed:
         core.set_cosmological_parameters(
             omega_matter=0.31,
             omega_baryon=0.05,
@@ -322,7 +322,7 @@ def test_physical_scalars_still_rebuild(
         first.matter(sides=MATTER_SIDES, redshifts=np.array(object=[0.4])),
         before,
     )
-    if changed == "omega_m":
+    if "omega_m" == changed:
         core.set_cosmological_parameters(
             omega_matter=0.3,
             omega_baryon=0.05,
@@ -383,13 +383,13 @@ def test_feedback_table_changes_still_rebuild(
     parameters = core.ia_parameters_from_core()
     before = projected(model=first, parameters=parameters)
     replacement = dict(response)
-    if changed == "boost":
+    if "boost" == changed:
         replacement[changed] = 3
-    elif changed == "clamp":
+    elif "clamp" == changed:
         replacement[changed] = 0
-    elif changed == "logu":
+    elif "logu" == changed:
         replacement[changed] = response[changed] * 1.01
-    elif changed == "v":
+    elif "v" == changed:
         replacement[changed] = response[changed] * 0.99
     else:
         replacement[changed] = response[changed] + 0.01
@@ -540,7 +540,7 @@ def alias_helper(
         "-O0",
         "-fPIC",
     ])
-    if sys.platform == "darwin":
+    if "darwin" == sys.platform:
         command.extend([
             "-dynamiclib",
             "-undefined",
@@ -638,9 +638,9 @@ def test_native_feedback_view_survives_new_boost(
         actual.size,
         actual.ctypes.data_as(pointer),
     )
-    assert status == 0, f"Native feedback resubmission failed with status {status}."
+    assert 0 == status, f"Native feedback resubmission failed with status {status}."
     np.testing.assert_array_equal(actual, expected)
-    assert core.ia_parameters_from_core()["feedback_amplitude"] == 0.3
+    assert 0.3 == core.ia_parameters_from_core()["feedback_amplitude"]
     # The helper consumed refresh to inspect the input. Reset before a
     # Python owner factory is used; NULL on a cache hit remains the contract.
     core.initial_setup()
@@ -673,7 +673,7 @@ def test_native_source_axis_survives_density_replacement(
         replacement.ctypes.data_as(pointer),
         actual.ctypes.data_as(pointer),
     )
-    assert status == 0, f"Native source resubmission failed with status {status}."
+    assert 0 == status, f"Native source resubmission failed with status {status}."
     np.testing.assert_array_equal(actual, expected)
     core.initial_setup()
 
@@ -695,7 +695,7 @@ def test_native_shorter_prefix_survives_replacement(
         field = los for integration nodes, or window for the pixel window.
     """
     core = u.install_state(compiled=compiled)
-    if field == "los":
+    if "los" == field:
         selector = 0
         values = u.physical_inputs()["los_z"]
     else:
@@ -714,7 +714,7 @@ def test_native_shorter_prefix_survives_replacement(
         actual.size,
         actual.ctypes.data_as(pointer),
     )
-    assert status == 0, f"Native prefix resubmission failed with status {status}."
+    assert 0 == status, f"Native prefix resubmission failed with status {status}."
     np.testing.assert_array_equal(actual, expected)
     core.initial_setup()
 

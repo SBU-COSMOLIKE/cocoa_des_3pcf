@@ -181,7 +181,7 @@ def main():
     cases = (("nla", "EXAMPLE_EVALUATE3.yaml"), ("tatt", "EXAMPLE_EVALUATE4.yaml"))
     for model, example in cases:
         case_steps = dict(steps)
-        if model == "tatt":
+        if "tatt" == model:
             case_steps.update(
                 DES_A2_1=0.02,
                 DES_A2_2=0.03,
@@ -298,5 +298,5 @@ def main():
             print(f"  sigma({name}) ratio {b / a:.6f}")
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     main()

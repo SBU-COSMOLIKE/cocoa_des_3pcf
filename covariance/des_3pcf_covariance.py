@@ -271,7 +271,7 @@ def check_point(
     for index in range(nbin):
         name = f"DES_M{index + 1}"
         value = parameters.get(name, 0.0)
-        if value != 0.0:
+        if 0.0 != value:
             raise ValueError(
                 f"{name} = {value} at the fiducial point; the analytic "
                 f"covariance requires every m_i = 0. Set {name}: 0 in "
@@ -286,7 +286,7 @@ def check_point(
             "explicitly so the covariance's neutrino treatment can be checked.",
         )
     mnu = parameters["mnu"]
-    if mnu > 0.0 and settings["neutrino_model"] == "massless":
+    if 0.0 < mnu and "massless" == settings["neutrino_model"]:
         raise ValueError(
             f"mnu = {mnu} eV with covariance.neutrino_model = massless; a "
             f"positive mass needs neutrino_model: "
@@ -415,8 +415,8 @@ def compute(
     # is settled. The xi rows use the same estimator in both and remain
     # available (compute_covariance.py --xi-only).
     # ------------------------------------------------------------------
-    map3_count = int(np.count_nonzero(rows.kind == "map3"))
-    if map3_count != 0:
+    map3_count = int(np.count_nonzero("map3" == rows.kind))
+    if 0 != map3_count:
         raise ValueError(
             f"{map3_count} Map3 rows requested; the likelihood's Map3 mean "
             f"uses the finite-SAS estimator, but the C covariance codes only "

@@ -114,9 +114,9 @@ def two_point_spectra(
     h = float(parameters["h"])
     omega_b = float(parameters["omega_b"])
     omega_nu = float(metadata.get("omega_nu_h2", 0.0))
-    if parameters.get("mnu", 0.0) > 0.0 and "omega_nu_h2" not in metadata:
+    if 0.0 < parameters.get("mnu", 0.0) and "omega_nu_h2" not in metadata:
         raise ValueError("Massive-neutrino tables require recorded omega_nu_h2.")
-    if omega_nu > 0.0 and "p_linear_cb" not in checked:
+    if 0.0 < omega_nu and "p_linear_cb" not in checked:
         raise ValueError(
             "Massive-neutrino core preparation requires linear P_cb[z,k]."
         )
@@ -221,7 +221,7 @@ def check_bispectrum(
     for name in names:
         values = native[name]
         if (not isinstance(values, np.ndarray) or values.dtype != np.float64
-                or values.ndim != 1 or not values.flags.c_contiguous
+                or 1 != values.ndim or not values.flags.c_contiguous
                 or not np.all(np.isfinite(values))):
             raise ValueError(
                 f"Bispectrum {name} must be a finite C-contiguous float64 vector; "
@@ -229,8 +229,8 @@ def check_bispectrum(
                 f"dtype={getattr(values, 'dtype', None)} "
                 f"ndim={getattr(values, 'ndim', None)}.",
             )
-        if name != "log_bispectrum":
-            if values.size < 4 or np.any(np.diff(values) <= 0.0):
+        if "log_bispectrum" != name:
+            if 4 > values.size or np.any(0.0 >= np.diff(values)):
                 raise ValueError(
                     f"Bispectrum {name} needs four increasing nodes; it has "
                     f"{values.size}.",
@@ -254,11 +254,11 @@ def check_bispectrum(
             f"Bispectrum has {native['log_bispectrum'].size} values; "
             f"the four axes need {size}.",
         )
-    if (native["z"][0] < 0.0 or native["logu"][-1] > 0.0
-            or native["v"][0] < 0.0 or native["v"][-1] > 1.0):
+    if (0.0 > native["z"][0] or 0.0 < native["logu"][-1]
+            or 0.0 > native["v"][0] or 1.0 < native["v"][-1]):
         raise ValueError("Bispectrum requires z>=0, logu<=0 and v in [0,1].")
     boost = native["boost"]
-    if (not np.isfinite(boost) or boost < 1 or boost != int(boost)
+    if (not np.isfinite(boost) or 1 > boost or boost != int(boost)
             or native["clamp"] not in (0, 1)):
         raise ValueError(
             "Bispectrum boost must be a positive integer; clamp is 0 or 1. "
@@ -302,15 +302,15 @@ def core_power_rows(
     """
     ell = np.asarray(ell, dtype=np.float64)
     pairs = np.asarray(bins)
-    if (pairs.ndim != 2 or pairs.shape[1] != 2 or pairs.dtype.kind not in "iu"
-            or np.any(pairs < 0)):
+    if (2 != pairs.ndim or 2 != pairs.shape[1] or pairs.dtype.kind not in "iu"
+            or np.any(0 > pairs)):
         raise ValueError(
             "Core shear projection requires nonnegative integer source pairs.",
         )
     even_cube, odd_cube = core.C_ss_tomo_limber(l=ell)
     even_cube = np.asarray(even_cube, dtype=np.float64)
     odd_cube = np.asarray(odd_cube, dtype=np.float64)
-    if (even_cube.ndim != 3 or even_cube.shape != odd_cube.shape
+    if (3 != even_cube.ndim or even_cube.shape != odd_cube.shape
             or even_cube.shape[0] != ell.size or even_cube.shape[1] != even_cube.shape[2]
             or np.any(pairs >= even_cube.shape[1])):
         raise ValueError(

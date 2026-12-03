@@ -403,7 +403,7 @@ def xi(
     # The common angular grid: a xi row stores (lower edge, upper edge,
     # centre) in its angles columns, so column 2 of the non-Map3 rows
     # holds the bin centres, and np.unique sorts and deduplicates them.
-    theta = np.unique(rows.angles[rows.kind != "map3", 2])
+    theta = np.unique(rows.angles["map3" != rows.kind, 2])
 
     nsource = likelihood.source_ntomo
     result = {}
@@ -477,7 +477,7 @@ def map3(
         ),
     )
     rows = likelihood.rows
-    selected = np.flatnonzero(rows.kind == "map3")
+    selected = np.flatnonzero("map3" == rows.kind)
     angles = rows.angles[selected]
 
     # The [nradius, ntriplet] layout below assumes one radius per row; a
@@ -622,7 +622,7 @@ def map3_components(
     # "u" = unsigned integers. A float array is refused, because a
     # fractional source bin has no meaning and silent truncation could
     # select the wrong rows.
-    if (requested.ndim != 2 or requested.shape[1] != 3
+    if (2 != requested.ndim or 3 != requested.shape[1]
             or requested.dtype.kind not in "iu"):
         raise ValueError(
             f"triplets has shape {requested.shape} and dtype {requested.dtype}; "
@@ -638,7 +638,7 @@ def map3_components(
     rows = likelihood.rows
     selected = np.zeros(shape=rows.values.size, dtype=bool)
     for triplet in requested:
-        match = (rows.kind == "map3") & np.all(rows.bins == triplet, axis=1)
+        match = ("map3" == rows.kind) & np.all(rows.bins == triplet, axis=1)
         if not np.any(match):
             raise ValueError(
                 f"No Map3 row has the source triplet {triplet}; the bins run "

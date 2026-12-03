@@ -78,13 +78,13 @@ def test_exact_two_point_degeneracy_has_measurable_aperture_residual():
             False,
         ]),
     )
-    assert result["two_point"]["coefficient"] == 0.5
+    assert 0.5 == result["two_point"]["coefficient"]
     np.testing.assert_allclose(result["two_point"]["residual"], [
         0.0,
         0.0,
         0.5,
     ])
-    assert result["two_point"]["residual_conditional_norm2"] == 0.25
+    assert 0.25 == result["two_point"]["residual_conditional_norm2"]
     np.testing.assert_allclose(result["joint"]["coefficient"], 5.0 / 9.0)
     np.testing.assert_allclose(result["joint"]["residual_joint_norm2"], 1.0 / 9.0)
     np.testing.assert_allclose(result["joint"]["reproduced_fraction"], 125.0 / 126.0)
@@ -135,7 +135,7 @@ def test_correlations_units_and_row_permutations():
     np.testing.assert_allclose(baseline["joint"]["coefficient"], coefficient)
     diagonal_coefficient = np.sum(mimic * target / np.diag(covariance))
     diagonal_coefficient /= np.sum(mimic**2 / np.diag(covariance))
-    assert abs(coefficient - diagonal_coefficient) > 0.01
+    assert 0.01 < abs(coefficient - diagonal_coefficient)
     units = np.array([
         1.0,
         1.0,
@@ -215,11 +215,11 @@ def test_bad_scientific_inputs_are_refused(fault):
         True,
         False,
     ])
-    if fault == "zero":
+    if "zero" == fault:
         target[:] = 0.0
-    elif fault == "nonpositive":
+    elif "nonpositive" == fault:
         covariance[0, 1] = covariance[1, 0] = 2.0
-    elif fault == "nonfinite":
+    elif "nonfinite" == fault:
         target[0] = np.nan
     else:
         second[:] = True
@@ -268,7 +268,7 @@ def test_named_columns_scales_and_display_are_preserved():
         if not isinstance(node, ast.Assign):
             continue
         for target in node.targets:
-            if isinstance(target, ast.Name) and target.id == "shapes":
+            if isinstance(target, ast.Name) and "shapes" == target.id:
                 assignment = node
     assert assignment is not None, (
         "Cell example-fisher-ia-14 no longer assigns shapes.")
@@ -333,9 +333,9 @@ def test_named_columns_scales_and_display_are_preserved():
     plt.close(figure)
     panel["coordinate"][0] = -1.0
     before = plt.get_fignums()
-    assert shared.plot_derivative_templates(
+    assert 0 == shared.plot_derivative_templates(
         panels=[panel],
         parameter_labels=["A1", "A2"],
         show=None,
-    ) == 0
+    )
     assert plt.get_fignums() == before

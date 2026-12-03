@@ -136,7 +136,7 @@ def run(
     with get_model(info_or_yaml_or_file=info) as model:
         requirements = model.theory[component].get_requirements()
         kmax = requirements["Pk_interpolator"]["k_max"]
-        assert kmax == 5.0, f"BiHalofit requested P(k) to k_max = {kmax}, not 5.0"
+        assert 5.0 == kmax, f"BiHalofit requested P(k) to k_max = {kmax}, not 5.0"
         old = None
         first = None
         for label, amplitude in (
@@ -147,13 +147,13 @@ def run(
         ):
             loglike = model.loglike(params_values={"As": amplitude},
                                     return_derived=False)
-            assert loglike == 0.0, f"{label}: the consumer returned {loglike}"
+            assert 0.0 == loglike, f"{label}: the consumer returned {loglike}"
             baseline = model.provider.get_matter_bispectrum()
-            if label == "A":
+            if "A" == label:
                 first = baseline
-            elif label == "A_cached":
+            elif "A_cached" == label:
                 assert baseline is old, "the cached A evaluation rebuilt the table"
-            elif label == "B":
+            elif "B" == label:
                 assert baseline is not old, "a new A_s reused the cached table"
                 assert not np.array_equal(
                     baseline["native"]["log_bispectrum"],
@@ -186,7 +186,7 @@ def run(
             var_pair=("delta_tot", "delta_tot"),
             nonlinear=False,
         )
-        assert wave[-1] < 10.0, f"CAMB returned P(k) up to k = {wave[-1]} 1/Mpc"
+        assert 10.0 > wave[-1], f"CAMB returned P(k) up to k = {wave[-1]} 1/Mpc"
         arrays["physical_power_k"] = wave
         arrays["physical_power_z"] = redshift
         arrays["physical_power"] = power
@@ -220,7 +220,7 @@ def run(
     print("Actual Cobaya/CAMB/BiHalofit A/A/B/A provider check passed.")
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--output",

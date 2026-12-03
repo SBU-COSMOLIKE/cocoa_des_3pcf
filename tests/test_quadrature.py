@@ -61,8 +61,8 @@ def test_fine_rule_resolves_oscillations_and_low_moments(count):
         upper=1.0,
         count=count,
     )
-    assert np.all(weights > 0.0)
-    assert np.all(np.diff(nodes) > 0.0)
+    assert np.all(0.0 < weights)
+    assert np.all(0.0 < np.diff(nodes))
     for degree in (
         0,
         2,
@@ -144,7 +144,7 @@ def test_xi_quadrature_changes_and_restores_without_retained_state(compiled):
         theta=theta,
         theta_weight=theta_weight,
         sign=np.where(
-            rows.kind == "xim",
+            "xim" == rows.kind,
             -1,
             1,
         ).astype(np.int32),

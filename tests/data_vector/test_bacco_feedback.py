@@ -91,7 +91,7 @@ def test_power_is_the_sum_of_coherent_components():
                 [a*(1.0-a)*np.sqrt(r), (1.0-a)**2],
             ],
         )
-        assert np.linalg.eigvalsh(matrix).min() >= -1.0e-16
+        assert -1.0e-16 <= np.linalg.eigvalsh(matrix).min()
 
 
 @pytest.mark.parametrize("weight", [
@@ -118,7 +118,7 @@ def test_unity_and_massless_limits(weight):
         1.0,
         rtol=3.0e-16,
     )
-    if weight == 1.0:
+    if 1.0 == weight:
         np.testing.assert_array_equal(total_power_response(
             0.7,
             weight,
@@ -220,7 +220,7 @@ def test_continuation_keeps_squeezed_feedback_and_triangle_rows(mode):
         3,
     ]], 1.0)
     assert 0.0 < taper[1] < 0.01
-    if mode == "shape_preserving":
+    if "shape_preserving" == mode:
         np.testing.assert_allclose(mapped[2], [
             5.0,
             7.5,
@@ -339,7 +339,7 @@ def test_actual_bacco_native_and_cache_sequences(compiled):
         tables,
         metadata,
     )
-    assert np.max(np.abs(second.native["log_bispectrum"] - original)) > 1.0e-4
+    assert 1.0e-4 < np.max(np.abs(second.native["log_bispectrum"] - original))
     third = producer.prepare(
         point,
         tables,
@@ -360,17 +360,17 @@ def test_actual_bacco_native_and_cache_sequences(compiled):
         tables,
         metadata,
     )
-    assert np.max(np.abs(changed.native["log_power"]-third.native["log_power"])) > 0.0
+    assert 0.0 < np.max(np.abs(changed.native["log_power"]-third.native["log_power"]))
     refined = producer.prepare(
         point,
         tables,
         metadata,
         dict(feedback_k_boost=2.0),
     )
-    assert refined.native["logk"].size == 17
+    assert 17 == refined.native["logk"].size
     record = refined.record()
     record["coordinates"]["M_c"] = 99.0
-    assert refined.record()["coordinates"]["M_c"] == 14.0
+    assert 14.0 == refined.record()["coordinates"]["M_c"]
 
 
 @pytest.mark.parametrize(
@@ -398,9 +398,9 @@ def test_bacco_inputs_inconsistent_with_camb_are_refused(
         nv=4,
         boost=1,
     ))
-    if case == "changed_sigma8":
+    if "changed_sigma8" == case:
         point = dict(point, sigma8=0.81)
-    elif case == "incomplete_provenance":
+    elif "incomplete_provenance" == case:
         metadata = dict(metadata)
         metadata["parameters"] = dict(metadata["parameters"])
         del metadata["parameters"]["sigma8"]

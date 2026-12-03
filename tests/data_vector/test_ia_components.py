@@ -85,7 +85,7 @@ def test_equilateral_operators(
     c2 = 0.8 * 5.0 * 0.01389 * 0.3
     expected = {2: -0.4 * c1 / 2.0, 3: -c2 / 6.0}
     evaluate = model.ia
-    if adapter == "notebook":
+    if "notebook" == adapter:
         evaluate = model.ia_notebook
     for operator in (2, 3):
         selected = dict(parameters, operator_component=operator)
@@ -110,7 +110,7 @@ def test_equilateral_operators(
         ),
         remove_alignment=True,
     )
-    assert torque[0, 0] != 0.0
+    assert 0.0 != torque[0, 0]
     np.testing.assert_array_equal(torque[0, 3:7], 0.0)
 
 
@@ -179,7 +179,7 @@ def test_components_close_after_interpolation_transform_and_aperture(
         4,
     ):
         for mask in masks:
-            if operator != 1 and mask == 0:
+            if 1 != operator and 0 == mask:
                 continue
             selected = dict(
                 parameters,

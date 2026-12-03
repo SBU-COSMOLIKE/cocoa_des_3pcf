@@ -256,11 +256,11 @@ def test_quarter_step_refuses_inconsistent_retained_values(failure):
       Nothing; checks refusal and model cleanup without a native calculation.
     """
     namespace = retained_inputs()
-    if failure == "coordinates":
+    if "coordinates" == failure:
         namespace["refined_coordinates_h2"][0, 0] += 0.001
-    elif failure == "derivative":
+    elif "derivative" == failure:
         namespace["refined_h2"][0, 0] += 0.001
-    elif failure == "center":
+    elif "center" == failure:
         namespace["refined_stencils_h2"][0, 2, 0] += 0.001
     else:
         namespace["steps"]["omegam"] = 1.0e-20
@@ -361,8 +361,8 @@ def test_wider_step_reuses_original_outer_nodes():
     namespace["get_dv"] = get_dv
     namespace["model"] = Model()
     exec(notebook_cell(identifier="fisher-wide-compute"), namespace)
-    assert len(calls) == 4
-    assert namespace["wide_predictions"] == 4
+    assert 4 == len(calls)
+    assert 4 == namespace["wide_predictions"]
     assert namespace["model"].closed
     x = namespace["fiducial"]["omegam"]
     y = namespace["fiducial"]["H0"]
@@ -488,11 +488,11 @@ def test_study_cells_bind_to_shared_public_apis():
             if not isinstance(node, ast.Call):
                 continue
             function = None
-            if isinstance(node.func, ast.Name) and node.func.id == "get_model":
+            if isinstance(node.func, ast.Name) and "get_model" == node.func.id:
                 function = get_model
             if (isinstance(node.func, ast.Attribute)
                     and isinstance(node.func.value, ast.Name)
-                    and node.func.value.id == "cnu"):
+                    and "cnu" == node.func.value.id):
                 function = getattr(cnu, node.func.attr)
             if function is None:
                 continue
@@ -504,5 +504,5 @@ def test_study_cells_bind_to_shared_public_apis():
                 keywords[keyword.arg] = None
             inspect.signature(function).bind(*positional, **keywords)
             checked_calls += 1
-    assert checked_calls > 0, (
+    assert 0 < checked_calls, (
         f"No cnu.* or get_model call found in {NOTEBOOK}; nothing was checked.")

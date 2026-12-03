@@ -47,7 +47,7 @@ def main():
         write_vector(PROJECT / f"data/des_y3_{label}_synthetic.datavector", mean)
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     # No options: --help prints this module's docstring without evaluating.
     argparse.ArgumentParser(description=__doc__).parse_args()
     main()

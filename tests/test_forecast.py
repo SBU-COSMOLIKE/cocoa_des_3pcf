@@ -54,9 +54,9 @@ def test_exact_keys_and_polynomial_derivatives():
     point = {"x": 0.7, "y": -0.2}
     cached(point)
     cached(dict(point))
-    assert len(calls) == 1
+    assert 1 == len(calls)
     cached({"x": 0.7 + 1.0e-9, "y": -0.2})
-    assert len(calls) == 2
+    assert 2 == len(calls)
     (
         names,
         reference,
@@ -185,7 +185,7 @@ def test_wishart_quadratic_expectation_without_random_sampling():
             order=2,
         )
         average += weight * estimate[0, 0] / gamma(nu / 2.0)
-        assert diagnostics["independent_count"] == 5
+        assert 5 == diagnostics["independent_count"]
     residual = truth / model[0, 0] - 1.0
     expected = (1.0 - residual + residual**2) / model[0, 0]
     np.testing.assert_allclose(
@@ -300,7 +300,7 @@ def test_photoz_sign_and_normalization():
         sources=low_redshift[None, :],
         shifts=np.array([-0.05]),
     )
-    assert negative[0, 0] == 0.0
+    assert 0.0 == negative[0, 0]
     np.testing.assert_allclose(
         np.trapz(
             negative,

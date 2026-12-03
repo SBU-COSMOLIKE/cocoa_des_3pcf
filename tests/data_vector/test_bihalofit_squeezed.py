@@ -242,10 +242,10 @@ def test_nonzero_gap_squeezed_conditioning(
         )
         assert np.all(np.isfinite(actual))
         assert np.all(np.isfinite(expected))
-        if component == 0:
-            assert np.all(actual > 0.0)
-            assert np.all(expected > 0.0)
-        if component == 2:
+        if 0 == component:
+            assert np.all(0.0 < actual)
+            assert np.all(0.0 < expected)
+        if 2 == component:
             np.testing.assert_allclose(
                 actual,
                 expected,
@@ -254,7 +254,7 @@ def test_nonzero_gap_squeezed_conditioning(
             )
         report["relative_errors"][str(component)] = (
             actual / expected - 1.0).tolist()
-        if component != 1:
+        if 1 != component:
             continue
         for row in range(sides.shape[0]):
             (

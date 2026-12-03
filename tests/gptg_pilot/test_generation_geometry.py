@@ -105,8 +105,8 @@ def test_imports_keep_the_requested_thread_count():
         check=False,
         timeout=120,
     )
-    assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "1", result.stdout
+    assert 0 == result.returncode, result.stderr
+    assert "1" == result.stdout.strip(), result.stdout
 
 
 def test_refined_children_map_back_to_their_parents(map_setup):
@@ -136,7 +136,7 @@ def test_refined_children_map_back_to_their_parents(map_setup):
     np.testing.assert_array_equal(np.sort(recovered), np.repeat(PARENTS, 16))
     distinct = len(np.unique(children))
     assert distinct == 16 * len(PARENTS), distinct
-    assert np.all(np.diff(children) > 0), "the children are not sorted"
+    assert np.all(0 < np.diff(children)), "the children are not sorted"
     covered = np.sum(geometry["nphi"])
     assert covered == 12 * 16**2, covered
 
@@ -219,7 +219,7 @@ def test_verify_ensemble_audits_every_group(
     row[0, 1] = metadata["comparison_seed_start"]
     np.savetxt(tmp_path / "comparison_measurements.txt", row)
     count = verify_ensemble(tmp_path)
-    assert count == 1, count
+    assert 1 == count, count
     # A nominally unused group must not conceal old journal entries.
     np.savetxt(tmp_path / "validation_measurements.txt", row)
     with pytest.raises(ValueError, match="unexpected rows"):

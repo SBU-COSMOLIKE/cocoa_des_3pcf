@@ -54,7 +54,7 @@ def test_large_area_profile_lookup_settings_are_irrelevant(
     """Changing an unused profile reader leaves every covariance term exact."""
     adapter = getattr(compiled, adapter_name)
     inputs = u.covariance_arguments()
-    if selection == "quadratic":
+    if "quadratic" == selection:
         for name in (
             "row_kind",
             "row_fields",

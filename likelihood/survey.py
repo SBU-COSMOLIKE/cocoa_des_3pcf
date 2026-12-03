@@ -83,20 +83,20 @@ class SurveyRows:
         # row count; and free of repeats, because a repeated row would
         # silently double its weight in anything matched against these
         # rows.
-        if selected.ndim != 1 or selected.dtype.kind not in "iu":
+        if 1 != selected.ndim or selected.dtype.kind not in "iu":
             raise ValueError(
                 f"The row selection has shape {selected.shape} and dtype "
                 f"{selected.dtype}; it must be a one-dimensional array of "
                 "integer row indices. Pass integers, not floats or booleans.",
             )
-        if np.any(selected < 0) or np.any(selected >= self.values.size):
+        if np.any(0 > selected) or np.any(selected >= self.values.size):
             raise ValueError(
                 f"The row selection spans {selected.min()}..{selected.max()}; "
                 f"every index must lie in 0..{self.values.size - 1}, the rows "
                 "of this record. Remove the out-of-range indices.",
             )
         unique, counts = np.unique(selected, return_counts=True)
-        if np.any(counts > 1):
+        if np.any(1 < counts):
             raise ValueError(
                 f"The row selection repeats the indices "
                 f"{unique[counts > 1].tolist()}; every row may be selected "
@@ -134,14 +134,14 @@ def read_vector(
             "file belongs to the rows the .dataset keys define.",
         )
     wrong = np.flatnonzero(table[:, 0] != np.arange(size))
-    if wrong.size > 0:
+    if 0 < wrong.size:
         line = int(wrong[0])
         raise ValueError(
             f"{path} line {line + 1} has index {table[line, 0]:g}; the "
             f"'index value' lines must give the indices 0..{size - 1} in order.",
         )
     wrong = np.flatnonzero(~np.isfinite(table[:, 1]))
-    if wrong.size > 0:
+    if 0 < wrong.size:
         line = int(wrong[0])
         raise ValueError(
             f"{path} line {line + 1} has the value {table[line, 1]}; every "
@@ -166,7 +166,7 @@ def read_covariance(
       of the upper triangle, or a matrix that is not positive definite.
     """
     table = np.loadtxt(path, ndmin=2)
-    if table.shape[1] != 3:
+    if 3 != table.shape[1]:
         raise ValueError(
             f"{path} has {table.shape[1]} columns; it must hold lines "
             "'i j value', one covariance entry per line.",
@@ -174,14 +174,14 @@ def read_covariance(
     i = table[:, 0].astype(np.int64)
     j = table[:, 1].astype(np.int64)
     wrong = np.flatnonzero((i != table[:, 0]) | (j != table[:, 1]))
-    if wrong.size > 0:
+    if 0 < wrong.size:
         line = int(wrong[0])
         raise ValueError(
             f"{path} line {line + 1} has the indices ({table[line, 0]:g}, "
             f"{table[line, 1]:g}); i and j must be whole numbers.",
         )
-    wrong = np.flatnonzero((i < 0) | (j < 0) | (i >= size) | (j >= size))
-    if wrong.size > 0:
+    wrong = np.flatnonzero((0 > i) | (0 > j) | (i >= size) | (j >= size))
+    if 0 < wrong.size:
         line = int(wrong[0])
         raise ValueError(
             f"{path} line {line + 1} has the indices ({i[line]}, {j[line]}); "
@@ -193,8 +193,8 @@ def read_covariance(
     # also when it appears once as (i, j) and once as (j, i).
     upper = np.minimum(i, j) * size + np.maximum(i, j)
     keys, counts = np.unique(upper, return_counts=True)
-    if np.any(counts > 1):
-        repeated = int(keys[counts > 1][0])
+    if np.any(1 < counts):
+        repeated = int(keys[1 < counts][0])
         raise ValueError(
             f"{path} gives the entry ({repeated // size}, {repeated % size}) "
             f"{int(counts[counts > 1][0])} times; every entry i <= j < {size} "
@@ -248,38 +248,38 @@ def read_sources(
             f"{path} has {table.shape[1]} columns; it must hold lines "
             f"'z n1 ... n{nbin}' ({nbin + 1} columns) for {nbin} source bins.",
         )
-    if z.size < 2:
+    if 2 > z.size:
         raise ValueError(
             f"{path} has {z.size} redshift lines; the n(z) table needs at "
             "least two.",
         )
     wrong = np.flatnonzero(~np.all(np.isfinite(table), axis=1))
-    if wrong.size > 0:
+    if 0 < wrong.size:
         line = int(wrong[0])
         raise ValueError(
             f"{path} line {line + 1} holds a nonfinite entry "
             f"{table[line].tolist()}; every z and n(z) value must be finite.",
         )
-    if np.any(z < 0.0):
+    if np.any(0.0 > z):
         raise ValueError(
             f"{path} starts at z = {z.min():.6g}; the redshifts must be "
             "nonnegative.",
         )
-    wrong = np.flatnonzero(np.diff(z) <= 0.0)
-    if wrong.size > 0:
+    wrong = np.flatnonzero(0.0 >= np.diff(z))
+    if 0 < wrong.size:
         line = int(wrong[0]) + 1
         raise ValueError(
             f"{path} line {line + 1} has z = {z[line]:.6g} after "
             f"z = {z[line - 1]:.6g}; z must increase strictly from line to line.",
         )
-    if np.any(sources < 0.0):
-        source_bin, line = np.argwhere(sources < 0.0)[0]
+    if np.any(0.0 > sources):
+        source_bin, line = np.argwhere(0.0 > sources)[0]
         raise ValueError(
             f"{path} line {line + 1} has n{source_bin + 1}(z) = "
             f"{sources[source_bin, line]:.6g}; the n(z) values must be "
             "nonnegative.",
         )
-    if not bin_width > 0.0:
+    if not 0.0 < bin_width:
         raise ValueError(
             f"nz_source_bin_width = {bin_width!r}; the width of the redshift "
             "cells must be positive. Set it in the .dataset file.",
@@ -322,18 +322,18 @@ def survey_rows(
       neither xi edges nor radii were given (a likelihood without rows
       has no data vector).
     """
-    if int(nbin) != nbin or nbin < 1:
+    if int(nbin) != nbin or 1 > nbin:
         raise ValueError(
             f"nbin = {nbin!r}; the number of source bins must be a positive "
             "integer (the .dataset key source_ntomo).",
         )
     radii = np.asarray(aperture_radii, dtype=np.float64)
-    if radii.ndim != 1:
+    if 1 != radii.ndim:
         raise ValueError(
             f"aperture_radii has shape {radii.shape}; give a one-dimensional "
             "list of aperture filter radii (empty for no Map3 rows).",
         )
-    if not np.all(np.isfinite(radii)) or np.any(radii <= 0.0):
+    if not np.all(np.isfinite(radii)) or np.any(0.0 >= radii):
         raise ValueError(
             f"aperture_radii = {radii.tolist()}; every aperture filter radius "
             "must be a positive, finite angle in radians.",
@@ -349,17 +349,17 @@ def survey_rows(
     labels = []
     if xi_edges is not None:
         edges = np.asarray(xi_edges, dtype=np.float64)
-        if edges.ndim != 1 or edges.size < 2:
+        if 1 != edges.ndim or 2 > edges.size:
             raise ValueError(
                 f"xi_edges has shape {edges.shape}; the angular bin edges must "
                 "be a one-dimensional list of at least two angles.",
             )
-        if not np.all(np.isfinite(edges)) or np.any(edges <= 0.0):
+        if not np.all(np.isfinite(edges)) or np.any(0.0 >= edges):
             raise ValueError(
                 f"xi_edges = {edges.tolist()}; every angular bin edge must be "
                 "a positive, finite angle in radians.",
             )
-        if np.any(np.diff(edges) <= 0.0):
+        if np.any(0.0 >= np.diff(edges)):
             raise ValueError(
                 f"xi_edges = {edges.tolist()} is not strictly increasing; every "
                 "angular bin needs its lower edge below its upper edge.",
@@ -451,8 +451,8 @@ def _source_edge_arrays(
                 f"{name} = {edge.tolist()} holds a nonfinite value; every "
                 "redshift cell edge must be finite.",
             )
-        wrong = np.flatnonzero(np.diff(edge) <= 0.0)
-        if wrong.size > 0:
+        wrong = np.flatnonzero(0.0 >= np.diff(edge))
+        if 0 < wrong.size:
             cell = int(wrong[0]) + 1
             raise ValueError(
                 f"{name}[{cell}] = {edge[cell]:.6g} does not exceed "
@@ -460,14 +460,14 @@ def _source_edge_arrays(
                 "must increase strictly, in the order of the midpoints.",
             )
     wrong = np.flatnonzero(low >= high)
-    if wrong.size > 0:
+    if 0 < wrong.size:
         cell = int(wrong[0])
         raise ValueError(
             f"Cell {cell} has native_low = {low[cell]:.6g} >= native_high = "
             f"{high[cell]:.6g}; every redshift cell needs low < high.",
         )
     wrong = np.flatnonzero((native_z < low) | (native_z > high))
-    if wrong.size > 0:
+    if 0 < wrong.size:
         cell = int(wrong[0])
         raise ValueError(
             f"Midpoint native_z[{cell}] = {native_z[cell]:.6g} lies outside its "
@@ -510,7 +510,7 @@ def shifted_sources(
     z = np.asarray(z, dtype=np.float64)
     sources = np.asarray(sources, dtype=np.float64)
     shifts = np.asarray(shifts, dtype=np.float64)
-    if z.ndim != 1 or z.size < 2:
+    if 1 != z.ndim or 2 > z.size:
         raise ValueError(
             f"z has shape {z.shape}; the redshift grid must be one-dimensional "
             "with at least two points.",
@@ -520,14 +520,14 @@ def shifted_sources(
             f"z = {z.tolist()} holds a nonfinite value; every redshift of the "
             "grid must be finite.",
         )
-    wrong = np.flatnonzero(np.diff(z) <= 0.0)
-    if wrong.size > 0:
+    wrong = np.flatnonzero(0.0 >= np.diff(z))
+    if 0 < wrong.size:
         node = int(wrong[0]) + 1
         raise ValueError(
             f"z[{node}] = {z[node]:.6g} does not exceed z[{node - 1}] = "
             f"{z[node - 1]:.6g}; the redshift grid must increase strictly.",
         )
-    if sources.ndim != 2 or sources.shape[1] != z.size:
+    if 2 != sources.ndim or sources.shape[1] != z.size:
         raise ValueError(
             f"sources has shape {sources.shape} for {z.size} redshifts; it must "
             f"be [nbin, {z.size}], one row per source bin on the grid z.",
@@ -547,8 +547,8 @@ def shifted_sources(
             f"sources[{source_bin}, {node}] = {sources[source_bin, node]} at "
             f"z = {z[node]:.6g}; every source density must be finite.",
         )
-    if np.any(sources < 0.0):
-        source_bin, node = np.argwhere(sources < 0.0)[0]
+    if np.any(0.0 > sources):
+        source_bin, node = np.argwhere(0.0 > sources)[0]
         raise ValueError(
             f"sources[{source_bin}, {node}] = {sources[source_bin, node]:.6g} "
             f"at z = {z[node]:.6g}; source densities must be nonnegative.",
@@ -566,10 +566,10 @@ def shifted_sources(
         # its observer endpoint before normalization, also for negative
         # shifts. A finite grid interpolates over this first cell; refine
         # the source grid if appreciable probability reaches that cell.
-        if z[0] == 0.0:
+        if 0.0 == z[0]:
             output[index, 0] = 0.0
         normalization = np.trapz(output[index], x=z)
-        if normalization <= 0.0:
+        if 0.0 >= normalization:
             raise ValueError(f"Photo-z shift removes all sources in bin {index + 1}.")
         output[index] /= normalization
     return output
@@ -652,7 +652,7 @@ def reconstructed_sources(
     native = np.asarray(native_sources, dtype=np.float64)
     nodes = np.asarray(source_z, dtype=np.float64)
     offsets = np.asarray(shifts, dtype=np.float64)
-    if native_z.ndim != 1 or native_z.size < 2:
+    if 1 != native_z.ndim or 2 > native_z.size:
         raise ValueError(
             f"native_z has shape {native_z.shape}; the measured redshift "
             "midpoints must be a one-dimensional list of at least two values "
@@ -663,20 +663,20 @@ def reconstructed_sources(
             f"native_z = {native_z.tolist()} holds a nonfinite value; every "
             "measured redshift midpoint must be finite.",
         )
-    if native_z[0] < 0.0:
+    if 0.0 > native_z[0]:
         raise ValueError(
             f"native_z starts at {native_z[0]:.6g}; the measured redshift "
             "midpoints must be nonnegative.",
         )
-    wrong = np.flatnonzero(np.diff(native_z) <= 0.0)
-    if wrong.size > 0:
+    wrong = np.flatnonzero(0.0 >= np.diff(native_z))
+    if 0 < wrong.size:
         node = int(wrong[0]) + 1
         raise ValueError(
             f"native_z[{node}] = {native_z[node]:.6g} does not exceed "
             f"native_z[{node - 1}] = {native_z[node - 1]:.6g}; the measured "
             "redshift midpoints must increase strictly.",
         )
-    if (native.ndim != 2 or native.shape[0] == 0
+    if (2 != native.ndim or 0 == native.shape[0]
             or native.shape[1] != native_z.size):
         raise ValueError(
             f"native_sources has shape {native.shape} for {native_z.size} "
@@ -689,8 +689,8 @@ def reconstructed_sources(
             f"native_sources[{source_bin}, {node}] = {native[source_bin, node]} "
             f"at z = {native_z[node]:.6g}; every n(z) value must be finite.",
         )
-    if np.any(native < 0.0):
-        source_bin, node = np.argwhere(native < 0.0)[0]
+    if np.any(0.0 > native):
+        source_bin, node = np.argwhere(0.0 > native)[0]
         raise ValueError(
             f"native_sources[{source_bin}, {node}] = "
             f"{native[source_bin, node]:.6g} at z = {native_z[node]:.6g}; "
@@ -705,7 +705,7 @@ def reconstructed_sources(
         raise ValueError(
             f"shifts = {offsets.tolist()}; every photo-z shift must be finite.",
         )
-    if nodes.ndim != 1 or nodes.size < 4:
+    if 1 != nodes.ndim or 4 > nodes.size:
         raise ValueError(
             f"source_z has shape {nodes.shape}; the fixed source grid must be "
             "one-dimensional with at least four nodes.",
@@ -715,13 +715,13 @@ def reconstructed_sources(
             "source_z holds a nonfinite node; every node of the fixed source "
             "grid must be finite.",
         )
-    if nodes[0] != 0.0:
+    if 0.0 != nodes[0]:
         raise ValueError(
             f"source_z starts at {nodes[0]:.6g}; the fixed source grid must "
             "start at the observer, z = 0.",
         )
-    wrong = np.flatnonzero(np.diff(nodes) <= 0.0)
-    if wrong.size > 0:
+    wrong = np.flatnonzero(0.0 >= np.diff(nodes))
+    if 0 < wrong.size:
         node = int(wrong[0]) + 1
         raise ValueError(
             f"source_z[{node}] = {nodes[node]:.6g} does not exceed "
@@ -748,22 +748,22 @@ def reconstructed_sources(
         raise ValueError(
             "Prepared source_z must be uniform for the ordinary-core bridge.",
         )
-    if np.any(native[:, native_z > nodes[-1]] != 0.0):
+    if np.any(0.0 != native[:, native_z > nodes[-1]]):
         raise ValueError("Nonzero native source support exceeds the background edge.")
     support = (0.0, float(nodes[-1]))
-    if reconstruction == "linear_midpoint":
-        if padding != "zero_outside_native":
+    if "linear_midpoint" == reconstruction:
+        if "zero_outside_native" != padding:
             raise ValueError(
                 "Linear midpoint sources require zero_outside_native padding.",
             )
         curve = None
-    elif reconstruction == "pchip_midpoint":
+    elif "pchip_midpoint" == reconstruction:
         if padding not in (
             "zero_at_observer_and_background_edge",
             "zero_at_measured_edges",
         ):
             raise ValueError("PCHIP requires explicit zero endpoint padding.")
-        if padding == "zero_at_measured_edges":
+        if "zero_at_measured_edges" == padding:
             low, high = _source_edge_arrays(
                 native_z=native_z,
                 native_low=native_low,
@@ -778,13 +778,13 @@ def reconstructed_sources(
                     "likelihood key zmax.",
                 )
         inside = (native_z >= support[0]) & (native_z <= support[1])
-        if np.any(native[:, ~inside] != 0.0):
+        if np.any(0.0 != native[:, ~inside]):
             raise ValueError(
                 "Positive native samples lie outside the selected source support.",
             )
         knots = native_z[inside].copy()
         values = native[:, inside].copy()
-        if knots.size < 2:
+        if 2 > knots.size:
             raise ValueError(
                 "PCHIP needs at least two native samples inside the background.",
             )
@@ -795,7 +795,7 @@ def reconstructed_sources(
         if knots[0] > support[0]:
             knots = np.concatenate((np.asarray([support[0]]), knots))
             values = np.column_stack((np.zeros(native.shape[0]), values))
-        elif np.any(values[:, 0] != 0.0):
+        elif np.any(0.0 != values[:, 0]):
             raise ValueError(
                 "PCHIP lower padding cannot replace a nonzero native sample.",
             )
@@ -805,7 +805,7 @@ def reconstructed_sources(
         if knots[-1] < support[1]:
             knots = np.concatenate((knots, np.asarray([support[1]])))
             values = np.column_stack((values, np.zeros(native.shape[0])))
-        elif np.any(values[:, -1] != 0.0):
+        elif np.any(0.0 != values[:, -1]):
             raise ValueError(
                 "A nonzero native sample occupies the selected upper support edge; "
                 "choose a different explicit support policy rather than overwrite it.",
@@ -816,7 +816,7 @@ def reconstructed_sources(
         # not have a zero derivative; the photo-z derivative step checks
         # of tests/studies/source_policy_validation.md are made on
         # curves prepared through this truncation and renormalization.
-        if support[0] > 0.0:
+        if 0.0 < support[0]:
             knots = np.concatenate((np.zeros(1), knots))
             values = np.column_stack((np.zeros(native.shape[0]), values))
 
@@ -860,12 +860,12 @@ def reconstructed_sources(
         # shift carries density there: a source density is defined only
         # at positive distance (the convention the docstring states).
         output[index, 0] = 0.0
-        if not np.all(np.isfinite(output[index])) or np.any(output[index] < 0.0):
+        if not np.all(np.isfinite(output[index])) or np.any(0.0 > output[index]):
             raise ValueError(
                 "Source reconstruction produced invalid density; no clipping.",
             )
         normalization = np.trapz(output[index], x=nodes)
-        if not np.isfinite(normalization) or normalization <= 0.0:
+        if not np.isfinite(normalization) or 0.0 >= normalization:
             raise ValueError(f"Photo-z shift removes sources in bin {index + 1}.")
         normalizations[index] = normalization
         output[index] /= normalization
@@ -878,7 +878,7 @@ def reconstructed_sources(
         "source_normalization": "unit fixed-grid trapezoidal area after each shift",
         "source_observer_value": "zero at actual z=0",
     }
-    if padding == "zero_at_measured_edges":
+    if "zero_at_measured_edges" == padding:
         record["source_unshifted_support"] = list(support)
         record["source_support_convention"] = (
             "unshifted outer Z_LOW/Z_HIGH intersected with nonnegative redshift; "

@@ -44,7 +44,7 @@ def invalid_call(case):
     )
     phi = np.array([0.4, 1.2])
     indices = np.array([3, 5], dtype=np.int32)
-    if case == "unaligned":
+    if "unaligned" == case:
         storage = bytearray(ell.nbytes + 1)
         shifted = np.ndarray(
             shape=ell.shape,
@@ -54,13 +54,13 @@ def invalid_call(case):
         )
         shifted[:] = ell
         ell = shifted
-    elif case == "nonuniform":
+    elif "nonuniform" == case:
         ell[4] *= 1.02
-    elif case == "negative_phi":
+    elif "negative_phi" == case:
         phi[0] = -0.1
-    elif case == "bad_index":
+    elif "bad_index" == case:
         indices[1] = 12
-    elif case == "nonfinite":
+    elif "nonfinite" == case:
         ell[4] = np.nan
     plan = compiled.production.TransformPlan(
         ell=ell,
@@ -69,7 +69,7 @@ def invalid_call(case):
         lmax=2,
         mmax=3,
     )
-    if case == "wrong_multipoles":
+    if "wrong_multipoles" == case:
         plan.natural_components(b_l=np.zeros((
             2,
             12,
@@ -107,12 +107,12 @@ def test_invalid_transform_stops(
         timeout=20,
     )
     message = result.stdout + result.stderr
-    assert result.returncode == 1, message
+    assert 1 == result.returncode, message
     assert diagnostic in message
     assert "runtime error:" not in message
     assert "Traceback" not in message
     assert "Invalid transform returned" not in message
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     invalid_call(case=sys.argv[1])

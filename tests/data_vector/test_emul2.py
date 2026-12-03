@@ -281,5 +281,5 @@ class TestJointMetric(unittest.TestCase):
             driver.get_precision(covariance=covariance)
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     unittest.main(verbosity=2)

@@ -109,13 +109,13 @@ def interior_knots(
                 1.0 - shape[first] - shape[second],
             ],
         )
-        assert np.all(fractions > 0.01)
-        assert np.all(fractions < 0.49)
+        assert np.all(0.01 < fractions)
+        assert np.all(0.49 > fractions)
         normalized = 2.0 * (fractions[:2] - minimum) / (0.5 - minimum) - 1.0
         sensitivity = 2.0 * tangent / (
             stretch * (0.5 - minimum) * (1.0 - (tangent * normalized) ** 2)
         )
-        assert np.all(sensitivity < 5.0)
+        assert np.all(5.0 > sensitivity)
         triangles.append(perimeter[perimeter.size // 2] * fractions)
     return np.asarray(triangles, dtype=np.float64)
 
@@ -146,9 +146,9 @@ def test_candidate_shape_axes_and_interior_physical_knots(
     axes = grid.axes()
     minimum = min(1.0e-6, 0.25 * settings["ell_min"] / settings["ell_max"])
     assert axes["pu"][0] == minimum
-    assert axes["pu"][-1] == 0.5
+    assert 0.5 == axes["pu"][-1]
     assert np.all(np.isfinite(axes["pu"]))
-    assert np.all(np.diff(axes["pu"]) > 0.0)
+    assert np.all(0.0 < np.diff(axes["pu"]))
     sides = interior_knots(grid=grid, settings=settings)
     expected = u.direct_values(
         model=model,
@@ -163,7 +163,7 @@ def test_candidate_shape_axes_and_interior_physical_knots(
         component=2,
     )
     scale = u.gravity_scale(model=model, sides=sides)
-    assert np.any(expected != 0.0), "The interior TATT residual was not reached"
+    assert np.any(0.0 != expected), "The interior TATT residual was not reached"
     np.testing.assert_allclose(
         actual=actual / scale,
         desired=expected / scale,

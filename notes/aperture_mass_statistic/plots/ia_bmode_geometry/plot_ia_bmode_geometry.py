@@ -74,7 +74,7 @@ for (
             # Positive phase: stretch at the tilt angle; negative
             # phase: at the perpendicular angle.  Length follows the
             # wave's amplitude.
-            angle = tilt if value >= 0.0 else tilt + np.pi / 2.0
+            angle = tilt if 0.0 <= value else tilt + np.pi / 2.0
             length = half * abs(value)
             dx = length * np.cos(angle)
             dy = length * np.sin(angle)

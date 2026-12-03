@@ -42,8 +42,8 @@ folder = Path(__file__).resolve().parent
 first = np.loadtxt(fname=folder / "first.txt")
 second = np.loadtxt(fname=folder / "second.txt")
 assert first.shape == second.shape
-assert np.all(np.diag(first) > 0.)
-assert np.all(np.diag(second) > 0.)
+assert np.all(0. < np.diag(first))
+assert np.all(0. < np.diag(second))
 # Normalize each matrix with its own diagonal. The two halves therefore
 # compare correlation coefficients rather than raw covariances of mixed units.
 first_correlation = first / np.sqrt(np.outer(np.diag(first), np.diag(first)))

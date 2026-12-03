@@ -218,9 +218,9 @@ def dataset_copy(
         key = line.split("=")[0].strip()
         if key in absolute:
             line = f"{key} = {PROJECT / 'data' / line.split('=')[1].strip()}"
-        elif key == "compression_file":
+        elif "compression_file" == key:
             line = f"compression_file = {compression_file}"
-        elif key == "mock_count":
+        elif "mock_count" == key:
             line = f"mock_count = {mock_count}"
         lines.append(line)
     name = f"case5_{mock_count}_{Path(compression_file).stem or 'none'}.dataset"
@@ -246,7 +246,7 @@ def test_production_likelihood_refuses_mock_trained_compression(tmp_path):
         },
     )
     labels = np.array(plain.rows.labels, copy=True)
-    assert labels.size == 480
+    assert 480 == labels.size
 
     # Step 2: two archives that differ only in the recorded training.
     archives = {}
@@ -276,7 +276,7 @@ def test_production_likelihood_refuses_mock_trained_compression(tmp_path):
             ),
         },
     )
-    assert accepted.rows.values.size == 480
+    assert 480 == accepted.rows.values.size
     with pytest.raises(ValueError, match="trained on the simulations"):
         refused_file = dataset_copy(
             tmp_path,

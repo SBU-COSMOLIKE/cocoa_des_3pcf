@@ -116,7 +116,7 @@ def test_xi_bins_against_gaussian_spectrum(
     expected = np.empty(shape=3)
     for row in range(3):
         argument = theta[row] ** 2 / (4.0 * scale)
-        if signs[row] == 1:
+        if 1 == signs[row]:
             values = (1.0 + b_fraction) * np.exp(-argument) / (4.0 * np.pi * scale)
         else:
             values = (1.0 - b_fraction) * theta[row] ** 4
@@ -195,9 +195,9 @@ def test_nfw_against_radial_mass_integral(
         atol=2.0e-13,
     )
     np.testing.assert_array_equal(actual[:, :, 0], np.ones_like(sigma2))
-    assert np.all(sigma2 > 0.0)
-    assert np.all(abundance > 0.0)
-    assert np.all(bias > 0.0)
+    assert np.all(0.0 < sigma2)
+    assert np.all(0.0 < abundance)
+    assert np.all(0.0 < bias)
 
 
 def nfw_reference(
@@ -228,7 +228,7 @@ def nfw_reference(
         c = mpmath.mpf(float(concentration))
         normalization = mpmath.log1p(c) - c / (1 + c)
         for index, value in enumerate(phase):
-            if value == 0.0:
+            if 0.0 == value:
                 expected[index] = 1.0
                 continue
             q = mpmath.mpf(float(value))
@@ -311,7 +311,7 @@ def test_nfw_dimensionless_domain(
         actual_concentration = result[3][0, 0]
         actual = result[4][0, 0]
         assert actual_concentration == concentration
-        assert actual[0] == 1.0
+        assert 1.0 == actual[0]
         np.testing.assert_allclose(
             actual,
             expected,
@@ -511,7 +511,7 @@ def test_zero_measure_padding_preserves_bits(
     adapter = getattr(compiled, adapter_name)
     original = adapter.physical_covariance(model=covariance_model, inputs=inputs)
     actual = adapter.physical_covariance(model=covariance_model, inputs=padded)
-    assert np.any(original[1][4] != 0.0), "connected halo response must be reached"
+    assert np.any(0.0 != original[1][4]), "connected halo response must be reached"
     for reference, result in zip(original, actual):
         assert reference.shape == result.shape
         assert reference.tobytes() == result.tobytes()
@@ -545,7 +545,7 @@ def test_zero_power_padding_preserves_xi_bits(
     adapter = getattr(compiled, adapter_name)
     original = adapter.xi_from_power(**arguments)
     actual = adapter.xi_from_power(**padded)
-    assert np.all(original != 0.0)
+    assert np.all(0.0 != original)
     assert original.tobytes() == actual.tobytes()
 
 
@@ -586,7 +586,7 @@ def test_zero_bin_weight_preserves_endpoint_bits(
     adapter = getattr(compiled, adapter_name)
     original = adapter.physical_covariance(model=covariance_model, inputs=inputs)
     actual = adapter.physical_covariance(model=covariance_model, inputs=padded)
-    assert np.all(np.diag(original[1][4])[1:3] != 0.0)
+    assert np.all(0.0 != np.diag(original[1][4])[1:3])
     for reference, result in zip(original, actual):
         assert reference.shape == result.shape
         assert reference.tobytes() == result.tobytes()
@@ -931,7 +931,7 @@ def test_finite_xi_geometry_sharing_against_spin_sum(
         2,
     ) + separation_wave.shape)
     for row in range(7):
-        order = 0 if inputs["row_kind"][row] == 2 else 4
+        order = 0 if 2 == inputs["row_kind"][row] else 4
         bessel = np.sum(
             inputs["theta_weight"][row] * jv(
                 order,
@@ -940,12 +940,12 @@ def test_finite_xi_geometry_sharing_against_spin_sum(
             axis=-1,
         )
         phase = 2.0 * angle
-        if order == 4:
+        if 4 == order:
             phase = phase - 4.0 * np.arctan2(dy, dx)
         kernels[row, 0, 0] = np.cos(phase) * bessel
-        kernels[row, 1, 1] = kernels[row, 0, 0] * (1.0 if order == 0 else -1.0)
+        kernels[row, 1, 1] = kernels[row, 0, 0] * (1.0 if 0 == order else -1.0)
         kernels[row, 0, 1] = -np.sin(phase) * bessel
-        kernels[row, 1, 0] = kernels[row, 0, 1] * (-1.0 if order == 0 else 1.0)
+        kernels[row, 1, 0] = kernels[row, 0, 1] * (-1.0 if 0 == order else 1.0)
     reference = np.zeros(shape=(7, 7))
     for i, (a, b) in enumerate(pairs):
         for j, (c, d) in enumerate(pairs):
@@ -1093,7 +1093,7 @@ def test_analytic_xi_noise_against_galaxy_pair_counts(
             )
     bessel = []
     for row in range(count):
-        order = 0 if inputs["row_kind"][row] == 2 else 4
+        order = 0 if 2 == inputs["row_kind"][row] else 4
         bessel.append(
             np.sum(
                 inputs["theta_weight"][row, :, None]
@@ -1193,7 +1193,7 @@ def test_analytic_xi_noise_refuses_incompatible_geometry(
         "reversed": "analytic xi noise needs positive ordered bin edges",
         "outside": "xi node lies outside its declared analytic-noise bin",
     }
-    assert result.returncode == 1
+    assert 1 == result.returncode
     assert diagnostics[invalid] in message
     for unexpected in (
         "Traceback",
@@ -1219,11 +1219,11 @@ def invalid_analytic_noise_worker(
     compiled.set_omp_threads(nthreads=1)
     model = u.make_covariance_model(compiled=compiled)
     inputs = analytic_noise_arguments()
-    if invalid == "finite_window":
+    if "finite_window" == invalid:
         inputs["large_area"] = 0
-    elif invalid == "absent":
+    elif "absent" == invalid:
         inputs.pop("theta_edges")
-    elif invalid == "reversed":
+    elif "reversed" == invalid:
         inputs["theta_edges"][0] = [0.002, 0.001]
     else:
         inputs["theta_edges"][0] = [0.0011, 0.0019]
@@ -1315,7 +1315,7 @@ def test_halo_radius_sharing_against_labeled_fields(
     window_measure *= (2.0 * j1(window_argument) / window_argument) ** 2
     overlap_argument = radius / (2.0 * survey_radius)
     overlap = np.zeros_like(radius)
-    inside = overlap_argument < 1.0
+    inside = 1.0 > overlap_argument
     x = overlap_argument[inside]
     overlap[inside] = 2.0 * (np.arccos(x) - x * np.sqrt(1.0 - x**2))
     overlap /= np.pi * inputs["area"]
@@ -1561,8 +1561,8 @@ def test_xi_profile_preparation_against_direct_bessel(
         errors.append(np.linalg.norm(terms[4] - reference) / np.linalg.norm(reference))
     print("xi halo interpolation relative errors:", errors)
     assert errors[-1] < errors[0]
-    assert errors[-1] < 5.0e-4
+    assert 5.0e-4 > errors[-1]
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     invalid_analytic_noise_worker(adapter_name=sys.argv[1], invalid=sys.argv[2])

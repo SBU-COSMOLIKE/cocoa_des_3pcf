@@ -142,10 +142,10 @@ def test_scenario_information_switches_power_only_feedback():
         theory_options=options,
     )
     likelihood = changed["likelihood"][wrapper.LIKELIHOOD]
-    assert likelihood["data_file"] == "des_y3_xi3_sim.dataset"
+    assert "des_y3_xi3_sim.dataset" == likelihood["data_file"]
     assert likelihood["external_baryon_suppression"] is True
-    assert changed["theory"]["bfmt"]["baryon_model"] == 3
-    assert changed["params"]["jet_frac_flamingo"] == 0.0
+    assert 3 == changed["theory"]["bfmt"]["baryon_model"]
+    assert 0.0 == changed["params"]["jet_frac_flamingo"]
     assert "bfmt" not in reference["theory"]
     likelihood = reference["likelihood"][wrapper.LIKELIHOOD]
     assert "external_baryon_suppression" not in likelihood
@@ -189,7 +189,7 @@ def test_failed_scenario_leaves_the_gravity_only_rows_exact():
         ),
         point=point,
     )
-    assert np.max(np.abs(working["xi"] / first - 1.0)) > 0.01
+    assert 0.01 < np.max(np.abs(working["xi"] / first - 1.0))
     working["model"].close()
 
     # ...and a point outside the BACCO training box is rejected by bfmt.
@@ -391,7 +391,7 @@ def test_paired_bacco_permutation_and_single_triangle(bacco):
         bispectrum[:1],
         rtol=3.0e-6,
     )
-    assert np.all(bispectrum > 0.0)
+    assert np.all(0.0 < bispectrum)
 
 
 @pytest.mark.parametrize(

@@ -59,7 +59,7 @@ def test_supplied_full_mean_in_fixed_joint_covariance(
             if group not in loaded:
                 loaded[group] = {}
             value = saved[key]
-            if value.ndim == 0:
+            if 0 == value.ndim:
                 loaded[group][name] = value.item()
             else:
                 loaded[group][name] = value.copy()
@@ -72,7 +72,7 @@ def test_supplied_full_mean_in_fixed_joint_covariance(
         mask = saved["mask"].copy()
     np.testing.assert_array_equal(mask, np.ones(shape=4, dtype=np.int32))
     cholesky = np.linalg.cholesky(a=covariance)
-    assert np.any(covariance[0, 1:] != 0.0)
+    assert np.any(0.0 != covariance[0, 1:])
     # The archived full vector is the independent reference. C no longer
     # contains a second BiHalofit evaluation. Keep its original covariance
     # and the stronger fine-grid 5e-5 budget below unchanged.
@@ -179,4 +179,4 @@ def test_supplied_full_mean_in_fixed_joint_covariance(
         ) + "\n",
     )
     assert errors[1] < errors[0]
-    assert errors[1] < 5.0e-5
+    assert 5.0e-5 > errors[1]

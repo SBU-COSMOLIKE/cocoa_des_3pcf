@@ -86,7 +86,7 @@ def changed_case(
 def sequence_cases(family):
     """Every named transition has a visible numerical or shape reach check."""
     cases = [u.base_case()]
-    if family == "dimensions":
+    if "dimensions" == family:
         cases.append(
             changed_case(
                 "grow",
@@ -115,7 +115,7 @@ def sequence_cases(family):
                 },
             ),
         )
-    elif family == "physical_values":
+    elif "physical_values" == family:
         for name in (
             "k",
             "z",
@@ -133,7 +133,7 @@ def sequence_cases(family):
                 "physical",
                 {"variant": name},
             ))
-    elif family == "readers":
+    elif "readers" == family:
         cases.append(
             changed_case(
                 "coarse_readers",
@@ -161,7 +161,7 @@ def sequence_cases(family):
         },
             ),
         )
-    elif family == "alignment":
+    elif "alignment" == family:
         cases[0]["ia"].update(
             a2=0.0,
             bta=0.0,
@@ -207,7 +207,7 @@ def sequence_cases(family):
         ]
         cases.append(reordered)
         cases.append(copy.deepcopy(cases[0]))
-    elif family == "grids":
+    elif "grids" == family:
         for name, value in (
             ("nr", 7),
             ("nu", 7),
@@ -251,7 +251,7 @@ def sequence_cases(family):
             },
                 ),
             )
-    elif family == "threads_and_ownership":
+    elif "threads_and_ownership" == family:
         for count in (
             2,
             1,
@@ -307,7 +307,7 @@ def evaluate(
     adapter,  # public interface to exercise (production or notebook)
 ):
     """Evaluate paths whose dimensions and values expose the tested state."""
-    method_suffix = "_notebook" if adapter == "notebook" else ""
+    method_suffix = "_notebook" if "notebook" == adapter else ""
     sides = np.asarray([[
         0.13,
         0.21,
@@ -430,14 +430,14 @@ def evaluate(
     for name, values in grid.axes().items():
         record["axis_" + name] = values
     for name, values in record.items():
-        assert values.size > 0 and np.isfinite(values).all(), name
+        assert 0 < values.size and np.isfinite(values).all(), name
     assert record["ia_True"].shape == (2, 19)
     assert record["radial_lens"].shape == (last + 1, case["physical"]["nlos"])
-    if ia["a2"] == 0.0 and ia["bta"] == 0.0 and ia["ct"] == 0.0:
-        assert np.all(record["projected_2"] == 0.0)
-        assert np.all(record["grid_2"] == 0.0)
+    if 0.0 == ia["a2"] and 0.0 == ia["bta"] and 0.0 == ia["ct"]:
+        assert np.all(0.0 == record["projected_2"])
+        assert np.all(0.0 == record["grid_2"])
     else:
-        assert np.any(record["projected_2"] != 0.0)
+        assert np.any(0.0 != record["projected_2"])
     if case["grid"]["prepare_multipoles"]:
         assert record["multipoles_0"].shape == (
             case["grid"]["lmax"] + 1,
@@ -487,7 +487,7 @@ def worker(
         key = json.dumps(case["physical"], sort_keys=True)
         if key not in models:
             inputs = u.specified_physical_inputs(case["physical"])
-            if adapter == "notebook":
+            if "notebook" == adapter:
                 inputs = notebook_buffers(inputs)
                 factory = compiled.notebook.PhysicsModel
             else:
@@ -508,7 +508,7 @@ def worker(
         parameters = copy.deepcopy(case["ia"])
         settings = copy.deepcopy(case["grid"])
         method = "projection_grid"
-        if adapter == "notebook":
+        if "notebook" == adapter:
             method = "projection_grid_notebook"
         grid = getattr(model, method)(
             bins=bins,
@@ -589,7 +589,7 @@ def run_child(arguments):
         timeout=90,
     )
     message = result.stdout + result.stderr
-    assert result.returncode == 0, message
+    assert 0 == result.returncode, message
     assert "reached " in result.stdout, message
     assert "runtime error:" not in message
 
@@ -630,7 +630,7 @@ def test_physical_state_sequence_matches_fresh_process(
         if first is None:
             first = actual
         if (case["label"] in ("return_to_first", "destroy_and_rebuild")
-                or family == "threads_and_ownership"):
+                or "threads_and_ownership" == family):
             equal_bits(actual, first)
         elif previous is not None:
             # A changed setting must reach a calculation or an actual saved
@@ -645,7 +645,7 @@ def test_physical_state_sequence_matches_fresh_process(
         previous = actual
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--family",

@@ -196,8 +196,8 @@ def test_bridge_refuses_overflow_before_array_reads(
         check=False,
     )
     output = result.stdout + result.stderr
-    assert result.returncode == 1, output
-    if kind == "sources":
+    assert 1 == result.returncode, output
+    if "sources" == kind:
         assert "source table count" in output, output
     else:
         assert "feedback table count" in output, output

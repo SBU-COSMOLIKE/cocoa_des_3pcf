@@ -139,7 +139,7 @@ def test_area_representative_uses_radial_area_measure(
         rtol=3.0e-15,
     )
     geometric = engine(compiled=compiled)
-    assert np.max(np.abs(selected.weights_real - geometric.weights_real)) > 0.0
+    assert 0.0 < np.max(np.abs(selected.weights_real - geometric.weights_real))
 
 
 @pytest.mark.parametrize("mask", [

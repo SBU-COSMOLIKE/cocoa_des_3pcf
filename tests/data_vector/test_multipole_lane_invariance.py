@@ -66,7 +66,7 @@ def prepared_grid(
         },
         "settings": settings,
     }
-    if adapter == "notebook":
+    if "notebook" == adapter:
         return model.projection_grid_notebook(**arguments)
     return model.projection_grid(**arguments)
 
@@ -77,7 +77,7 @@ def read_multipoles(
     ell,  # angular multipole values used by the calculation
 ):
     """Read coefficients without changing the retained projection grid."""
-    if adapter == "notebook":
+    if "notebook" == adapter:
         return grid.multipoles_notebook(ell=ell)
     return grid.multipoles(ell=ell)
 

@@ -98,7 +98,7 @@ class NativeExample:
             compression.check_labels(labels=selected.labels)
             transform = np.ascontiguousarray(compression.matrix, dtype=np.float64)
         if mock_count:
-            if assumptions is None or assumptions.get("covariance_kind") != "sample":
+            if assumptions is None or "sample" != assumptions.get("covariance_kind"):
                 raise ValueError("Finite-simulation likelihood requires raw sample S.")
             for name in (
                 "independent_mocks",
@@ -252,12 +252,12 @@ def prior_distributions(priors):
             raise ValueError(f"Prior {name} must declare both limits or neither.")
         if lower is not None and lower >= upper:
             raise ValueError(f"Prior {name} requires minimum < maximum.")
-        if distribution == "uniform":
+        if "uniform" == distribution:
             if lower is None or "mean" in specification or "sigma" in specification:
                 raise ValueError(f"Uniform prior {name} requires only two limits.")
             distributions[name] = stats.uniform(loc=lower, scale=upper - lower)
-        elif distribution == "normal":
-            if "mean" not in specification or specification.get("sigma", 0) <= 0:
+        elif "normal" == distribution:
+            if "mean" not in specification or 0 >= specification.get("sigma", 0):
                 raise ValueError(f"Normal prior {name} requires mean and sigma > 0.")
             mean = specification["mean"]
             sigma = specification["sigma"]

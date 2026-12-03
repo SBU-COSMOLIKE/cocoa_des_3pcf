@@ -106,15 +106,15 @@ def state_inputs(name):
     values = u.base_inputs(size=name if name in ("grow", "shrink") else "base")
     if name.startswith("axis_"):
         key = name.removeprefix("axis_")
-        if key == "phi":
+        if "phi" == key:
             values[key] += 0.07 * (2.0 * np.pi / values[key].size)
         else:
             values[key] *= 1.035
     elif name.startswith("weight_"):
         key = name.removeprefix("weight_")
-        if key == "theta_weight":
+        if "theta_weight" == key:
             values[key][1:3] = [0.6, 0.4]
-        elif key == "dphi":
+        elif "dphi" == key:
             values[key] *= np.linspace(
                 0.9,
                 1.1,
@@ -130,30 +130,30 @@ def state_inputs(name):
     elif name.startswith("scalar_"):
         key = name.removeprefix("scalar_")
         values[key] = SCALARS[key]
-    elif name == "noise":
+    elif "noise" == name:
         values["noise"] *= 1.4
         values["noise"][0, 1] = values["noise"][1, 0] = 0.4e-9
-    elif name == "source_labels":
+    elif "source_labels" == name:
         values["field_source"][0] = 1
-    elif name == "aperture_radius":
+    elif "aperture_radius" == name:
         values["field_radius"][0] *= 1.12
-    elif name == "row_fields":
+    elif "row_fields" == name:
         values["row_fields"][0] = [
             0,
             1,
             1,
         ]
-    elif name == "row_kind":
+    elif "row_kind" == name:
         values["row_kind"][1] = 3
-    elif name == "finite":
+    elif "finite" == name:
         values["large_area"] = 0
     elif name in ("analytic", "analytic_edges"):
         values["noise_mode"] = 1
-        if name == "analytic_edges":
+        if "analytic_edges" == name:
             # Hold the finite signal quadrature fixed to isolate the exact
             # NN edge dependence. Every node remains inside the annulus.
             values["theta_edges"][1:3] = [0.0014, 0.0036]
-    elif name == "pure_xi":
+    elif "pure_xi" == name:
         values["field_source"] = np.asarray([0, 1], dtype=np.int32)
         values["field_radius"] = np.zeros(shape=2)
         values["row_kind"] = np.asarray([2, 3], dtype=np.int32)
@@ -172,7 +172,7 @@ def state_inputs(name):
             "theta_edges",
         ):
             values[key] = values[key][1:3].copy()
-    elif name == "model_b":
+    elif "model_b" == name:
         values["noise"] = np.diag([
             2.0e-9,
             3.0e-9,
@@ -212,7 +212,7 @@ def assert_bits(
 
 def origin_state(name):
     """Return a reference differing by exactly the setting under test."""
-    if name == "analytic_edges":
+    if "analytic_edges" == name:
         return "analytic"
     if name in ("axis_profile_radius", "scalar_profile_upsample"):
         return "finite"
@@ -226,7 +226,7 @@ def assert_reached(
 ):
     """A state that changes no output cannot demonstrate invalidation."""
     baseline = references[origin_state(name)]
-    if name != "base":
+    if "base" != name:
         assert any(
             outputs[key].tobytes() != baseline[key].tobytes()
             for key in outputs
@@ -268,7 +268,7 @@ def fresh_references(tmp_path_factory):
                 check=False,
                 timeout=30,
             )
-            assert result.returncode == 0, result.stdout + result.stderr
+            assert 0 == result.returncode, result.stdout + result.stderr
             with np.load(destination, allow_pickle=False) as archive:
                 references[adapter_name][state] = {
                     key: archive[key].copy()
@@ -367,13 +367,13 @@ def test_individual_in_place_setting_changes(
         origin = origin_state(name)
         baseline = state_inputs(origin)
         requested = state_inputs(name)
-        if name != "base":
+        if "base" != name:
             changed = [
                 key
                 for key in requested
                 if not np.array_equal(requested[key], baseline[key])
             ]
-            assert len(changed) == 1, (name, changed)
+            assert 1 == len(changed), (name, changed)
         overwrite_same_shape(inputs, baseline)
         prior = evaluate(
             adapter,
@@ -442,12 +442,12 @@ def test_old_models_and_owned_arrays(
                 "old output",
             )
     inputs = state_inputs("base")
-    if adapter_name == "notebook":
+    if "notebook" == adapter_name:
         # Two-dimensional arrays now have column-major storage. One-
         # dimensional arrays are strided views into independently owned pads.
         for key, value in list(inputs.items()):
             if isinstance(value, np.ndarray):
-                if value.ndim == 2:
+                if 2 == value.ndim:
                     inputs[key] = np.asfortranarray(value)
                 else:
                     backing = np.zeros(shape=2 * value.size, dtype=value.dtype)
@@ -542,7 +542,7 @@ def reference_worker(
     import cosmolike_des_3pcf_interface as compiled
 
     compiled.set_omp_threads(nthreads=1)
-    version = "b" if state == "model_b" else "a"
+    version = "b" if "model_b" == state else "a"
     model = reference_physics_model(
         factory=compiled.PhysicsModel,
         **u.model_inputs(version),
@@ -555,7 +555,7 @@ def reference_worker(
     np.savez(destination, **output)
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     reference_worker(
         adapter_name=sys.argv[1],
         state=sys.argv[2],

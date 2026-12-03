@@ -47,7 +47,7 @@ def row_factors(
     factors = np.ones(bins.shape[0])
     for row in range(bins.shape[0]):
         for source in bins[row]:
-            if source >= 0:
+            if 0 <= source:
                 factors[row] *= 1.0 + point[f"DES_M{source + 1}"]
     return factors
 
@@ -91,8 +91,8 @@ def test_calibration_rescales_each_row_and_restores():
     # ----------------------------------------------------------------------
     # Both probes are present and every row is computed.
     # ----------------------------------------------------------------------
-    assert np.any(bins[:, 2] < 0) and np.any(bins[:, 2] >= 0)
-    assert np.all(np.isfinite(baseline)) and np.any(baseline != 0.0)
+    assert np.any(0 > bins[:, 2]) and np.any(0 <= bins[:, 2])
+    assert np.all(np.isfinite(baseline)) and np.any(0.0 != baseline)
 
     ratio = row_factors(bins=bins, point=second) / row_factors(bins=bins, point=first)
     np.testing.assert_allclose(

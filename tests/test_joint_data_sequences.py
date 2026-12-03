@@ -85,11 +85,11 @@ def test_dataset_sequence_matches_a_fresh_interpreter(compiled):
     # Step 1: A, then B (checked against its own expected size), then A.
     compiled.init_joint_data(**dataset("A"))
     first = summary(compiled, "A")
-    assert float.fromhex(first["exponent"]) > 0.0
+    assert 0.0 < float.fromhex(first["exponent"])
     compiled.init_joint_data(**dataset("B"))
-    assert compiled.get_joint_data().size == 4
+    assert 4 == compiled.get_joint_data().size
     # B is Gaussian: no finite-simulation exponent survives from A.
-    assert compiled.get_joint_exponent() == 0.0
+    assert 0.0 == compiled.get_joint_exponent()
     compiled.init_joint_data(**dataset("A"))
     again = summary(compiled, "A")
     assert again == first

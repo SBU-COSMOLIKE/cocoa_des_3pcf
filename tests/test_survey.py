@@ -189,7 +189,7 @@ def test_log_quadrature_measure_and_shape_noise():
                                * ARCMIN_TO_RADIAN**2,
         rtol=1.0e-14,
     )
-    assert noise[0, 1] == 0.0
+    assert 0.0 == noise[0, 1]
 
 
 def test_fft_grid_preserves_requested_bins_and_minimum_size():
@@ -207,10 +207,10 @@ def test_fft_grid_preserves_requested_bins_and_minimum_size():
         ell_max=1.0e6,
         minimum_size=151,
     )
-    assert ell.size >= 151
-    assert ell.size % 2 == 0
-    assert ell[0] <= 0.1
-    assert ell[-1] >= 1.0e6
+    assert 151 <= ell.size
+    assert 0 == ell.size % 2
+    assert 0.1 >= ell[0]
+    assert 1.0e6 <= ell[-1]
     np.testing.assert_allclose(
         1.0 / ell[::-1][indices],
         lower,

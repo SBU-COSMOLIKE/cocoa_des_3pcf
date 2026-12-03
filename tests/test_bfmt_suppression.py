@@ -212,7 +212,7 @@ def test_map3_rows_and_combined_feedback_are_refused():
             "external_baryon_suppression": True,
         },
     )
-    assert likelihood.map_indices.size == 80
+    assert 80 == likelihood.map_indices.size
 
 
 def test_cobaya_read_agrees_with_direct_bfmt_request():
@@ -301,9 +301,9 @@ def test_cobaya_read_agrees_with_direct_bfmt_request():
 
     # Compare where the xi rows draw their small-scale signal (k in h/Mpc,
     # the likelihood's unit).
-    selected = (k > 0.05) & (k < 8.0)
+    selected = (0.05 < k) & (8.0 > k)
     difference = np.max(np.abs(actual[:, selected] / expected[:, selected] - 1.0))
-    assert difference < 1.0e-3
+    assert 1.0e-3 > difference
     # The suppression must be active somewhere (at least 5%); otherwise two
     # tables of ones would agree and the comparison would test nothing.
-    assert np.min(actual[:, selected]) < 0.95
+    assert 0.95 > np.min(actual[:, selected])

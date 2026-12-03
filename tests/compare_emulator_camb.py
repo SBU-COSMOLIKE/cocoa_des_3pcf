@@ -264,13 +264,13 @@ def main(
     if args.mpi:
         from mpi4py import MPI
         mpi_comm = MPI.COMM_WORLD
-    elif int(os.environ.get("OMPI_COMM_WORLD_SIZE", "1")) > 1:
+    elif 1 < int(os.environ.get("OMPI_COMM_WORLD_SIZE", "1")):
         parser.error("Use --mpi with mpirun to distribute work without duplicate writes.")
-    if args.models < 1 or args.limit <= 0:
+    if 1 > args.models or 0 >= args.limit:
         parser.error("models and limit must be positive")
     points_file = args.points.resolve() if args.points is not None else None
     if args.plot_only is not None:
-        if mpi_comm is not None and mpi_comm.Get_rank() != 0:
+        if mpi_comm is not None and 0 != mpi_comm.Get_rank():
             sys.exit(0)
         output = args.plot_only.resolve()
         local = output / "local"
@@ -285,8 +285,8 @@ def main(
         sys.exit(0)
     output_dir = args.output.resolve() if args.output is not None else None
     local_points = args.local_points.resolve() if args.local_points is not None else None
-    official = (standard_configuration and args.models == 50
-                and args.seed == 137 and points_file is None)
+    official = (standard_configuration and 50 == args.models
+                and 137 == args.seed and points_file is None)
     fisher_reference = args.fisher_reference
     if fisher_reference is not None:
         fisher_reference = fisher_reference.resolve()
@@ -303,7 +303,7 @@ def main(
         fisher_reference = benchmark
     try:
         threads = int(os.environ["OMP_NUM_THREADS"].split(",", 1)[0])
-        if threads < 1:
+        if 1 > threads:
             raise ValueError
     except ValueError:
         parser.error("OMP_NUM_THREADS must start with a positive integer")
@@ -383,5 +383,5 @@ def main(
         )
     sys.exit(1 if failed else 0)
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     main()

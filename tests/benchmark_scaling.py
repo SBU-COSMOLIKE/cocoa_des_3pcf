@@ -251,7 +251,7 @@ def child(arguments):
 
 def summary(arguments):
     """Check the children's records and write the medians to summary.json."""
-    if not np.isfinite(arguments.tolerance) or arguments.tolerance < 0:
+    if not np.isfinite(arguments.tolerance) or 0 > arguments.tolerance:
         raise ValueError("Scaling tolerance must be finite and nonnegative.")
     records = {}
     for threads in arguments.threads:
@@ -279,14 +279,14 @@ def summary(arguments):
                 "evaluated exactly once at every point.",
             )
         vectors = record["datavector"]
-        if (vectors.ndim != 2 or vectors.shape != reference.shape
+        if (2 != vectors.ndim or vectors.shape != reference.shape
                 or vectors.shape[0] != arguments.npoints or not vectors.shape[1]
                 or not np.all(np.isfinite(vectors))):
             raise ValueError(f"{threads} threads: invalid or nonfinite data vectors.")
         spent = record["spent"]
         full = record["full"]
-        if (not np.all(np.isfinite(spent)) or np.any(spent < 0)
-                or not np.all(np.isfinite(full)) or np.any(full <= 0)):
+        if (not np.all(np.isfinite(spent)) or np.any(0 > spent)
+                or not np.all(np.isfinite(full)) or np.any(0 >= full)):
             raise ValueError(f"{threads} threads: invalid component or elapsed times.")
         for index in range(1, vectors.shape[0]):
             if np.array_equal(vectors[index], vectors[index - 1]):
@@ -298,7 +298,7 @@ def summary(arguments):
         # agreement is the largest entry difference relative to it.
         scale = np.max(np.abs(reference), axis=1)
         difference = np.max(np.abs(vectors - reference), axis=1)
-        if np.any((scale == 0) & (difference != 0)):
+        if np.any((0 == scale) & (0 != difference)):
             raise ValueError(
                 f"{threads} threads: nonzero prediction for a zero reference.",
             )
@@ -306,7 +306,7 @@ def summary(arguments):
             difference,
             scale,
             out=np.zeros_like(scale),
-            where=scale > 0,
+            where=0 < scale,
         )
         agreement[threads] = float(np.max(change))
         if agreement[threads] > arguments.tolerance:
@@ -414,5 +414,5 @@ def main(argv=None):
         )
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     main()

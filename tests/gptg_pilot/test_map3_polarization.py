@@ -69,7 +69,7 @@ SIDE_EDGES = np.geomspace(
     80.0,
     21,
 )
-FIRST_SIDE = np.flatnonzero(SIDE_EDGES >= 8.0)[0]
+FIRST_SIDE = np.flatnonzero(8.0 <= SIDE_EDGES)[0]
 ANGULAR = dict(
     min_phi=0.016,
     max_phi=3.126,
@@ -181,7 +181,7 @@ def combination_keys():
         k,
     ) in combinations(range(4), 3):
         keys.append(tuple(unit[i] + unit[j] + unit[k]))
-    assert len(keys) == 20, len(keys)
+    assert 20 == len(keys), len(keys)
     return keys
 
 
@@ -318,7 +318,7 @@ def test_multipole_cubic_reconstruction(
             configuration,
             cache,
         ))
-    assert len(cache) == 20, len(cache)
+    assert 20 == len(cache), len(cache)
     for cached in cache.values():
         assert cached.shape == (4,), cached.shape
     for coefficients in (np.array([
@@ -357,7 +357,7 @@ def test_multipole_cubic_reconstruction(
         actual = corr.toSAS(**ANGULAR).calculateMap3(R=RADII)[0]
         error = np.linalg.norm(predicted - actual) / np.linalg.norm(actual)
         print("Multipole cubic reconstruction relative difference:", error)
-        assert error < 2e-11, error
+        assert 2e-11 > error, error
 
 
 def uninterrupted(
@@ -376,7 +376,7 @@ def uninterrupted(
             configuration,
             cache,
         ))
-    assert len(cache) == 20, len(cache)
+    assert 20 == len(cache), len(cache)
     return np.array(full)
 
 
@@ -405,7 +405,7 @@ def test_resumed_requests_reproduce_the_uninterrupted_values(
             cache,
         )
     np.testing.assert_array_equal(shuffled, full)
-    assert len(cache) == 20, len(cache)
+    assert 20 == len(cache), len(cache)
     for unfinished in (
         [1],
         [5, 19],

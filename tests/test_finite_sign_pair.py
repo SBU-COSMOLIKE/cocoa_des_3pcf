@@ -208,7 +208,7 @@ def test_latent_gaussian_distance_and_conditional_residual(
         desired=[6.0, 2.0],
         rtol=2.0e-14,
     )
-    assert result["identity_relative_error"] < 2.0e-14
+    assert 2.0e-14 > result["identity_relative_error"]
 
 
 def test_map3_change_can_be_entirely_predicted_by_two_point_rows():
@@ -230,7 +230,7 @@ def test_map3_change_can_be_entirely_predicted_by_two_point_rows():
         second=second,
         covariance=covariance,
     )
-    assert np.all(first["mean"][2:] != 0.0)
+    assert np.all(0.0 != first["mean"][2:])
     np.testing.assert_allclose(
         actual=result["chi2_joint"],
         desired=5.0,
@@ -241,7 +241,7 @@ def test_map3_change_can_be_entirely_predicted_by_two_point_rows():
         desired=0.0,
         atol=2.0e-14,
     )
-    assert result["chi2_conditional_three_point"] < 1.0e-26
+    assert 1.0e-26 > result["chi2_conditional_three_point"]
 
 
 def test_zero_contrast_and_sign_reversal_need_no_parameter_inverse():
@@ -279,7 +279,7 @@ def test_zero_contrast_and_sign_reversal_need_no_parameter_inverse():
         "chi2_conditional_three_point",
     ):
         assert forward[key] == reverse[key]
-        assert zero[key] == 0.0
+        assert 0.0 == zero[key]
     np.testing.assert_array_equal(
         x=forward["conditional_residual"],
         y=-reverse["conditional_residual"],

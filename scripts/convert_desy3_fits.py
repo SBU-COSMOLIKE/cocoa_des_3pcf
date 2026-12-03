@@ -94,7 +94,7 @@ def _angle_column(
 ):
     """Return an angular column in radians, after checking its FITS unit."""
     unit = hdu.columns[name].unit
-    if unit is None or unit == "":
+    if unit is None or "" == unit:
         unit = assumed_unit
     factors = {
         "arcmin": ARCMIN_TO_RADIAN,
@@ -104,7 +104,7 @@ def _angle_column(
     if unit not in factors:
         raise ValueError(f"{hdu.name}.{name} unit {unit!r} must be arcmin, rad or deg.")
     values = np.asarray(hdu.data[name], dtype=np.float64) * factors[unit]
-    if not np.all(np.isfinite(values)) or np.any(values <= 0.0):
+    if not np.all(np.isfinite(values)) or np.any(0.0 >= values):
         raise ValueError(f"{hdu.name}.{name} requires positive finite angles.")
     return values
 
@@ -117,7 +117,7 @@ def _bin_column(
     """Return one-based FITS source labels as checked zero-based integers."""
     values = np.asarray(table[name])
     if (not np.all(np.isfinite(values)) or np.any(values != np.floor(values))
-            or np.any(values < 1) or np.any(values > nbin)):
+            or np.any(1 > values) or np.any(values > nbin)):
         raise ValueError(f"{name} must contain integer source labels from 1 to {nbin}.")
     return np.asarray(values - 1, dtype=np.int32)
 
@@ -157,7 +157,7 @@ def read_measurement(
             for name in extensions:
                 hdu = hdus[name]
                 table = hdu.data
-                if name == "map3":
+                if "map3" == name:
                     columns = (
                         "THETA1",
                         "THETA2",
@@ -205,7 +205,7 @@ def read_measurement(
                     "BIN2",
                     nbin,
                 )
-                if name == "map3":
+                if "map3" == name:
                     block[:, 2] = _bin_column(
                         table,
                         "BIN3",
@@ -318,7 +318,7 @@ def check_geometry(
         aperture_radii=radii,
         xi_edges=edges,
     )
-    xi = kind != "map3"
+    xi = "map3" != kind
     if not (np.array_equal(rows.kind, kind) and np.array_equal(rows.bins, bins)):
         raise ValueError(
             "FITS row kinds or source bins differ from the dataset geometry.",
@@ -375,7 +375,7 @@ def scale_cut_mask(
     cuts.read(DATA / "upstream_cosmosis/des-y3-scale-cuts.ini")
     ranges = cuts["2pt_like"]
     mask = np.ones(kind.size, dtype=int)
-    for row in np.flatnonzero(kind != "map3"):
+    for row in np.flatnonzero("map3" != kind):
         key = f"angle_range_{kind[row]}_{bins[row, 0] + 1}_{bins[row, 1] + 1}"
         minimum, maximum = map(float, ranges[key].split())
         ang = angles[row, 2] / ARCMIN_TO_RADIAN
@@ -415,8 +415,8 @@ def write_moped_compression(mask):
         xi_edges=edges,
     )
     selected = np.flatnonzero(mask)
-    xi = selected[rows.kind[selected] != "map3"]
-    aperture = selected[rows.kind[selected] == "map3"]
+    xi = selected["map3" != rows.kind[selected]]
+    aperture = selected["map3" == rows.kind[selected]]
     if modes.shape != (16, xi.size):
         raise ValueError(
             f"The MOPED file gives an array of shape {modes.shape} (modes, rows); "
@@ -560,7 +560,7 @@ def main():
         bins,
         angles,
     ))
-    write_vector(DATA / "des_y3_xi_only.mask", (kind != "map3").astype(int))
+    write_vector(DATA / "des_y3_xi_only.mask", ("map3" != kind).astype(int))
 
     # Step 4: the processed source n(z) (demonstration/y3_demo_sources.fits,
     # made from the upstream nz_source table), "z n1 ... n4". Every row is a
@@ -603,7 +603,7 @@ def main():
     ))
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     # No options: --help prints this module's docstring without converting.
     argparse.ArgumentParser(description=__doc__).parse_args()
     main()

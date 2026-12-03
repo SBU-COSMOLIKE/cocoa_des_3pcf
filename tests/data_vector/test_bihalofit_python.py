@@ -431,7 +431,7 @@ def test_gaussian_tail_at_near_zero_shape(shape):
             )
             expected.append(float(value))
     expected = np.asarray(expected)
-    positive = expected > 0.0
+    positive = 0.0 < expected
     np.testing.assert_allclose(
         actual[positive],
         expected[positive],
@@ -538,7 +538,7 @@ def test_table_matches_direct_nodes_and_block_sizes():
         "boost",
         "clamp",
     }
-    assert first["native"]["clamp"] == 0
+    assert 0 == first["native"]["clamp"]
 
 
 @pytest.mark.parametrize(
@@ -569,23 +569,23 @@ def test_cache_keys_and_retained_old_outputs(changed):
     assert producer.prepare(tables=supplied) is original
     replacement = dict(supplied)
     controls = {}
-    if changed == "k":
+    if "k" == changed:
         replacement[changed] = supplied[changed] * 1.01
-    elif changed == "z":
+    elif "z" == changed:
         replacement[changed] = supplied[changed].copy()
         replacement[changed][1:-1] += 0.001
-    elif changed == "omega_m_redshift":
+    elif "omega_m_redshift" == changed:
         replacement[changed] = supplied[changed].copy()
         replacement[changed][1:-1] += 0.001
-    elif changed == "p_linear0":
+    elif "p_linear0" == changed:
         replacement[changed] = supplied[changed] * (supplied["k"] / 0.1)**0.01
-    elif changed == "growth":
+    elif "growth" == changed:
         replacement[changed] = supplied[changed] * np.exp(-0.01 * supplied["z"])
-    elif changed == "omega_m_z":
+    elif "omega_m_z" == changed:
         replacement[changed] = supplied[changed] + 0.02
-    elif changed == "ns":
+    elif "ns" == changed:
         replacement[changed] = 0.99
-    elif changed == "sigma8":
+    elif "sigma8" == changed:
         replacement[changed] = 0.82
     else:
         choices = {
@@ -679,9 +679,9 @@ def test_invalid_baseline_is_rejected_before_native_construction(bad):
         4,
     ))
     redshift = axis.copy()
-    if bad == "shape":
+    if "shape" == bad:
         values = values[:, :, :, :3]
-    elif bad == "irregular":
+    elif "irregular" == bad:
         redshift[1] += 0.01
     else:
         values[0, 0, 0, 0] = np.nan
@@ -757,7 +757,7 @@ class ArrayPower:
     ):
         wave = np.asarray(k) / self.little_h
         power_h = 2.0e4 * wave / (1.0 + (wave / 0.15)**2)**1.8
-        if np.ndim(z) == 1:
+        if 1 == np.ndim(z):
             return power_h[None, :] / (1.0 + np.asarray(z)[:, None])**2 / self.little_h**3
         return power_h / self.little_h**3
 
@@ -776,7 +776,7 @@ class ArrayProvider:
         z,  # redshift values at which the field is requested
         units,  # unit convention requested for the Hubble rate
     ):
-        assert units == "km/s/Mpc"
+        assert "km/s/Mpc" == units
         return np.full(np.asarray(z).shape, 100.0 * self.little_h)
 
     def get_sigma8_z(self, z):
@@ -792,7 +792,7 @@ class ArrayProvider:
         return 0.01 + 0.003 * np.asarray(z)
 
     def get_param(self, name):
-        assert name == "ns"
+        assert "ns" == name
         return self.ns
 
     def get_Pk_interpolator(self, **arguments):
@@ -855,7 +855,7 @@ def test_actual_theory_base_and_provider_contract(
     provider = ArrayProvider()
     theory.initialize_with_provider(provider=provider)
     requirements = theory.get_requirements()
-    assert requirements["Pk_interpolator"]["k_max"] == 5.0
+    assert 5.0 == requirements["Pk_interpolator"]["k_max"]
     assert requirements["Pk_interpolator"]["nonlinear"] is False
     assert "Omega_nu_massive" in requirements
     assert theory.check_cache_and_compute(
@@ -884,7 +884,7 @@ def test_actual_theory_base_and_provider_contract(
     )
     changed = theory.get_matter_bispectrum()
     assert changed is not baseline
-    if variance_source == "shared":
+    if "shared" == variance_source:
         # This explicit provider changes only its sigma8 scalar. Its P and
         # normalized growth stay fixed, so shared smoothing keeps B fixed.
         np.testing.assert_array_equal(
@@ -893,7 +893,7 @@ def test_actual_theory_base_and_provider_contract(
         )
         record = theory.current_state["bihalofit_variance_record"]
         assert record["growth_mode"] == variance_growth
-    assert provider.pk_requests[0]["extrap_kmax"] > 700.0
+    assert 700.0 < provider.pk_requests[0]["extrap_kmax"]
     assert provider.pk_requests[0]["var_pair"] == ("delta_tot", "delta_tot")
     # Check the raw input hash as well: sigma8 renormalization could hide a
     # missing h^3 amplitude factor in a comparison of final bispectra alone.
@@ -923,7 +923,7 @@ def test_actual_theory_base_and_provider_contract(
         "sigma8": provider.sigma8,
     }
     variance = None
-    if variance_source == "local":
+    if "local" == variance_source:
         from theory.bihalofit.variance import ReferenceVariance
         (
             variance,
@@ -937,7 +937,7 @@ def test_actual_theory_base_and_provider_contract(
         )
         assert independent_normalization == normalization
         table["p_linear0"] = table["p_linear0"] * normalization
-    if variance_source == "shared":
+    if "shared" == variance_source:
         table["omega_m"] = float(table["omega_m_z"][0])
         table["p_linear"] = table["growth"][:, None]**2 * table["p_linear0"][None, :]
         snapshot, unused = theory._variance_engine.prepare(

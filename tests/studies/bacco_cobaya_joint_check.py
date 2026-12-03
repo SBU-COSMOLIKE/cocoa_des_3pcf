@@ -95,8 +95,8 @@ def main():
     with get_model(info_or_yaml_or_file=info) as model:
         likelihood = model.likelihood["des_3pcf.joint_shear"]
         for mode in ("NLA", "TATT"):
-            point["DES_A2_1"] = 0.0 if mode == "NLA" else 0.65
-            point["DES_BTA_1"] = 0.0 if mode == "NLA" else 0.91
+            point["DES_A2_1"] = 0.0 if "NLA" == mode else 0.65
+            point["DES_BTA_1"] = 0.0 if "NLA" == mode else 0.91
             score = model.logposterior(params_values=point)
             assert np.isfinite(score.logpost), f"{mode}: log posterior {score.logpost}"
             first = likelihood.get_datavector(**point)
@@ -124,7 +124,7 @@ def main():
                     first[likelihood.map_indices],
                     changed[likelihood.map_indices],
                 ), f"{mode} {parameter}: Map3 did not change"
-                if parameter == "eta_baccoemu":
+                if "eta_baccoemu" == parameter:
                     reused = model.provider.get_result("matter_bispectrum")
                     assert reused is baseline, (
                         f"{mode}: eta_baccoemu rebuilt the gravity-only bispectrum"
@@ -165,7 +165,7 @@ def main():
                     ell=likelihood.xi_ell,
                     bins=likelihood.xi_rows.bins[:, :2],
                 )
-                if exponent == 1:
+                if 1 == exponent:
                     np.testing.assert_array_equal(even, correct)
                 else:
                     assert not np.array_equal(even, correct), (
@@ -181,5 +181,5 @@ def main():
     output.write_text("\n".join(records) + "\n", encoding="utf-8")
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     main()

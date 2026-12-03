@@ -156,7 +156,7 @@ def test_pchip_removes_the_linear_knot_cusp_without_clipping():
                 reconstruction=mode,
                 padding=padding,
             )
-            assert np.all(minus >= 0.0) and np.all(plus >= 0.0)
+            assert np.all(0.0 <= minus) and np.all(0.0 <= plus)
             residuals.append(plus[0, 50] + minus[0, 50] - 2.0 * center[0, 50])
         ratios[mode] = residuals[1] / residuals[0]
     assert 0.48 < ratios["linear_midpoint"] < 0.52
@@ -200,7 +200,7 @@ def test_source_shift_sign_area_support_and_owned_originals():
         0.9,
         atol=2.0e-6,
     )
-    assert shifted[0, 0] == 0.0
+    assert 0.0 == shifted[0, 0]
     assert record["source_shifts"] == [0.1]
     assert record["source_padding"] == PADDING
     np.testing.assert_array_equal(x=density, y=original)
@@ -243,11 +243,11 @@ def test_reconstruction_refuses_undeclared_or_invalid_source_changes(problem):
         num=33,
     )
     padding = PADDING
-    if problem == "padding":
+    if "padding" == problem:
         padding = "zero_outside_native"
-    elif problem == "negative":
+    elif "negative" == problem:
         density[0, 1] = -0.001
-    elif problem == "upper":
+    elif "upper" == problem:
         density[0, -1] = 0.1
     else:
         nodes[3] += 0.001
@@ -354,7 +354,7 @@ def test_source_models_own_axes_and_keep_power_unchanged(
             z=redshift,
             mode=2,
         ))
-        if count == 33:
+        if 33 == count:
             for name, values in reference.items():
                 assert_bits(values, model.radial()[name])
         else:
@@ -547,8 +547,8 @@ def test_measured_edge_padding_keeps_an_endpoint_spike_inside_its_support():
         padding=PADDING,
     )
     assert record["source_unshifted_support"] == [0.0, 1.1]
-    np.testing.assert_array_equal(x=padded[:, nodes >= 1.1], y=0.0)
-    assert np.any(extended[:, nodes > 1.1] > 0.0)
+    np.testing.assert_array_equal(x=padded[:, 1.1 <= nodes], y=0.0)
+    assert np.any(0.0 < extended[:, 1.1 < nodes])
     np.testing.assert_allclose(
         np.trapz(
             padded,
@@ -568,7 +568,7 @@ def test_measured_edge_padding_keeps_an_endpoint_spike_inside_its_support():
         native_low=low,
         native_high=high,
     )
-    np.testing.assert_array_equal(x=shifted[:, nodes > 1.12], y=0.0)
+    np.testing.assert_array_equal(x=shifted[:, 1.12 < nodes], y=0.0)
     with pytest.raises(ValueError, match="edges"):
         reconstructed_sources(
             native_z,

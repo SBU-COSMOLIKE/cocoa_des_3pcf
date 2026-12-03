@@ -62,7 +62,7 @@ def test_constant_window_owned_and_grid_survives_model(
     original = reference_physics_model(factory=factory, **inputs)
     window = np.full(300001, 0.8)
     supplied = window
-    if adapter == "notebook":
+    if "notebook" == adapter:
         storage = np.full(600002, 0.8)
         supplied = storage[::2]
     smoothed = reference_physics_model(
@@ -372,7 +372,7 @@ def test_prepared_query_does_not_interpolate_across_first_two_leg_cutoffs(compil
         400.0,
     ])
     values = grid.multipoles(ell=ell)
-    assert np.any(values[:, :2, :2] != 0.0)
+    assert np.any(0.0 != values[:, :2, :2])
     np.testing.assert_array_equal(x=values[:, 2:, :], y=0.0)
     np.testing.assert_array_equal(x=values[:, :, 2:], y=0.0)
 
@@ -475,7 +475,7 @@ def test_unmatched_analytic_covariance_is_refused(adapter):
         timeout=30,
     )
     output = result.stdout + result.stderr
-    assert result.returncode == 1, output
+    assert 1 == result.returncode, output
     assert "pixel-smoothed means require a separately matched covariance" in output
     assert "Traceback" not in output
     assert "runtime error:" not in output

@@ -251,7 +251,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         indices = np.arange(size, dtype=np.int64)
         if ini.string("mask_file", ""):
             mask = read_vector(path=ini.relativeFileName("mask_file"), size=size)
-            if not np.all((mask == 0) | (mask == 1)):
+            if not np.all((0 == mask) | (1 == mask)):
                 raise ValueError("The mask must have one 0/1 value per data row.")
             indices = np.flatnonzero(mask)
 
@@ -288,7 +288,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
                 metadata = {}
                 if "metadata" in saved.files:
                     metadata = json.loads(str(saved["metadata"].item()))
-                if (ini.int("mock_count", 0) > 0
+                if (0 < ini.int("mock_count", 0)
                         and metadata.get("covariance_training_independent") is False):
                     raise ValueError(
                         "The compression was trained on the simulations of the "
@@ -321,14 +321,14 @@ class _cosmolike_prototype_base(DataSetLikelihood):
                 f"use_emulator = {self.use_emulator!r}; des_3pcf supports 0 "
                 "(CAMB) and 2 (emulators, no CAMB).",
             )
-        if self.use_emulator == 2 and self.external_baryon_response:
+        if 2 == self.use_emulator and self.external_baryon_response:
             raise ValueError(
                 "external_baryon_response needs the bacco_bispectrum block, which "
                 "reads CAMB's results; use_emulator = 2 runs without CAMB.",
             )
         if self.external_baryon_suppression:
-            kept_map3 = int(np.count_nonzero(self.rows.kind[indices] == "map3"))
-            if kept_map3 > 0:
+            kept_map3 = int(np.count_nonzero("map3" == self.rows.kind[indices]))
+            if 0 < kept_map3:
                 raise ValueError(
                     "external_baryon_suppression supplies only the power "
                     "response R_P; it has no bispectrum response R_B for the "
@@ -478,12 +478,12 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # plan on a subset of rows. The aperture filter radii come from the
         # measurement file (the Map3 rows' angles).
         # ------------------------------------------------------------------
-        self.map_indices = np.flatnonzero(self.rows.kind == "map3")
-        self.xi_indices = np.flatnonzero(self.rows.kind != "map3")
+        self.map_indices = np.flatnonzero("map3" == self.rows.kind)
+        self.xi_indices = np.flatnonzero("map3" != self.rows.kind)
         # A bool is refused first (int(True) == True); 3.0 passes and is
         # stored as the integer np.geomspace needs.
         if (isinstance(self.sas_ntheta, bool)
-                or int(self.sas_ntheta) != self.sas_ntheta or self.sas_ntheta < 1):
+                or int(self.sas_ntheta) != self.sas_ntheta or 1 > self.sas_ntheta):
             raise ValueError(
                 f"sas_ntheta = {self.sas_ntheta} is not a positive integer; set at "
                 "least 1 logarithmic side bin with the likelihood yaml key sas_ntheta.",
@@ -495,7 +495,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             self.sas_ntheta + 1,
         )
         kept = edges[:-1][edges[:-1] >= self.sas_theta_lower_cut_arcmin]
-        if kept.size == 0:
+        if 0 == kept.size:
             raise ValueError(
                 f"No side bin has a lower edge >= sas_theta_lower_cut_arcmin = "
                 f"{self.sas_theta_lower_cut_arcmin}; the largest lower edge is "
@@ -560,7 +560,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             pair_weight="uniform_area",
         )
         self.xi_sign = np.where(
-            self.xi_rows.kind == "xim",
+            "xim" == self.xi_rows.kind,
             -1,
             1,
         ).astype(np.int32)
@@ -608,7 +608,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # CAMB's own, or emulmps's with cold_power: eisenstein_hu.
         requirements["Pk_interpolator"]["vars_pairs"].append(
             ("delta_nonu", "delta_nonu"))
-        if self.use_emulator == 2:
+        if 2 == self.use_emulator:
             # As in des_y6: set_cosmo_related builds Omega_m(z) and
             # Omega_nu h^2 from H(z), omegam and mnu.
             requirements["mnu"] = None
@@ -771,7 +771,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # ------------------------------------------------------------------
         omegam = float(self.provider.get_param("omegam"))
         omegab = float(self.provider.get_param("omegab"))
-        if self.use_emulator == 2:
+        if 2 == self.use_emulator:
             mnu = self.provider.get_param("mnu")
             omegan2 = mnu*(3.046/3.0)**0.75/94.0708
             self.omega_m_z = (omegam * (1.0 + self.z_interp_2D)**3
@@ -903,7 +903,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         rows = self.provider.get_result("baryon_suppression")
         nz = self.z_interp_2D.size
         nk = self.log10k_interp_2D.size
-        if self.h > 1.0:
+        if 1.0 < self.h:
             raise ValueError(
                 f"external_baryon_suppression requires h <= 1; observed "
                 f"h = {self.h}. The shifted table nodes h * k would exceed the "
@@ -923,7 +923,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
                     f"The bfmt R_P at z = {redshift} must have {nk} values; "
                     f"observed shape {values.shape}.",
                 )
-            if not np.all(np.isfinite(values)) or np.any(values <= 0.0):
+            if not np.all(np.isfinite(values)) or np.any(0.0 >= values):
                 raise ValueError(
                     f"The bfmt R_P at z = {redshift} must be positive and "
                     f"finite; observed minimum {np.min(values)}.",

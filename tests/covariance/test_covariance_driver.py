@@ -83,7 +83,7 @@ def evaluated():
 
 def xi_indices(likelihood):
     """Return the indices of the xi_+ and xi_- rows (kind other than map3)."""
-    return np.flatnonzero(likelihood.rows.kind != "map3")
+    return np.flatnonzero("map3" != likelihood.rows.kind)
 
 
 @pytest.fixture(scope="module")
@@ -128,7 +128,7 @@ def test_matrix_is_symmetric_finite_and_positive(result):
     assert np.array_equal(covariance, covariance.T)
     np.linalg.cholesky(covariance)
     smallest = np.linalg.eigvalsh(covariance)[0]
-    assert smallest > 0.0, f"minimum eigenvalue {smallest}"
+    assert 0.0 < smallest, f"minimum eigenvalue {smallest}"
     assert result["terms"].shape == (
         6,
         400,
@@ -280,7 +280,7 @@ def test_driver_refuses_an_existing_output(
             "--output",
             str(existing),
         ])
-    assert stopped.value.code == 2
+    assert 2 == stopped.value.code
     assert "exists" in capsys.readouterr().err
     with pytest.raises(FileExistsError):
         survey.save(

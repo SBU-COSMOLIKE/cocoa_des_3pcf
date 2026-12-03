@@ -242,7 +242,7 @@ def test_massless_neutrinos(response_model):
     point["mnu"] = 0.0
     response_model.loglike(params_values=point, return_derived=False)
     response = response_model.provider.get_result("baryon_response")
-    assert response["metadata"]["neutrino_fraction"] == 0.0, response["metadata"]
+    assert 0.0 == response["metadata"]["neutrino_fraction"], response["metadata"]
     assert np.all(np.isfinite(response["native"]["log_power"])), (
         "nonfinite ln R_P entries")
 
@@ -310,7 +310,7 @@ def test_numbered_bacco_instructions(number):
                     "",
                     1,
                 )
-            elif line.strip() == "external_baryon_response: false":
+            elif "external_baryon_response: false" == line.strip():
                 line = line.replace("false", "true")
             enabled.append(line)
         info = yaml.safe_load("\n".join(enabled))
@@ -323,7 +323,7 @@ def test_numbered_bacco_instructions(number):
         likelihood = info["likelihood"]["des_3pcf.joint_shear"]
         assert likelihood["external_baryon_response"], f"case {number}"
         assert likelihood["data_file"] == DATASETS[number], likelihood["data_file"]
-        assert info["params"]["M_c_baccoemu"] == 14.0, info["params"]["M_c_baccoemu"]
+        assert 14.0 == info["params"]["M_c_baccoemu"], info["params"]["M_c_baccoemu"]
         enabled_cases.append(info)
     for case in enabled_cases[1:]:
         for section in (
@@ -377,4 +377,4 @@ def test_cocoa_registration_and_cleanup(
         capture_output=True,
         text=True,
     )
-    assert result.returncode == 0, result.stdout + result.stderr
+    assert 0 == result.returncode, result.stdout + result.stderr

@@ -222,9 +222,9 @@ def test_component_pme_refuses_indefinite_components(component):
     model = np.eye(2)
     baseline = 0.3 * model
     sample = baseline.copy()
-    if component == "known":
+    if "known" == component:
         baseline = 1.3 * model
-    elif component == "modeled":
+    elif "modeled" == component:
         baseline = np.array([[0.0, 0.2], [0.2, 0.0]])
     else:
         sample = np.array([[0.0, 0.2], [0.2, 0.0]])

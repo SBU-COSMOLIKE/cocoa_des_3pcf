@@ -146,7 +146,7 @@ class LinearCompression:
         # Shape: a compression is short and wide (at most as many output
         # modes as input rows), two-dimensional, nonempty and finite.
         # ------------------------------------------------------------------
-        if (matrix.ndim != 2 or min(matrix.shape) < 1
+        if (2 != matrix.ndim or 1 > min(matrix.shape)
                 or matrix.shape[0] > matrix.shape[1]
                 or not np.all(np.isfinite(matrix))):
             raise ValueError("Compression needs a finite, nonempty short-wide matrix.")
@@ -158,7 +158,7 @@ class LinearCompression:
         # ------------------------------------------------------------------
         for labels, count in ((original, matrix.shape[1]), (output, matrix.shape[0])):
             if (labels.shape != (count,) or np.unique(labels).size != count
-                    or np.any(np.char.str_len(labels) == 0)):
+                    or np.any(0 == np.char.str_len(labels))):
                 raise ValueError("Compression labels must be unique and match its axes.")
 
         # ------------------------------------------------------------------
@@ -167,7 +167,7 @@ class LinearCompression:
         # dependent on another mode.
         # ------------------------------------------------------------------
         scale = np.max(np.abs(matrix), axis=1)
-        if np.any(scale == 0.0):
+        if np.any(0.0 == scale):
             raise ValueError("Compression has a zero row; remove that mode.")
         if np.linalg.matrix_rank(matrix / scale[:, None]) != matrix.shape[0]:
             raise ValueError("Compression rows are dependent; remove duplicate modes.")
@@ -363,8 +363,8 @@ def fit_compression(
     labels = np.asarray(labels, dtype=str)
     kind = np.asarray(kind, dtype=str)
     size = covariance.shape[0]
-    if (derivatives.ndim != 2 or derivatives.shape[0] != size
-            or derivatives.shape[1] < 1 or not np.all(np.isfinite(derivatives))
+    if (2 != derivatives.ndim or derivatives.shape[0] != size
+            or 1 > derivatives.shape[1] or not np.all(np.isfinite(derivatives))
             or labels.shape != (size,) or kind.shape != (size,)):
         raise ValueError(
             "Training derivatives and row descriptions have inconsistent sizes.",
@@ -384,16 +384,16 @@ def fit_compression(
     # ----------------------------------------------------------------------
     retained = np.empty(0, dtype=int)
     compressed = np.arange(size)
-    if mode != "joint":
+    if "joint" != mode:
         if not np.all(np.isin(kind, [
             "xip",
             "xim",
             "map3",
         ])):
             raise ValueError("Partial compression requires xip/xim/map3 row kinds.")
-        retained = np.flatnonzero(kind == "map3")
-        compressed = np.flatnonzero(kind != "map3")
-    if compressed.size == 0:
+        retained = np.flatnonzero("map3" == kind)
+        compressed = np.flatnonzero("map3" != kind)
+    if 0 == compressed.size:
         raise ValueError("There are no rows in the requested compression block.")
 
     # ----------------------------------------------------------------------
@@ -406,7 +406,7 @@ def fit_compression(
     # ----------------------------------------------------------------------
     conditional = covariance[np.ix_(compressed, compressed)].copy()
     response = derivatives[compressed].copy()
-    if mode == "conditional_xi" and retained.size:
+    if "conditional_xi" == mode and retained.size:
         other = covariance[np.ix_(retained, retained)]
         cross = covariance[np.ix_(compressed, retained)]
         factor = np.linalg.cholesky(other)
@@ -450,7 +450,7 @@ def fit_compression(
     if not np.all(np.isfinite(whitened)):
         raise ValueError("Whitened derivatives overflow; rescale the training units.")
     maxima = np.max(np.abs(whitened), axis=0)
-    active = maxima > 0.0
+    active = 0.0 < maxima
     scales = np.zeros(derivatives.shape[1])
     if np.any(active):
         scaled = whitened[:, active] / maxima[active]
@@ -465,7 +465,7 @@ def fit_compression(
         basis = np.empty((compressed.size, 0))
         singular = np.empty(0)
         rank = 0
-    if rank + retained.size == 0:
+    if 0 == rank + retained.size:
         raise ValueError("Training derivatives contain no response to retain.")
 
     # ----------------------------------------------------------------------
@@ -587,7 +587,7 @@ def finite_simulation_factors(
         # A bool or non-numeric value is refused before np.isfinite,
         # which would raise TypeError on it.
         if (isinstance(value, bool) or not isinstance(value, numbers.Real)
-                or not np.isfinite(value) or int(value) != value or value < 1):
+                or not np.isfinite(value) or int(value) != value or 1 > value):
             raise ValueError(
                 f"{name} = {value!r}; the simulation, data and parameter "
                 "counts must be positive integers.",
@@ -607,7 +607,7 @@ def finite_simulation_factors(
             "data vector or use more simulations.",
         )
     if (isinstance(chi2_min, bool) or not isinstance(chi2_min, numbers.Real)
-            or not np.isfinite(chi2_min) or chi2_min < 0.0):
+            or not np.isfinite(chi2_min) or 0.0 > chi2_min):
         raise ValueError(
             f"chi2_min = {chi2_min!r}; the best-fit chi2 must be finite and "
             "nonnegative (0 for a noise-free vector).",

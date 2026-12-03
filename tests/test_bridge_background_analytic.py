@@ -193,7 +193,7 @@ class BackgroundObserver:
             2: "node count mismatch or missing background array",
             3: "nonfinite background sample",
         }
-        assert status == 0, (
+        assert 0 == status, (
             f"Bridge copy failed: {reasons.get(status, 'unknown C status')} "
             f"(status={status}, expected nodes={count}). Check the installed "
             "tables and that the extension was built from these public headers."
@@ -235,7 +235,7 @@ def background_observer(
         "-O0",
         "-fPIC",
     ])
-    if sys.platform == "darwin":
+    if "darwin" == sys.platform:
         command.append("-dynamiclib")
     else:
         command.append("-shared")
@@ -575,7 +575,7 @@ def ia_observables(
         "gg": gg,
         "ii": 0.5 * (plus + minus) - gg,
     }
-    assert np.all(result["ii"] > 0.0), "The controlled II signal must be positive."
+    assert np.all(0.0 < result["ii"]), "The controlled II signal must be positive."
     sides = query["sides"]
     triplet = query["triplet"]
     for name, legs in zip(("ggi", "iii"), query["placement_masks"]):
@@ -650,14 +650,14 @@ def compare_ia(
     result = {}
     for name in reference:
         scale = float(np.max(np.abs(reference[name])))
-        assert scale > 0.0, f"The controlled {name} signal must be nonzero."
+        assert 0.0 < scale, f"The controlled {name} signal must be nonzero."
         error = float(np.max(np.abs(actual[name] - reference[name])) / scale)
         result[name] = {
             "relative_error": error,
             "bridge": actual[name].tolist(),
             "analytic_jacobian": reference[name].tolist(),
         }
-    assert result["gg"]["relative_error"] < 3.0e-11
+    assert 3.0e-11 > result["gg"]["relative_error"]
     return result
 
 
@@ -727,7 +727,7 @@ def test_linear_distance_has_exact_inverse_units(
         measurements=measurements,
     )
     for values in observables.values():
-        assert values["relative_error"] < 3.0e-11
+        assert 3.0e-11 > values["relative_error"]
 
 
 def test_curved_distance_derivative_refines(
@@ -794,8 +794,8 @@ def test_curved_distance_derivative_refines(
         assert current["interior_maximum"] < 0.3 * previous["interior_maximum"]
         assert current["observer"] < 0.55 * previous["observer"]
         assert current["upper_endpoint"] < 0.3 * previous["upper_endpoint"]
-    assert measurements[-1]["interior_maximum"] < 5.0e-6
-    assert measurements[-1]["upper_endpoint"] < 1.0e-5
+    assert 5.0e-6 > measurements[-1]["interior_maximum"]
+    assert 1.0e-5 > measurements[-1]["upper_endpoint"]
 
 
 def test_ia_projection_refines_with_the_background(
@@ -853,7 +853,7 @@ def test_ia_projection_refines_with_the_background(
         # Measured maximum at 321 nodes: 1.345e-6. This separate absolute
         # allowance is about four times that value; it is not an IA theory
         # error budget or a bound for a different source distribution.
-        assert errors[-1] < 5.0e-6, (name, errors)
+        assert 5.0e-6 > errors[-1], (name, errors)
 
 
 def test_production_like_background_sampling(
@@ -934,6 +934,6 @@ def test_production_like_background_sampling(
         # of the spacing predict a factor 1/16 for an error that falls as
         # the spacing squared; 0.12 allows finite-grid departures from
         # that rate.
-        assert coarse < 1.2e-4, (name, measurements)
+        assert 1.2e-4 > coarse, (name, measurements)
         assert fine < 0.12 * coarse, (name, measurements)
-        assert fine < 7.0e-6, (name, measurements)
+        assert 7.0e-6 > fine, (name, measurements)

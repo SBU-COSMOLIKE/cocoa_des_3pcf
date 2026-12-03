@@ -82,7 +82,7 @@ from cobaya.model import get_model  # noqa: E402
 from emulmps.emulmps import emulmps  # noqa: E402
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     # Both emulators come from the data folder, so EMULATOR_DATA_DIR selects
     # the linear and the nonlinear network of a candidate checkout.
     linear = data / "emulmps/npce_emul"

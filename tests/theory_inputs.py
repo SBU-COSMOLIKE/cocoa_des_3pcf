@@ -144,17 +144,17 @@ def physics_model(
       ValueError for invalid physical table shapes or domains.
     """
     checked = owned_tables(tables=tables)
-    if checked["k"].size < 4 or checked["z"].size < 4:
+    if 4 > checked["k"].size or 4 > checked["z"].size:
         raise ValueError(
             "Physical-model spline preparation requires at least four k/z nodes.",
         )
-    if checked.get("source_z", checked["z"]).size < 4:
+    if 4 > checked.get("source_z", checked["z"]).size:
         raise ValueError(
             "Physical-model source preparation requires at least four nodes.",
         )
-    if int(kernel_nz) != kernel_nz or kernel_nz < 4:
+    if int(kernel_nz) != kernel_nz or 4 > kernel_nz:
         raise ValueError("kernel_nz must be an integer of at least four.")
-    if abs(checked["omega_m"] + checked["omega_de"] - 1.0) > 1.0e-8:
+    if 1.0e-8 < abs(checked["omega_m"] + checked["omega_de"] - 1.0):
         raise ValueError(
             "The projected physical model requires a spatially flat background.",
         )

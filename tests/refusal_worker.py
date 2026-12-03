@@ -69,7 +69,7 @@ def run_case(
     import cosmolike_des_3pcf_interface as compiled
 
     compiled.set_omp_threads(nthreads=1)
-    if adapter_name == "production":
+    if "production" == adapter_name:
         adapter = compiled.production
     else:
         adapter = compiled.notebook
@@ -87,11 +87,11 @@ def run_case(
             1.0,
         ]])
         width = 0.1
-        if case == "collinear":
+        if "collinear" == case:
             phi[0] = 0.0
-        elif case == "underflow":
+        elif "underflow" == case:
             phi[0] = 1.0e-180
-        elif case == "radius_overflow":
+        elif "radius_overflow" == case:
             filters[0, 1] = 1.0e200
         else:
             width = -0.1
@@ -103,7 +103,7 @@ def run_case(
             dphi=0.1,
             filters=filters,
         )
-    elif case == "negative_gram_weight":
+    elif "negative_gram_weight" == case:
         adapter.connected_gram(
             responses=np.ones((2, 3)),
             weights=np.array([
@@ -112,13 +112,13 @@ def run_case(
                 1.0,
             ]),
         )
-    elif case == "nonfinite":
+    elif "nonfinite" == case:
         adapter.connected_gram(
             responses=np.array([[1.0, np.nan]]), weights=np.ones(2)
         )
-    elif case == "result_overflow":
+    elif "result_overflow" == case:
         adapter.connected_gram(responses=np.full((2, 3), 1.0e200), weights=np.ones(3))
-    elif case == "field_index":
+    elif "field_index" == case:
         adapter.gaussian_aperture_covariance(
             triplets=np.array([[
                 0,
@@ -133,7 +133,7 @@ def run_case(
             pair_zero=np.ones((1, 1)),
             radial_weights=np.ones(2),
         )
-    elif case == "triangle_shape":
+    elif "triangle_shape" == case:
         adapter.aperture_apply(
             wr=np.ones((
                 1,
@@ -156,7 +156,7 @@ def run_case(
                 2,
             )),
         )
-    elif case == "asymmetric_pair":
+    elif "asymmetric_pair" == case:
         pair = np.ones((
             2,
             2,
@@ -173,7 +173,7 @@ def run_case(
             pair_zero=np.ones((2, 2)),
             radial_weights=np.ones(3),
         )
-    elif case == "unaligned":
+    elif "unaligned" == case:
         storage = bytearray(25)
         weights = np.ndarray(
             shape=(3,),
@@ -183,7 +183,7 @@ def run_case(
         )
         weights[:] = 1.0
         adapter.connected_gram(responses=np.ones((2, 3)), weights=weights)
-    elif case == "pixel_covariance":
+    elif "pixel_covariance" == case:
         model = reference_physics_model(
             factory=adapter.PhysicsModel,
             **u.physical_inputs(),
@@ -221,16 +221,16 @@ def run_supplied_case(case):
             inputs=inputs,
             install_scalars=False,
         )
-        if case != "missing_baseline":
+        if "missing_baseline" != case:
             compiled.core.set_baseline_bispectrum(
                 baseline=u.baseline_input(),
                 omega_m_z=np.full(inputs["z"].shape, 0.3),
                 sigma8=0.8,
             )
             compiled.core.model_from_core()
-        if case == "cleared_baseline":
+        if "cleared_baseline" == case:
             compiled.core.set_baseline_bispectrum(baseline=None)
-        if case == "out_of_date_baseline":
+        if "out_of_date_baseline" == case:
             compiled.core.set_cosmological_parameters(
                 omega_matter=0.31,
                 omega_baryon=0.05,
@@ -240,10 +240,10 @@ def run_supplied_case(case):
         compiled.core.model_from_core()
         raise AssertionError("A missing or out-of-date B was accepted.")
     baseline = u.baseline_input()
-    if case == "nonfinite":
+    if "nonfinite" == case:
         baseline["log_bispectrum"][0] = np.nan
     inputs = u.supplied_inputs()
-    if case == "background_size":
+    if "background_size" == case:
         inputs["omega_m_z"] = inputs["omega_m_z"][:-1].copy()
     factory = compiled.production.PhysicsModelWithBispectrum
     model = reference_physics_model(
@@ -252,12 +252,12 @@ def run_supplied_case(case):
         baseline=baseline,
     )
     component = 0
-    if case == "one_halo":
+    if "one_halo" == case:
         component = 2
-    if case == "three_halo":
+    if "three_halo" == case:
         component = 3
     scale = 0.3
-    if case == "domain":
+    if "domain" == case:
         scale = 1.0e10
     sides = np.array([[
         scale,
@@ -272,8 +272,8 @@ def run_supplied_case(case):
     raise AssertionError("the requested refusal did not stop the native query")
 
 
-if __name__ == "__main__":
-    if sys.argv[1] == "supplied":
+if "__main__" == __name__:
+    if "supplied" == sys.argv[1]:
         run_supplied_case(case=sys.argv[2])
     else:
         run_case(case=sys.argv[1], adapter_name=sys.argv[2])

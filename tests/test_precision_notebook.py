@@ -60,11 +60,11 @@ def test_controlled_joint_sample_is_singular_without_requiring_its_inverse():
         validation_count=100,
         seed=21,
     )
-    assert report["sample_rank_in_model_units"] <= 7
+    assert 7 >= report["sample_rank_in_model_units"]
     assert report["sample_inverse_attempted"] is False
     assert report["training_stream"] != report["validation_stream"]
-    assert report["true_residual_spectral_radius"] < 1.0
-    assert np.any(report["system"]["truth"][:6, 6:] != 0.0)
+    assert 1.0 > report["true_residual_spectral_radius"]
+    assert np.any(0.0 != report["system"]["truth"][:6, 6:])
     assert report["diagnostics"]["exact_second_order"]["positive"]
     error = report["diagnostics"]["truth"]["precision_error_eigenvalues"]
     np.testing.assert_allclose(
@@ -103,7 +103,7 @@ def test_external_simulation_rows_and_parent_identity(tmp_path):
         expected_estimator="finite_sas",
     )
     np.testing.assert_array_equal(record["vectors"], vectors)
-    assert record["independent_count"] == 5
+    assert 5 == record["independent_count"]
     with pytest.raises(ValueError, match="overlap"):
         notebook.load_joint_simulations(
             path=path,

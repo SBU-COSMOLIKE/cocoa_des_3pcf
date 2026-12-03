@@ -84,7 +84,7 @@ def test_residual_scaling_preserves_physical_coarse_knots(
         component=2,
     )
     scale = u.gravity_scale(model=model, sides=sides)
-    assert np.any(expected != 0.0), "The TATT residual was not reached"
+    assert np.any(0.0 != expected), "The TATT residual was not reached"
     np.testing.assert_allclose(
         actual=actual / scale,
         desired=expected / scale,
@@ -167,8 +167,8 @@ def test_residual_scaling_keeps_both_signs_and_a_zero(
             rtol=5.0e-11,
             atol=5.0e-11,
         )
-    assert references[0] * references[2] < 0.0
-    assert abs(references[1] / scale[0]) < 1.0e-11
+    assert 0.0 > references[0] * references[2]
+    assert 1.0e-11 > abs(references[1] / scale[0])
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
@@ -236,7 +236,7 @@ def test_residual_scaling_pure_nla_bits(
             expected=ordinary,
             context=f"Pure NLA changed projected component {component}",
         )
-        if adapter == "notebook":
+        if "notebook" == adapter:
             expected = grids[0].multipoles_notebook(
                 ell=ell, component=component,
             )
@@ -405,8 +405,8 @@ def test_residual_scaling_controls_wide_perimeter_tail(
             1.0 - first - second,
         ])
     templates = np.asarray(templates, dtype=np.float64)
-    assert np.all(templates > 0.2)
-    assert np.all(templates < 0.45)
+    assert np.all(0.2 < templates)
+    assert np.all(0.45 > templates)
     perimeters = np.asarray(
         [
             5100.0,
@@ -435,7 +435,7 @@ def test_residual_scaling_controls_wide_perimeter_tail(
         assert np.all(np.isfinite(actual))
         errors.append(float(np.max(np.abs((actual - expected) / gravity))))
     message = f"Raw/scaled/refined maximum GGG-scaled errors: {errors}"
-    assert errors[0] > 1.0e-3, message
+    assert 1.0e-3 < errors[0], message
     assert errors[1] < errors[0] / 4.0, message
     assert errors[2] < errors[1], message
-    assert errors[2] < 0.1, message
+    assert 0.1 > errors[2], message

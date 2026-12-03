@@ -119,9 +119,9 @@ def test_default_cutoff_matches_the_measurement_cutoff():
     ) = evaluate_with_cutoff(mmax=100)
 
     # Both probes are present and every row is computed.
-    assert map_indices.size > 0 and map_indices.size < default.size
+    assert 0 < map_indices.size and map_indices.size < default.size
     assert np.all(np.isfinite(default)) and np.all(np.isfinite(reference))
-    assert np.any(reference[map_indices] != 0.0)
+    assert np.any(0.0 != reference[map_indices])
 
     # The largest relative change of a Map3 row; the xi rows do not
     # depend on the aperture cutoff, so only the Map3 rows are compared

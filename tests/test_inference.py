@@ -177,7 +177,7 @@ def test_selection_before_inverse_and_gaussian_normalization():
     )
     wrong_precision = np.linalg.inv(matrix)[np.ix_(selection, selection)]
     wrong_chi2 = float(residual @ wrong_precision @ residual)
-    assert abs(wrong_chi2 - expected_chi2) > 0.01
+    assert 0.01 < abs(wrong_chi2 - expected_chi2)
     np.testing.assert_array_equal(likelihood.rows.labels, ["map3:first", "xip:first"])
 
 
@@ -193,7 +193,7 @@ def test_cross_covariance_is_retained_and_synthetic_data_are_fiducial():
     np.testing.assert_array_equal(likelihood.data, linear_mean({"amplitude": 1.3}))
     assert not np.array_equal(likelihood.data, rows().values)
     _, fiducial_chi2 = likelihood.score_mean(mean=likelihood.data)
-    assert fiducial_chi2 == 0.0
+    assert 0.0 == fiducial_chi2
     residual = linear_mean({"amplitude": 1.4}) - likelihood.data
     expected = float(residual @ np.linalg.solve(matrix, residual))
     _, measured = likelihood.score_mean(mean=linear_mean({"amplitude": 1.4}))
@@ -207,7 +207,7 @@ def test_cross_covariance_is_retained_and_synthetic_data_are_fiducial():
     independent[:2, 2] = 0.0
     independent[2, :2] = 0.0
     wrong = float(residual @ np.linalg.solve(independent, residual))
-    assert abs(measured - wrong) > 0.001
+    assert 0.001 < abs(measured - wrong)
 
 
 def test_input_ownership_and_restored_check():
@@ -246,7 +246,7 @@ def test_input_ownership_and_restored_check():
         specification={"check": {"parameter": "amplitude", "delta": 0.1}},
     )
     assert result["restored_bitwise"] is True
-    assert result["maximum_absolute_mean_change"] > 0.0
+    assert 0.0 < result["maximum_absolute_mean_change"]
 
 
 def test_normalized_prior_is_not_a_likelihood_penalty():
@@ -263,7 +263,7 @@ def test_normalized_prior_is_not_a_likelihood_penalty():
     },
     )
     distribution = priors["amplitude"]
-    assert distribution.cdf(0.8) - distribution.cdf(-0.8) == 1.0
+    assert 1.0 == distribution.cdf(0.8) - distribution.cdf(-0.8)
     likelihood = make_likelihood(
         predict=linear_mean,
         rows=rows(),
@@ -282,7 +282,7 @@ def test_normalized_prior_is_not_a_likelihood_penalty():
         rtol=3.0e-15,
         atol=0.0,
     )
-    assert abs(distribution.logpdf(point["amplitude"])) > 0.01
+    assert 0.01 < abs(distribution.logpdf(point["amplitude"]))
 
 
 @pytest.mark.parametrize("indices", [

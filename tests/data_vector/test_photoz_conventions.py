@@ -95,12 +95,12 @@ def test_photoz_conventions():
         get_model(info_or_yaml_or_file=info) as model,
     ):
         likelihood = model.likelihood[like_name]
-        assert likelihood.interpolation_type == 1
-        assert likelihood.source_interpolation == "pchip_midpoint"
-        assert likelihood.source_z.size == 9601
+        assert 1 == likelihood.interpolation_type
+        assert "pchip_midpoint" == likelihood.source_interpolation
+        assert 9601 == likelihood.source_z.size
         xi = likelihood.xi_indices
         map3 = likelihood.map_indices
-        assert xi.size == 400 and map3.size == 80
+        assert 400 == xi.size and 80 == map3.size
         covariance = ci.get_joint_covariance()
         assert covariance.shape == (480, 480)
         joint_factor = cho_factor(covariance)
@@ -152,7 +152,7 @@ def test_photoz_conventions():
             blas = [
                 pool["num_threads"]
                 for pool in threadpool_info()
-                if pool["user_api"] == "blas"
+                if "blas" == pool["user_api"]
             ]
             assert native_threads == options["omp_threads"]
             assert blas and set(blas) == {1}
@@ -175,8 +175,8 @@ def test_photoz_conventions():
                 xi_delta = delta[xi]
                 distance = delta @ cho_solve(joint_factor, delta)
                 xi_distance = xi_delta @ cho_solve(xi_factor, xi_delta)
-                assert np.isfinite(distance) and distance > 0.0, label
-                assert np.isfinite(xi_distance) and xi_distance > 0.0, label
+                assert np.isfinite(distance) and 0.0 < distance, label
+                assert np.isfinite(xi_distance) and 0.0 < xi_distance, label
                 print(f"{label} Δχ² for ξ={xi_distance:.2g}, joint={distance:.2g}.")
                 restored = prediction(interpolation=1, zmid=1)
                 np.testing.assert_array_equal(

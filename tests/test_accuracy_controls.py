@@ -34,7 +34,7 @@ def test_nested_los_refinement_preserves_nodes_and_baseline():
     np.testing.assert_array_equal(first[::2], baseline)
     unrefined = ci.accuracy_los_nodes(accuracy=dict(), baseline=baseline)
     np.testing.assert_array_equal(unrefined, baseline)
-    assert first.size == 7, f"{first.size} nodes after refining 4"
+    assert 7 == first.size, f"{first.size} nodes after refining 4"
 
 
 @pytest.mark.parametrize(
@@ -68,9 +68,9 @@ def test_individual_controls_do_not_change_unrelated_counts(name):
     controls = ci.init_3pcf_accuracy(value={name: 2.0})
     for other, value in controls.items():
         if other == name:
-            assert value == 2.0, f"{name} = {value}"
+            assert 2.0 == value, f"{name} = {value}"
         else:
-            assert value == 1.0, f"{name} changed {other} to {value}"
+            assert 1.0 == value, f"{name} changed {other} to {value}"
     # Doubling 9 endpoint nodes keeps both ends: 2*(9-1)+1 = 17.
     # A fixed integration rule has no shared nodes and doubles to 18.
     endpoint_count = ci.accuracy_count(
@@ -79,14 +79,14 @@ def test_individual_controls_do_not_change_unrelated_counts(name):
         stage=name,
         endpoints=True,
     )
-    assert endpoint_count == 17, f"{name}: endpoint doubling gave {endpoint_count}"
+    assert 17 == endpoint_count, f"{name}: endpoint doubling gave {endpoint_count}"
     integration_count = ci.accuracy_count(
         accuracy=controls,
         baseline=9,
         stage=name,
         integration=True,
     )
-    assert integration_count == 18, f"{name}: rule doubling gave {integration_count}"
+    assert 18 == integration_count, f"{name}: rule doubling gave {integration_count}"
 
 
 def test_global_integration_and_sampling_have_distinct_effects():
@@ -147,10 +147,10 @@ def test_global_integration_and_sampling_have_distinct_effects():
         "ell_max": 3000.0,
     }
     resolved = ci.accuracy_projection_settings(accuracy=integration, baseline=baseline)
-    assert resolved["lmax"] == 3
-    assert resolved["ell_min"] == 20.0
-    assert resolved["ell_max"] == 3000.0
-    assert resolved["nmu_log"] == 90
+    assert 3 == resolved["lmax"]
+    assert 20.0 == resolved["ell_min"]
+    assert 3000.0 == resolved["ell_max"]
+    assert 90 == resolved["nmu_log"]
     assert baseline == {
         "lmax": 3,
         "ell_min": 20.0,
@@ -212,8 +212,8 @@ def test_covariance_controls_refine_only_declared_integrals():
     }
     baseline = covariance_inputs(**arguments)
     refined = covariance_inputs(**arguments, accuracy={"covariance_mass_boost": 2.0})
-    assert baseline["mass"].size == 3
-    assert refined["mass"].size == 6
+    assert 3 == baseline["mass"].size
+    assert 6 == refined["mass"].size
     for name in (
         "ell",
         "dell",
@@ -222,7 +222,7 @@ def test_covariance_controls_refine_only_declared_integrals():
         "field_source",
     ):
         np.testing.assert_array_equal(refined[name], baseline[name])
-    assert grids["mass"]["count"] == 3
+    assert 3 == grids["mass"]["count"]
     # Returned preparation arrays must not borrow a writable caller buffer.
     arguments["noise"][:] = 0.0
     grids["profile_radius"][:] = 4.0

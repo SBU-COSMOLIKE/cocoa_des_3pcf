@@ -319,6 +319,6 @@ else:
         "axis": "Omega_m(z) must cover [0,zmax]",
     }
     output = result.stdout + result.stderr
-    assert result.returncode != 0, output
+    assert 0 != result.returncode, output
     assert expected[case] in output, output
     assert "runtime error:" not in result.stderr, output

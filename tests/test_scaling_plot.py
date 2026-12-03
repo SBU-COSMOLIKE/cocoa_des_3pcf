@@ -135,7 +135,7 @@ def test_complete_points_median_baseline_and_ownership(workload_count):
         )
         summary = axes[1].containers[workload].lines[0].get_ydata()
         np.testing.assert_allclose(summary, baseline / np.median(data, axis=1))
-        assert summary[0] == 1.0
+        assert 1.0 == summary[0]
     ideal = axes[1].lines[-1]
     np.testing.assert_array_equal(ideal.get_xdata(), [
         1,
@@ -174,14 +174,14 @@ def test_speedup_uses_ratio_of_medians_and_transformed_extrema():
         13.0,
     ]
     for record in records:
-        if record["workload"] == "Controlled LSST Y1 NLA" and record["threads"] == 4:
+        if "Controlled LSST Y1 NLA" == record["workload"] and 4 == record["threads"]:
             record["seconds"] = changed_times[record["repetition"]]
     figure, axes = plot_thread_scaling(records=records)
     baseline = np.median(
         [
             row["seconds"]
             for row in records
-            if row["workload"] == "Controlled LSST Y1 NLA" and row["threads"] == 1
+            if "Controlled LSST Y1 NLA" == row["workload"] and 1 == row["threads"]
         ],
     )
     result = axes[1].containers[0]
@@ -208,17 +208,17 @@ def test_speedup_uses_ratio_of_medians_and_transformed_extrema():
 def test_invalid_records_are_refused_before_drawing(change):
     """Never replace a failed or absent run with a fabricated observation."""
     records = controlled_records()
-    if change == "missing":
+    if "missing" == change:
         records.pop()
-    elif change == "duplicate":
+    elif "duplicate" == change:
         records[-1] = dict(records[0])
-    elif change == "negative":
+    elif "negative" == change:
         records[0]["seconds"] = -1.0
-    elif change == "nonfinite":
+    elif "nonfinite" == change:
         records[0]["seconds"] = np.nan
-    elif change == "thread":
+    elif "thread" == change:
         records[0]["threads"] = True
-    elif change == "repetition":
+    elif "repetition" == change:
         records[0]["repetition"] = 10
     else:
         records[0]["workload"] = "Third workload"

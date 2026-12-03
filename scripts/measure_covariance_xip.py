@@ -95,9 +95,9 @@ def released_bins(data):
         filename=data / "dv" / "real_2pt_desy3_unblind_g2flip_matchElisa_2025Mar10.fits",
         extname="xip",
     )
-    selected = (rows["BIN1"] == 4) & (rows["BIN2"] == 4)
-    selected &= rows["ANGLEMIN"] >= 39.
-    selected &= rows["ANGLEMAX"] <= 100.
+    selected = (4 == rows["BIN1"]) & (4 == rows["BIN2"])
+    selected &= 39. <= rows["ANGLEMIN"]
+    selected &= 100. >= rows["ANGLEMAX"]
     angular_bins = rows["ANGBIN"][selected]
     if not np.array_equal(angular_bins, np.arange(12, 16)):
         raise ValueError(
@@ -294,7 +294,7 @@ def measure_primaries(
             # Record both sign conventions once; the main sample then uses
             # the explicit east/north assumption only.
             flips = (True,)
-            if number == 0:
+            if 0 == number:
                 flips = (False, True)
             for flip in flips:
                 catalog = shear_catalog(
@@ -321,7 +321,7 @@ def measure_primaries(
                     )
                 text = " ".join(f"{x:.17e}" for x in correlation.xip)
                 stream.write(f"{run} {int(flip)} " + text + "\n")
-                if number == 0:
+                if 0 == number:
                     # Evenly spaced subset of the footprint, chosen from
                     # geometry alone (never from map values).
                     sample = np.linspace(
@@ -397,7 +397,7 @@ def check_self_cross(
         num_threads=TREECORR_THREADS,
     )
     primary = np.loadtxt(fname=output / "xip.txt")
-    selected = (primary[:, 0] == run) & (primary[:, 1] == 1)
+    selected = (primary[:, 0] == run) & (1 == primary[:, 1])
     auto = primary[selected, 2:][0]
     if not np.allclose(
         self_cross.xip,
@@ -493,7 +493,7 @@ def measure_cross_pairs(
                 text = " ".join(f"{x:.17e}" for x in correlation.xip)
                 stream.write(f"{run} {partner_run} {partner_draw} "
                              + text + "\n")
-                if number == 0 and partner_draw == 1:
+                if 0 == number and 1 == partner_draw:
                     check_self_cross(
                         catalog,
                         ra_deg,
@@ -572,7 +572,7 @@ def main():
         help="Number of primary parent maps to measure.",
     )
     args = parser.parse_args()
-    if args.runs < 1:
+    if 1 > args.runs:
         raise ValueError(
             f"Requested {args.runs} runs; choose at least one for a "
             "measurement and more than one for a covariance.",
@@ -647,5 +647,5 @@ def main():
     print(record, flush=True)
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     main()

@@ -29,5 +29,5 @@ sys.path.insert(0, str(core))
 from cocoa_hybrid_sampling import run
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     run(mode="nautilus", project=project, example=6, mcmc_config=True)

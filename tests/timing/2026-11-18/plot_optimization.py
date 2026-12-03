@@ -73,7 +73,7 @@ def read_series(
     Raises:
       ValueError for missing, duplicated, nonnumeric or nonpositive data.
     """
-    expected_count = 4 if kind == "mean" else 2
+    expected_count = 4 if "mean" == kind else 2
     if not isinstance(records, list) or len(records) != expected_count:
         raise ValueError(f"{kind} requires exactly {expected_count} series.")
     result = []
@@ -113,10 +113,10 @@ def read_series(
         pairs.add(key)
         labels.add(record["label"])
         rows = record.get("seconds")
-        if not isinstance(rows, list) or len(rows) != 3:
+        if not isinstance(rows, list) or 3 != len(rows):
             raise ValueError("seconds requires one row per thread count.")
         for row in rows:
-            if not isinstance(row, list) or len(row) != 10:
+            if not isinstance(row, list) or 10 != len(row):
                 raise ValueError(
                     "Each thread count requires ten measured times."
                 )
@@ -129,16 +129,16 @@ def read_series(
             dtype=np.float64,
             copy=True,
         )
-        if not np.all(np.isfinite(seconds)) or np.any(seconds <= 0.0):
+        if not np.all(np.isfinite(seconds)) or np.any(0.0 >= seconds):
             raise ValueError("Elapsed times must be finite positive seconds.")
         if "warmup_seconds" in record:
             warmup = record["warmup_seconds"]
-            if not isinstance(warmup, list) or len(warmup) != 3:
+            if not isinstance(warmup, list) or 3 != len(warmup):
                 raise ValueError("warmup_seconds needs three excluded times.")
             for value in warmup:
                 if (isinstance(value, bool)
                         or not isinstance(value, (int, float))
-                        or not np.isfinite(value) or value <= 0.0):
+                        or not np.isfinite(value) or 0.0 >= value):
                     raise ValueError("Warmup times must be positive seconds.")
         result.append(
             {
@@ -148,7 +148,7 @@ def read_series(
                 "seconds": seconds,
             },
         )
-    if kind == "mean":
+    if "mean" == kind:
         expected = {
             ("nla", "original"),
             ("nla", "optimized"),
@@ -177,10 +177,10 @@ def series_style(
       Color, marker, line width, line style and marker-face color.
       Original curves are dashed/open; optimized curves are solid/filled.
     """
-    if kind == "mean":
-        blue = series["case"] == "nla"
+    if "mean" == kind:
+        blue = "nla" == series["case"]
     else:
-        blue = series["variant"] == "original"
+        blue = "original" == series["variant"]
     if blue:
         color = "#0072B2"
         marker = "o"
@@ -189,7 +189,7 @@ def series_style(
         color = "#E69F00"
         marker = "s"
         width = 1.8
-    original = series["variant"] == "original"
+    original = "original" == series["variant"]
     linestyle = "--" if original else "-"
     face = "white" if original else color
     return (
@@ -215,7 +215,7 @@ def line_points(
       crossings with label boxes; point-only artists retain their centers.
     """
     coordinates = np.asarray(line.get_xydata(), dtype=np.float64)
-    if coordinates.size == 0:
+    if 0 == coordinates.size:
         return np.empty(shape=(0, 2))
     if line.get_linestyle() not in (
         "None",
@@ -356,7 +356,7 @@ def draw_figure(
         ):
             speedups = medians[0] / seconds
             summaries = medians[0] / medians
-        if (not np.all(np.isfinite(speedups)) or np.any(speedups <= 0.0)
+        if (not np.all(np.isfinite(speedups)) or np.any(0.0 >= speedups)
                 or not np.all(np.isfinite(summaries))):
             raise ValueError(
                 "Speedup overflows; check the supplied time units."
@@ -424,7 +424,7 @@ def draw_figure(
                 label=record["label"],
             )
             median_line = median_artists[0]
-            if panel == 0:
+            if 0 == panel:
                 handles.append(median_line)
                 labels.append(record["label"])
     axes[1].plot(
@@ -479,7 +479,7 @@ def draw_figure(
     box = legend.get_window_extent(renderer=renderer)
     gap_pixels = 24.0 * figure.dpi / 72.0
     top = (box.y0 - gap_pixels - figure.bbox.y0) / figure.bbox.height
-    if top <= 0.45:
+    if 0.45 >= top:
         raise RuntimeError(
             "Legend leaves too little plot area; shorten labels."
         )
@@ -537,7 +537,7 @@ def plot_optimization(
     data = json.loads(s=contents)
     if not isinstance(data, dict):
         raise ValueError("The timing JSON must contain one named object.")
-    if data.get("format") != "des3pcf-optimization-timings-v1":
+    if "des3pcf-optimization-timings-v1" != data.get("format"):
         raise ValueError("Input must use des3pcf-optimization-timings-v1.")
     if not isinstance(data.get("about"), str) or not data["about"].strip():
         raise ValueError("about must identify the timing producer and scope.")
@@ -622,5 +622,5 @@ def main():
     print(json.dumps(obj=result, indent=2))
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     main()

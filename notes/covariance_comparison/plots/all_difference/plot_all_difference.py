@@ -48,8 +48,8 @@ folder = Path(__file__).resolve().parent
 first = np.loadtxt(fname=folder / "first.txt")
 second = np.loadtxt(fname=folder / "second.txt")
 assert first.shape == second.shape
-assert np.all(np.diag(first) > 0.)
-assert np.all(np.diag(second) > 0.)
+assert np.all(0. < np.diag(first))
+assert np.all(0. < np.diag(second))
 # Divide by diagonal standard-deviation products. Dividing by individual
 # off-diagonal covariance entries would explode where correlations cross zero.
 scale = np.sqrt(np.outer(np.diag(second), np.diag(second)))

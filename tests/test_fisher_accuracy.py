@@ -43,7 +43,7 @@ def saved_values(
             2.0,
         ):
             point = dict(reference)
-            if multiple != 0.0:
+            if 0.0 != multiple:
                 point[name] = float(reference[name]) + multiple * steps[column]
             vectors.append(np.array(
                 predict(point),
@@ -186,14 +186,14 @@ def test_odd_correlated_error_can_bias_fom_with_zero_jitter_score():
         j=1,
         a=score["a"],
     )
-    assert predicted["ratio"] == 1.0
+    assert 1.0 == predicted["ratio"]
     actual_fisher = score["ddv"].T @ score["ddv"]
     np.testing.assert_allclose(
         np.sqrt(np.linalg.det(actual_fisher)),
         1.375,
         rtol=3.0e-15,
     )
-    assert abs(actual_fisher[0, 1]) > 0.1
+    assert 0.1 < abs(actual_fisher[0, 1])
 
 
 def test_absolute_offsets_reuse_existing_h_and_half_h_model_keys():
@@ -233,7 +233,7 @@ def test_absolute_offsets_reuse_existing_h_and_half_h_model_keys():
         parameters=reference,
         steps=steps,
     )
-    assert len(calls) == 13
+    assert 13 == len(calls)
     adapter = make_offset_predictor(
         predict=cached,
         reference=reference,
@@ -252,12 +252,12 @@ def test_absolute_offsets_reuse_existing_h_and_half_h_model_keys():
                 invcov=np.eye(2),
             )
             assert score["eps"] == step
-    assert len(calls) == 13
+    assert 13 == len(calls)
     assert float(calls[0]["wa"]).hex() == (-0.0).hex()
-    assert all(point["fixed"] == 0.83 for point in calls)
+    assert all(0.83 == point["fixed"] for point in calls)
     with pytest.raises(ValueError, match="Configure candidate accuracy"):
         adapter(param=np.zeros(2), AccuracyBoost=2.0)
-    assert len(calls) == 13
+    assert 13 == len(calls)
 
 
 def test_exact_diagonal_fom_rescoring_keeps_priors_and_marginalization():
@@ -363,11 +363,11 @@ def test_retained_archive_refuses_inconsistent_inputs(invalid):
     ))
     steps = np.array([0.1, 0.2])
     precision = np.eye(3)
-    if invalid == "centers":
+    if "centers" == invalid:
         values[1, 2, 0] = 1.0
-    elif invalid == "steps":
+    elif "steps" == invalid:
         steps[1] = 0.0
-    elif invalid == "precision":
+    elif "precision" == invalid:
         precision = np.eye(2)
     else:
         values[0, 0, 0] = np.nan

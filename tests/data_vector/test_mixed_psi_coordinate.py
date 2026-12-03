@@ -94,7 +94,7 @@ def angular_reference(
                 * np.sum(weights * interpolated * polynomial)
             )
         amplitude = abs(first) + abs(second)
-        if first * second < 0.0:
+        if 0.0 > first * second:
             absolute_integral += 0.5 * width * (
                 abs(first) * (abs(first) / amplitude)
                 + abs(second) * (abs(second) / amplitude)
@@ -111,7 +111,7 @@ def multipoles(
     component,  # bispectrum or projected component to query
 ):
     """Exercise the array conversion of the selected public reader."""
-    if adapter == "notebook":
+    if "notebook" == adapter:
         backing = np.empty(shape=2 * ell.size, dtype=np.float64)
         backing[::2] = ell
         return grid.multipoles_notebook(
@@ -138,7 +138,7 @@ def test_mixed_psi_axis_and_coarse_angular_integral(
     )
     axes = grid.axes()
     logarithms = axes["log_psi"]
-    assert np.all(np.diff(logarithms) > 0.0)
+    assert np.all(0.0 < np.diff(logarithms))
     expected_endpoints = np.asarray(
         [
             math.log(math.atan2(settings["ell_min"], settings["ell_max"])),
@@ -193,7 +193,7 @@ def test_mixed_psi_axis_and_coarse_angular_integral(
                     values=sampled,
                     lmax=settings["lmax"],
                 )
-                assert scale > 0.0
+                assert 0.0 < scale
                 actual = multipoles(
                     grid=grid,
                     adapter=adapter,

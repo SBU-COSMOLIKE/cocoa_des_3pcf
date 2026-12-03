@@ -84,4 +84,4 @@ else:
         check=False,
         timeout=30,
     )
-    assert result.returncode == 0, result.stderr
+    assert 0 == result.returncode, result.stderr

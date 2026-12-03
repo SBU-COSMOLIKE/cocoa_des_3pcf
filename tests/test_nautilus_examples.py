@@ -138,7 +138,7 @@ def test_joint_likelihood_initializes_without_generating_covariance(number):
     assert callable(ci.shear_power_rows)
     assert callable(ci.production.xi_from_power)
     assert callable(ci.notebook.xi_from_power)
-    assert ci.get_joint_data().size == (96 if number == 1 else 480)
+    assert ci.get_joint_data().size == (96 if 1 == number else 480)
     likelihood.close()
 
 
@@ -171,20 +171,20 @@ def test_evaluate_and_emul2_mcmc_use_the_same_science(number):
     component = "des_3pcf.joint_shear"
     assert settings["likelihood"][component]["data_file"] == (
         reference["likelihood"][component]["data_file"])
-    assert settings["likelihood"][component]["use_emulator"] == 2
+    assert 2 == settings["likelihood"][component]["use_emulator"]
     for name, specification in reference["params"].items():
         if isinstance(specification, dict) and "prior" in specification:
             assert settings["params"][name]["prior"] == specification["prior"], name
     expected = dict(reference["prior"])
     expected["emulator_ns_cap"] = "lambda ns: 0.0 if ns <= 1.0625 else -np.inf"
-    if number == 6:
+    if 6 == number:
         # Case 6 (w0wa) also keeps w0 and w0 + wa inside the range where
         # the w0wa H(z) network of emulbaosn is accurate.
         expected["emulator_w_cap"] = "lambda w: 0.0 if w >= -1.35 else -np.inf"
         expected["emulator_w0pwa_cap"] = "lambda w0pwa: 0.0 if w0pwa <= -0.7 else -np.inf"
     assert settings["prior"] == expected
     assert "camb" not in settings["theory"]
-    assert settings["theory"]["bihalofit"]["use_emulator"] == 2
+    assert 2 == settings["theory"]["bihalofit"]["use_emulator"]
     assert settings["output"] == (
         f"./projects/des_3pcf/chains/EXAMPLE_EMUL2_MCMC{number}"
     )
@@ -310,8 +310,8 @@ def test_hybrid_default_keeps_emulator_restrictions(analytic_configuration):
         project=PROJECT,
         example=2,
     ).parse_args([])
-    assert args.input.name == "EXAMPLE_EMUL2_EVALUATE2.yaml"
-    assert args.outroot == "EXAMPLE_EMUL2_NAUTILUS2"
+    assert "EXAMPLE_EMUL2_EVALUATE2.yaml" == args.input.name
+    assert "EXAMPLE_EMUL2_NAUTILUS2" == args.outroot
     with pytest.raises(ValueError, match="use_emulator: 2"):
         load_model(filename=analytic_configuration)
 
@@ -364,13 +364,13 @@ def test_each_launcher_uses_shared_check(
         calls = [
             node
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
-            if isinstance(node, ast.Call) and getattr(
+            if isinstance(node, ast.Call) and "run" == getattr(
                 node.func,
                 "id",
                 None,
-            ) == "run"
+            )
         ]
-        assert len(calls) == 1, path.name
+        assert 1 == len(calls), path.name
         keywords = {item.arg: item.value for item in calls[0].keywords}
         assert ast.literal_eval(keywords["mode"]) == mode, path.name
         assert ast.literal_eval(keywords["example"]) == number, path.name
@@ -389,7 +389,7 @@ def test_each_launcher_uses_shared_check(
         root=tmp_path,
         options=["--check"],
     )
-    assert result.returncode == 0, result.stdout + result.stderr
+    assert 0 == result.returncode, result.stdout + result.stderr
     assert "Sampled parameter order:" in result.stdout
     assert "log likelihood=" in result.stdout
     assert not (tmp_path / "chains").exists()
@@ -425,7 +425,7 @@ def analytic_sample(tmp_path_factory):
         root=root,
         options=SAMPLE_OPTIONS,
     )
-    assert result.returncode == 0, result.stdout + result.stderr
+    assert 0 == result.returncode, result.stdout + result.stderr
     return configuration, root
 
 
@@ -434,7 +434,7 @@ def test_sample_scores_match_the_analytic_posterior(analytic_sample):
     unused, root = analytic_sample
     prefix = root / "chains" / "analytic"
     record = yaml.safe_load(prefix.with_suffix(".yaml").read_text())
-    assert record["posterior_samples"] > 0, record
+    assert 0 < record["posterior_samples"], record
     chain = np.loadtxt(fname=str(prefix) + ".1.txt")
     x = chain[:, 2]
     y = chain[:, 3]
@@ -460,7 +460,7 @@ def test_existing_output_is_not_overwritten(analytic_sample):
         options=SAMPLE_OPTIONS,
     )
     output = repeated.stdout + repeated.stderr
-    assert repeated.returncode != 0, output
+    assert 0 != repeated.returncode, output
     assert "select a new --outroot" in output, output
     after = {}
     for path in prefix.parent.iterdir():

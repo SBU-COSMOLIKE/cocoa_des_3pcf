@@ -136,7 +136,7 @@ def notebook_code_cells(filename):
     """
     cells = []
     for cell in read_notebook(filename)["cells"]:
-        if cell["cell_type"] == "code":
+        if "code" == cell["cell_type"]:
             cells.append(code_source(cell))
     return cells
 
@@ -156,7 +156,7 @@ def notebook_cell(
     for cell in read_notebook(filename)["cells"]:
         if cell.get("id") != identifier:
             continue
-        assert cell["cell_type"] == "code", (
+        assert "code" == cell["cell_type"], (
             f"Cell {identifier} of {filename} is not a code cell.")
         return code_source(cell)
     raise AssertionError(f"{filename} has no cell with ID {identifier}.")
@@ -778,7 +778,7 @@ def joint_precision(covariance):
     # Xi and Map3 carry very different units. Remove those units before
     # solving; otherwise raw inversion can amplify floating-point asymmetry.
     diagonal = np.diag(covariance)
-    if np.any(diagonal <= 0.0):
+    if np.any(0.0 >= diagonal):
         raise ValueError("Joint covariance must have positive diagonal entries.")
     scale = np.sqrt(diagonal)
     correlation = covariance / np.outer(scale, scale)
@@ -850,7 +850,7 @@ def model_inputs(version):
     """
     import numpy as np
 
-    alternate = version == "b"
+    alternate = "b" == version
     wave = np.geomspace(
         1.0e-5,
         1000.0,
@@ -1022,7 +1022,7 @@ def base_inputs(size="base"):
             0,
         ],
     ]
-    if size == "grow":
+    if "grow" == size:
         sources += [0, 1]
         radii += [0.003, 0.002]
         kinds += [1, 2]
@@ -1035,7 +1035,7 @@ def base_inputs(size="base"):
             2,
             0,
         ]]
-    elif size == "shrink":
+    elif "shrink" == size:
         sources = [
             0,
             1,
@@ -1073,7 +1073,7 @@ def base_inputs(size="base"):
     edges = np.zeros(shape=(len(kinds), 2))
     nodes, weights = leggauss(deg=nt)
     for row, kind in enumerate(kinds):
-        if kind >= 2:
+        if 2 <= kind:
             edges[row] = [0.0015, 0.0035]
             theta[row] = 0.0025 + 0.001 * nodes
             theta_weight[row] = weights * theta[row]
@@ -1362,7 +1362,7 @@ def specified_physical_inputs(specification):
         "source_readers": specification["source_readers"],
     }
     variant = specification["variant"]
-    if variant == "k":
+    if "k" == variant:
         # Cocoa changes the bounds or count of a uniform log-k grid.
         # Move both endpoints at fixed count to test coordinate invalidation.
         log10k = np.linspace(
@@ -1371,7 +1371,7 @@ def specified_physical_inputs(specification):
             num=k.size,
         )
         inputs["k"] = 10.0**log10k
-    elif variant == "z":
+    elif "z" == variant:
         # Vary the spacing on two uniform pieces while preserving zero,
         # the upper endpoint and the total count, as Cocoa producers do.
         split = z.size // 2
@@ -1386,22 +1386,22 @@ def specified_physical_inputs(specification):
             num=z.size - split,
         )
         inputs["z"] = np.concatenate((low_z, high_z[1:]))
-    elif variant == "linear":
+    elif "linear" == variant:
         inputs["p_linear0"] *= 1.0 + 0.12 * np.tanh(np.log(k / 0.2))
-    elif variant == "nonlinear":
+    elif "nonlinear" == variant:
         inputs["p_nonlinear"] *= 1.0 + 0.1 / (1.0 + (k[None, :] / 0.4)**2)
-    elif variant == "distance":
+    elif "distance" == variant:
         inputs["chi"] *= 1.04
         inputs["dz_dchi"] /= 1.04
-    elif variant == "jacobian":
+    elif "jacobian" == variant:
         inputs["dz_dchi"] *= 1.0 + 0.06 * z
-    elif variant == "growth":
+    elif "growth" == variant:
         inputs["growth"] /= (1.0 + z)**0.12
-    elif variant == "sources":
+    elif "sources" == variant:
         inputs["sources"] *= 1.0 + 0.2 * z[None, :]
-    elif variant == "source_order":
+    elif "source_order" == variant:
         inputs["sources"] = sources[::-1].copy()
-    elif variant == "cosmology":
+    elif "cosmology" == variant:
         inputs.update(
             omega_m=0.31,
             omega_de=0.69,
@@ -1575,11 +1575,11 @@ def configuration(case):
     reach = "real"
     if case in ("filters", "filter_count"):
         reach = "weights_real"
-    elif case == "sample_count":
+    elif "sample_count" == case:
         reach = "samples"
-    elif case == "bessel_orders":
+    elif "bessel_orders" == case:
         reach = "bessel"
-    elif case == "coupling_queries":
+    elif "coupling_queries" == case:
         reach = "coupling"
     return values, reach
 
@@ -1650,7 +1650,7 @@ def natural(
     multipoles,  # ordered Fourier bispectrum multipoles supplied to the transform
 ):
     """Call the chosen C++ route while keeping the C geometry identical."""
-    if adapter == "notebook":
+    if "notebook" == adapter:
         return compiled.notebook.natural_components(
             plan=plan,
             b_l=notebook_view(values=multipoles),
@@ -1737,7 +1737,7 @@ def retained_route(
     weights,  # real and imaginary aperture contraction weights
 ):
     """Use borrowed production weights or read-only strided notebook copies."""
-    if adapter == "notebook":
+    if "notebook" == adapter:
         return compiled.notebook.aperture_from_grid(
             plan=plan,
             grid=grid,
@@ -1806,7 +1806,7 @@ def make_model(
     from theory.bihalofit.variance import reference_physics_model
 
     inputs = physical_inputs()
-    if adapter == "notebook":
+    if "notebook" == adapter:
         inputs["sources"] = np.asfortranarray(inputs["sources"])
         inputs["p_nonlinear"] = np.asfortranarray(inputs["p_nonlinear"])
         return reference_physics_model(factory=compiled.notebook.PhysicsModel, **inputs)
@@ -1834,7 +1834,7 @@ def make_grid(
 ):
     """Call the borrowing or copying grid constructor with identical physics."""
     bins = source_bins()
-    if adapter == "notebook":
+    if "notebook" == adapter:
         return model.projection_grid_notebook(
             bins=bins,
             parameters=parameters,
@@ -1856,7 +1856,7 @@ def read_grid(
     """Read independent output arrays; notebook triangles use Fortran layout."""
     import numpy as np
 
-    if adapter == "notebook":
+    if "notebook" == adapter:
         return grid.projected_notebook(
             sides=np.asfortranarray(sides),
             component=component,
@@ -1894,7 +1894,7 @@ def gravity_scale(
         parameters=parameters,
         component=1,
     )
-    assert np.all(values > 0.0), "The positive GGG error scale was not reached"
+    assert np.all(0.0 < values), "The positive GGG error scale was not reached"
     return values
 
 
@@ -1948,8 +1948,8 @@ def physical_puv_knots(
                 1.0 - shape[first] - shape[second],
             ],
         )
-        assert np.all(fractions > 0.0)
-        assert np.all(fractions < 0.5)
+        assert np.all(0.0 < fractions)
+        assert np.all(0.5 > fractions)
         triangles.append(perimeter[scale] * fractions)
     return np.asarray(triangles, dtype=np.float64)
 
@@ -1966,7 +1966,7 @@ def retired_matter(
 
     path = TESTS_DIR / "data_vector" / "reference_retired_c_bihalofit.json"
     archive = json.loads(path.read_text())
-    assert archive["core_commit"] == "ef64fb1"
+    assert "ef64fb1" == archive["core_commit"]
     return np.asarray(archive["cases"][case]["matter"][component])
 
 

@@ -59,7 +59,7 @@ def main():
             # The data vector is the synthetic model mean at this fiducial,
             # so chi2 is zero up to accumulated rounding; 1e-6 sits far
             # above that and far below any real model/data mismatch.
-            if not np.isfinite(score.logpost) or chi2 > 1.0e-6:
+            if not np.isfinite(score.logpost) or 1.0e-6 < chi2:
                 raise AssertionError(f"{mode}: reference discrepancy chi2={chi2}.")
             records.append(f"{mode} reference delta_chi2 = {chi2:.17e}")
             for parameter, step in (
@@ -83,5 +83,5 @@ def main():
     args.output.write_text("\n".join(records) + "\n", encoding="utf-8")
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     main()

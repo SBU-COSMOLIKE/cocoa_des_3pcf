@@ -140,7 +140,7 @@ class FakeComm:
         self.late_marker.touch()
 
     def Iprobe(self, source):
-        return len(self.queue) > 0
+        return 0 < len(self.queue)
 
     def recv(
         self,
@@ -157,7 +157,7 @@ class FakeComm:
         if is_last:
             self.busy.remove(rank)
         # Tasks below ten are xi tasks (40 rows); the rest are Map3 (4 rows).
-        if job < 10:
+        if 10 > job:
             row_count = 40
         else:
             row_count = 4
@@ -290,7 +290,7 @@ def test_whole_map_ownership_and_resume(
     saved = np.loadtxt(output / "map_000000.txt")
     np.testing.assert_array_equal(saved, np.full(480, 7.0))
     first_row = np.loadtxt(output / "map_000001.txt")[0]
-    assert first_row == 9.0, f"map one's saved row became {first_row}"
+    assert 9.0 == first_row, f"map one's saved row became {first_row}"
     assert (output / "COMPLETE.before_4.txt").exists()
     complete = (output / "COMPLETE.txt").read_text()
     assert complete.startswith("4 full joint"), complete
@@ -342,9 +342,9 @@ def test_legacy_checkpoint_is_refused_before_any_write(
     make_checkpoint_tree(joint=joint, folder=tmp_path)
     metadata = metadata_text(joint)
     header = joint.VECTOR_HEADER
-    if case == "definition":
+    if "definition" == case:
         metadata = "legacy definition\n"
-    elif case == "header":
+    elif "header" == case:
         header = "old vector"
     else:
         metadata = metadata_text(joint, smoke_pixels=24)

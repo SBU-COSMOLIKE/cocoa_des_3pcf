@@ -398,5 +398,5 @@ def run(options):
     write_json(path=options.output / "report.json", record=report)
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     run(options=arguments())

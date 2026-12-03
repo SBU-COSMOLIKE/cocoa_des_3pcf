@@ -142,7 +142,7 @@ def test_all_wick_pairings(compiled):
         ],
     ], dtype=np.int32)
     matchings = pairings(labels=tuple(range(6)))
-    assert len(matchings) == 15
+    assert 15 == len(matchings)
     expected = np.zeros((3, 3))
 
     # Positions 0..2 belong to the left aperture, 3..5 to the right.
@@ -155,7 +155,7 @@ def test_all_wick_pairings(compiled):
                 for matching in matchings:
                     product = 1.0
                     for first, second in matching:
-                        same_centre = (first < 3) == (second < 3)
+                        same_centre = (3 > first) == (3 > second)
                         if same_centre:
                             product *= pair_zero[labels[first], labels[second]]
                         else:
@@ -262,9 +262,9 @@ def test_connected_gram_rank_and_sign(compiled):
             atol=1.0e-15,
         )
         np.testing.assert_array_equal(actual, actual.T)
-        assert actual[0, 1] < 0.0
-        assert np.linalg.matrix_rank(actual, tol=1.0e-12) == 2
-        assert np.linalg.eigvalsh(actual)[0] >= -1.0e-12
+        assert 0.0 > actual[0, 1]
+        assert 2 == np.linalg.matrix_rank(actual, tol=1.0e-12)
+        assert -1.0e-12 <= np.linalg.eigvalsh(actual)[0]
 
 
 def test_covariance_threads_and_reuse(compiled):

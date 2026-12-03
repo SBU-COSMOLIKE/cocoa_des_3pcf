@@ -150,10 +150,10 @@ def generate_one(
         raise ValueError("precision must be float64 or float32")
     if point_device not in ("cpu", "metal"):
         raise ValueError("point_device must be cpu or metal")
-    if point_batch not in (1, 4) or (point_batch == 4 and point_device != "metal"):
+    if point_batch not in (1, 4) or (4 == point_batch and "metal" != point_device):
         raise ValueError("point_batch=4 requires the Metal point device")
-    if point_device == "metal":
-        if precision != "float32":
+    if "metal" == point_device:
+        if "float32" != precision:
             raise ValueError("Metal point evaluation requires float32")
         import mlx.core as mx
         if not mx.metal.is_available():
@@ -200,14 +200,14 @@ def generate_one(
             roots[ell],
             white,
         ).T
-        if precision == "float32":
+        if "float32" == precision:
             alms = alms.astype(np.complex64)
         shear_maps = np.empty((
             4,
             2,
             len(indices),
         ))
-        if point_batch == 4:
+        if 4 == point_batch:
             # Batch the four source-bin sky fields into one GPU submission.
             # CPU transforms produce these fields first. Separate MPI workers
             # can still do CPU transforms while this rank uses the GPU.
@@ -259,7 +259,7 @@ def generate_one(
             batch_point_end = time.monotonic()
             del gaussian_batch
         for source in range(4):
-            if point_batch == 4:
+            if 4 == point_batch:
                 kappa = kappa_batch[source]
                 # Amortize the batch stages over four bins for the profiler.
                 stage_start = time.monotonic()
@@ -275,7 +275,7 @@ def generate_one(
                     **geometry,
                 )
                 synthesis_end = time.monotonic()
-                if precision == "float64":
+                if "float64" == precision:
                     kappa = np.sqrt(variance[source])*normalized_transform(
                         gaussian=gaussian,
                         parameters=data['parameters'][source],
@@ -301,7 +301,7 @@ def generate_one(
                     ) = data['parameters'][source].astype(
                         np.float32,
                     )
-                    if point_device == "cpu":
+                    if "cpu" == point_device:
                         kappa = amplitude*(transform(
                             gaussian=gaussian,
                             parameters=data['parameters'][source].astype(np.float32),
@@ -338,7 +338,7 @@ def generate_one(
             if result[1] not in (1, 2):
                 raise RuntimeError(f'Harmonic solver did not converge: {result[1:]}')
             solve_end = time.monotonic()
-            shear_factor = factor.astype(np.float32) if precision == "float32" else factor
+            shear_factor = factor.astype(np.float32) if "float32" == precision else factor
             shear = ducc0.sht.synthesis(
                 alm=result[0]*shear_factor,
                 spin=2,
@@ -535,22 +535,22 @@ def parse_options(
     args = parser.parse_args(argv)
     if args.gpu_pipeline and not args.gpu_workers:
         parser.error('--gpu-pipeline requires a GPU worker')
-    if args.gpu_workers and args.precision != 'float32':
+    if args.gpu_workers and 'float32' != args.precision:
         parser.error('--gpu-workers requires --precision float32')
-    if args.point_batch == 4 and args.point_device != 'metal':
+    if 4 == args.point_batch and 'metal' != args.point_device:
         parser.error('--point-batch 4 requires --point-device metal')
-    if args.point_device == 'metal' and args.precision != 'float32':
+    if 'metal' == args.point_device and 'float32' != args.precision:
         parser.error('--point-device metal requires --precision float32')
     total = args.comparison_count + args.validation_count
     if args.limit is None:
         args.limit = total
-    if not 1 <= args.comparison_count <= 100000000 or args.validation_count < 0:
+    if not 1 <= args.comparison_count <= 100000000 or 0 > args.validation_count:
         raise ValueError(
             f'Got comparison count {args.comparison_count} and validation count '
             f'{args.validation_count}; use a positive comparison count and a '
             'nonnegative validation count.',
         )
-    if args.threads < 1 or not 1 <= args.limit <= total:
+    if 1 > args.threads or not 1 <= args.limit <= total:
         raise ValueError(
             f'Got --threads {args.threads} and --limit {args.limit}; use positive '
             f'threads and a limit between 1 and the group total {total}.',
@@ -585,7 +585,7 @@ def prepare_output(
       disagrees with this run's NSIDE, harmonic cutoff or pixels.
     """
     folder = args.output.resolve()
-    if rank == 0:
+    if 0 == rank:
         folder.mkdir(parents=True, exist_ok=True)
         for filename in ('calibration.yaml', 'calibration.npz'):
             destination = folder / filename
@@ -712,7 +712,7 @@ def prepare_generator(
     gpu_sht = None
     # Last ranks own independent Metal contexts. They can overlap CPU shear
     # stages, but compete for GPU bandwidth; measure aggregate throughput.
-    if args.gpu_workers and (size == 1 or rank >= size-args.gpu_workers):
+    if args.gpu_workers and (1 == size or rank >= size-args.gpu_workers):
         from gpu_scalar_sht import MetalScalarSHT
         gpu_sht = MetalScalarSHT(ensemble.geometry, ensemble.record['lmax'])
     generate = partial(
@@ -776,7 +776,7 @@ def replay_journal(
         if not line or line.startswith('#'):
             continue
         columns = line.split()
-        if len(columns) != 20:
+        if 20 != len(columns):
             raise ValueError(
                 f'{journal}: a row has {len(columns)} columns, expected 20 '
                 '(number, seed, two timings, 16 moments); the journal is '
@@ -856,7 +856,7 @@ def read_journals(
                 ))
         journal = folder / f'{group}_measurements.txt'
         streams[group] = journal.open('a', buffering=1)
-        if journal.stat().st_size == 0:
+        if 0 == journal.stat().st_size:
             streams[group].write(
                 '# number seed generation_seconds '
                 'save_measure_seconds moment2[8] moment3[8]\n',
@@ -1119,7 +1119,7 @@ def run_coordinator(
         size,
     )
     arithmetic_stream = (folder / 'arithmetic_workers.txt').open('a', buffering=1)
-    if arithmetic_stream.tell() == 0:
+    if 0 == arithmetic_stream.tell():
         arithmetic_stream.write(
             '# group map_number worker_rank arithmetic; '
             'recovered means existing file kept\n',
@@ -1132,13 +1132,13 @@ def run_coordinator(
         comm.send(task, dest=worker)
         if task is not None:
             active += 1
-    if size == 1:
+    if 1 == size:
         active = len(pending)
     buffered = {}
     next_row = 0
     start = clock()
     while active:
-        if size == 1:
+        if 1 == size:
             # No messages to ourselves: do one map, then use the same
             # ordered journal writer as the multi-process path.
             result = run_one_task(
@@ -1208,7 +1208,7 @@ def run_coordinator(
         # Dispatch by the rank that actually finished, not by map ID.
         # Ordered journal writes do not impose an all-worker barrier:
         # faster workers receive more maps while earlier IDs are buffered.
-        if size == 1:
+        if 1 == size:
             active -= 1
         else:
             task = next(tasks, None)
@@ -1301,14 +1301,14 @@ def main(
     gpu_sht = None
     # With one MPI process, rank zero also computes maps. Otherwise only
     # worker ranks allocate the transform tables; the coordinator stays light.
-    if size == 1 or rank != 0:
+    if 1 == size or 0 != rank:
         generate, gpu_sht = prepare_generator(
             args,
             ensemble,
             rank,
             size,
         )
-    if rank == 0:
+    if 0 == rank:
         run_coordinator(
             comm,
             args,
@@ -1326,7 +1326,7 @@ def main(
     )
 
 
-if __name__ == '__main__':
+if '__main__' == __name__:
     try:
         main()
     except Exception:

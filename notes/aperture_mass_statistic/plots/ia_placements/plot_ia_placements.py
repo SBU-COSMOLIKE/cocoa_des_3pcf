@@ -57,7 +57,7 @@ def assert_legend_clear(
     box = legend.get_window_extent()
     for line in ax.get_lines():
         points = line.get_xydata()
-        if points.size == 0:
+        if 0 == points.size:
             continue
         pixels = ax.transData.transform(points)
         inside = ((pixels[:, 0] >= box.x0) & (pixels[:, 0] <= box.x1)
@@ -101,9 +101,9 @@ fig, ax = plt.subplots(figsize=(6.4, 4.0))
 for i, name in enumerate(names):
     row = values[i]
     for j, value in enumerate(row):
-        if value == 0.0:
+        if 0.0 == value:
             continue
-        filled = value > 0.0
+        filled = 0.0 < value
         ax.plot(
             [positions[j] + offsets[i]],
             [abs(value)],

@@ -146,7 +146,7 @@ def adapter_for_case(
     """Use different declared source/numerical models for the A/B/A test."""
     from native_inputs import two_point_spectra
 
-    if nbin == 2:
+    if 2 == nbin:
         return dict(
             core=core,
             nbin=2,
@@ -246,14 +246,14 @@ def child_calculation(
     first = adapter_for_case(core=core, nbin=2)
     arguments = physical_inputs(nbin=2)
     result = {}
-    if case == "fresh3":
+    if "fresh3" == case:
         second = adapter_for_case(core=core, nbin=3)
         record(
             result=result,
             prefix="reference",
             spectra=two_point_spectra(**second, **physical_inputs(nbin=3)),
         )
-    elif case == "fresh2":
+    elif "fresh2" == case:
         record(
             result=result,
             prefix="reference",
@@ -266,7 +266,7 @@ def child_calculation(
             prefix="before",
             spectra=original,
         )
-        if case == "adapters":
+        if "adapters" == case:
             second = adapter_for_case(core=core, nbin=3)
             record(
                 result=result,
@@ -294,7 +294,7 @@ def child_calculation(
                 prefix="other_again",
                 spectra=two_point_spectra(**second, **physical_inputs(nbin=3)),
             )
-        elif case == "selectors":
+        elif "selectors" == case:
             core.init_cosmo_runmode(is_linear=True)
             core.init_IA(
                 ia_model=0,
@@ -329,7 +329,7 @@ def child_calculation(
                 prefix="after",
                 spectra=two_point_spectra(**first, **arguments),
             )
-        elif case == "half_state":
+        elif "half_state" == case:
             # Even a count change without a corresponding n(z) install must
             # not make a subsequent adapter read old arrays with new sizes.
             core.init_source_sample_size(Ntomo=4)
@@ -351,7 +351,7 @@ def child_calculation(
                 prefix="after_reset",
                 spectra=two_point_spectra(**first, **arguments),
             )
-        elif case == "baryons":
+        elif "baryons" == case:
             table = destination.with_suffix(".h5")
             baryon_test_file(path=table)
             core.init_baryons_contamination(sim="controlled-1", allsims=str(table))
@@ -400,7 +400,7 @@ def run_child(
         check=False,
         timeout=60,
     )
-    assert process.returncode == 0, process.stdout + process.stderr
+    assert 0 == process.returncode, process.stdout + process.stderr
     assert "runtime error:" not in process.stderr
     with np.load(destination, allow_pickle=False) as arrays:
         return {name: arrays[name].copy() for name in arrays.files}
@@ -412,8 +412,8 @@ def clean_references(tmp_path_factory):
     directory = tmp_path_factory.mktemp("ordinary_core_references")
     first = run_child(case="fresh2", directory=directory)
     second = run_child(case="fresh3", directory=directory)
-    assert np.any(first["reference_b"] != 0.0)
-    assert np.any(second["reference_b"] != 0.0)
+    assert np.any(0.0 != first["reference_b"])
+    assert np.any(0.0 != second["reference_b"])
     return first, second
 
 
@@ -443,7 +443,7 @@ def test_ordinary_core_notebook_restoration(
                     expected=first["reference_" + component],
                     context=f"{case}:{prefix}:{component}",
                 )
-    if case == "adapters":
+    if "adapters" == case:
         for prefix in ("other", "other_again"):
             for component in ("e", "b"):
                 assert_bits(
@@ -455,11 +455,11 @@ def test_ordinary_core_notebook_restoration(
         # Establish that the raw selector/baryon edit affected the actual
         # spectrum before testing whether the adapter undid that change.
         assert not np.array_equal(reused["changed_e"], first["reference_e"])
-    if case == "selectors":
+    if "selectors" == case:
         np.testing.assert_array_equal(reused["changed_b"], 0.0)
 
 
-if __name__ == "__main__":
-    if len(sys.argv) != 3:
+if "__main__" == __name__:
+    if 3 != len(sys.argv):
         raise SystemExit("Use CASE OUTPUT.npz.")
     child_calculation(case=sys.argv[1], destination=Path(sys.argv[2]))

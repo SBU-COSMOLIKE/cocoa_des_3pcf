@@ -93,7 +93,7 @@ SIDE_EDGES = np.geomspace(
     80.,
     21,
 )
-FIRST_SIDE = np.flatnonzero(SIDE_EDGES >= 8.)[0]
+FIRST_SIDE = np.flatnonzero(8. <= SIDE_EDGES)[0]
 TASKS_PER_MAP = 30
 
 
@@ -106,7 +106,7 @@ def task_rows(job):
     pair (its xi-plus and xi-minus rows together); task 10..29 measures
     one source triple.
     """
-    if job < 10:
+    if 10 > job:
         xip_rows = np.arange(20 * job, 20 * job + 20)
         xim_rows = 200 + xip_rows
         return np.concatenate((xip_rows, xim_rows))
@@ -124,22 +124,22 @@ def global_id(
     local,  # realization index within the group
 ):
     """Return the global map ID of map number local of one group."""
-    if group == 'comparison':
-        if local < 10000:
+    if 'comparison' == group:
+        if 10000 > local:
             return local
         return local + 5000
-    if local < 5000:
+    if 5000 > local:
         return local + 10000
     return local + 30000
 
 
 def group_and_local(number):
     """Return (group, local map number) of one global map ID."""
-    if number < 10000:
+    if 10000 > number:
         return 'comparison', number
-    if number < 15000:
+    if 15000 > number:
         return 'validation', number - 10000
-    if number < 35000:
+    if 35000 > number:
         return 'comparison', number - 5000
     return 'validation', number - 30000
 
@@ -172,7 +172,7 @@ def check_measurement_revision(
                 f'measurement.txt is not {expected!r}; use a fresh folder.',
             )
         smoke = [line for line in lines if line.startswith('smoke_pixels=')]
-        if len(smoke) != 1:
+        if 1 != len(smoke):
             raise ValueError(
                 f'Missing smoke_pixels definition in {metadata}: found '
                 f'{len(smoke)} smoke_pixels lines, expected one.',
@@ -274,7 +274,7 @@ def polarized_map3(
     for factor, coefficients in terms:
         key = tuple(coefficients)
         if key not in cache:
-            if np.count_nonzero(coefficients) == 1:
+            if 1 == np.count_nonzero(coefficients):
                 catalog = catalogs[int(np.argmax(coefficients))]
             else:
                 # Catalogue shears already include the input flip_g2 sign.
@@ -572,7 +572,7 @@ def run_coordinator(
             result,
             seconds,
         ) = comm.recv(source=MPI.ANY_SOURCE, status=status)
-        two_point = job < 10
+        two_point = 10 > job
         timing_key = (number, two_point)
         block_seconds[timing_key] = block_seconds.get(timing_key, 0.0) + seconds
         values = vectors[number]
@@ -671,7 +671,7 @@ def measure_task(
       float array: the 20 xi_+ then 20 xi_- values of one source pair,
       or the 4 Map3 values of one source triple.
     """
-    if job < 10:
+    if 10 > job:
         first, second = PAIRS[job]
         corr = treecorr.GGCorrelation(
             min_sep=2.5,
@@ -879,7 +879,7 @@ def main(
         comm = MPI.COMM_WORLD
     rank = comm.Get_rank()
     size = comm.Get_size()
-    if size < 2:
+    if 2 > size:
         raise ValueError(
             f'Found {size} MPI rank; use mpiexec with one coordinator and at '
             'least one worker.',
@@ -896,11 +896,11 @@ def main(
             f'A range must not share the main output directory {output}; '
             'choose another --output-dir.',
         )
-    if rank == 0:
+    if 0 == rank:
         output.mkdir(parents=True, exist_ok=True)
     comm.Barrier()
     check_row_order()
-    if rank == 0:
+    if 0 == rank:
         run_coordinator(
             comm,
             args,
@@ -915,7 +915,7 @@ def main(
     )
 
 
-if __name__ == '__main__':
+if '__main__' == __name__:
     try:
         main()
     except Exception:

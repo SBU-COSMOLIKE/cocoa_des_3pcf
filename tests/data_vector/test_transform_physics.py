@@ -78,11 +78,11 @@ def gaussian_moment(
     The recursion chooses either a mean or one partner for its first
     variable, then evaluates the smaller remaining polynomial.
     """
-    if len(variables) == 0:
+    if 0 == len(variables):
         return np.ones_like(means[0])
     vertex, sign = variables[0]
     first_mean = means[vertex]
-    if sign == -1:
+    if -1 == sign:
         first_mean = -first_mean.conj()
     result = first_mean * gaussian_moment(
         variables=variables[1:],
@@ -253,7 +253,7 @@ def test_analytic_spin_phases_and_domain_refinement(compiled):
             error /= np.max(abs(expected[component]))
             component_errors.append(error)
         errors.append(np.asarray(component_errors))
-    assert np.max(errors[1]) < 0.002
+    assert 0.002 > np.max(errors[1])
     assert np.all(errors[1] < errors[0] / 5)
 
     # A conjugate projection does not merely rename components: for this

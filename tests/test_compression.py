@@ -141,20 +141,20 @@ def test_joint_information_and_retained_map3(mode):
     response = transform.apply(values=derivatives)
     fisher = response.T @ np.linalg.solve(reduced, response)
     full = derivatives.T @ np.linalg.solve(covariance, derivatives)
-    if mode == "xi_moped":
+    if "xi_moped" == mode:
         np.testing.assert_allclose(
             actual=fisher,
             desired=[[2.0]],
             atol=1.0e-14,
         )
-        assert full[0, 0] - fisher[0, 0] > 0.5, (full[0, 0], fisher[0, 0])
+        assert 0.5 < full[0, 0] - fisher[0, 0], (full[0, 0], fisher[0, 0])
     else:
         np.testing.assert_allclose(
             actual=fisher,
             desired=full,
             rtol=2.0e-14,
         )
-    if mode != "joint":
+    if "joint" != mode:
         np.testing.assert_array_equal(x=transform.matrix[-1], y=[
             0.0,
             0.0,
@@ -192,7 +192,7 @@ def test_units_order_and_dependent_parameter_columns(mode):
         mode=mode,
         metadata={"source": "unit check"},
     )
-    assert transform.metadata["rank"] == 1, transform.metadata["rank"]
+    assert 1 == transform.metadata["rank"], transform.metadata["rank"]
     response = transform.apply(values=derivatives)
     reduced = transform.covariance(values=covariance)
     np.testing.assert_allclose(
@@ -229,7 +229,7 @@ def test_owned_matrix_serialization_and_row_identity(tmp_path):
     labels[:] = "wrong"
     metadata["training"]["fiducial"] = 2.0
     training = transform.metadata["training"]
-    assert training["fiducial"] == 0.1, training
+    assert 0.1 == training["fiducial"], training
     path = tmp_path / "basis.npz"
     transform.save(path=path)
     restored = load_compression(path=path)
@@ -261,7 +261,7 @@ def test_extreme_parameter_units_do_not_erase_response(scale):
         mode="conditional_xi",
         metadata={"source": "unit test"},
     )
-    assert transform.metadata["rank"] == 1, transform.metadata["rank"]
+    assert 1 == transform.metadata["rank"], transform.metadata["rank"]
     response = transform.apply(values=derivatives)
     reduced = transform.covariance(values=covariance)
     np.testing.assert_allclose(

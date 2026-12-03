@@ -95,7 +95,7 @@ def test_independent_power_and_bispectrum_scalings(
     parameters = {"a1": 0.6}
     power_method = model.nla_power
     bispectrum_method = model.projected
-    if adapter == "notebook":
+    if "notebook" == adapter:
         power_method = model.nla_power_notebook
         bispectrum_method = model.projected_notebook
     original_p = reference.nla_power(
@@ -135,7 +135,7 @@ def test_independent_power_and_bispectrum_scalings(
             original_b * 0.6**amplitude,
             rtol=3.0e-14,
         )
-        if amplitude == 0.0:
+        if 0.0 == amplitude:
             np.testing.assert_array_equal(actual_p, original_p)
             np.testing.assert_array_equal(actual_b, original_b)
     modified = feedback_power_tables(

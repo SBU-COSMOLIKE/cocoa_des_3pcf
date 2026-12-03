@@ -68,13 +68,13 @@ def test_invalid_inputs_stop(
         "asymmetric_pair": "pair must be symmetric",
         "unaligned": "weights has an unaligned buffer",
     }
-    if adapter == "notebook":
+    if "notebook" == adapter:
         expected["negative_gram_weight"] = "Gram weights must be nonnegative"
         expected["triangle_shape"] = (
             "real/imaginary cube shapes and triangle counts must agree"
         )
         expected["result_overflow"] = "Gram result is not finite"
-    assert result.returncode == 1
+    assert 1 == result.returncode
     assert expected[case] in message
     assert "Invalid input returned" not in message
     assert "ModuleNotFoundError" not in message

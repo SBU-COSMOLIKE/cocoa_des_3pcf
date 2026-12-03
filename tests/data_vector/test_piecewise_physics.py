@@ -136,7 +136,7 @@ def test_piecewise_power_refinement(
         )
     assert errors[1] < errors[0] / 3.0
     assert errors[2] < errors[1] / 3.0
-    assert errors[2] < 1.0e-5
+    assert 1.0e-5 > errors[2]
 
 
 def test_python_and_native_piecewise_fit(compiled):

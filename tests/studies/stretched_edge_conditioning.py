@@ -83,7 +83,7 @@ def chart_coordinate(
 
     if ratio <= minimum:
         return -1.0
-    if ratio >= 0.5:
+    if 0.5 <= ratio:
         return 1.0
     normalized = 2.0 * (ratio - minimum) / (0.5 - minimum) - 1.0
     return float(np.arctanh(np.tanh(stretch) * normalized) / stretch)
@@ -169,7 +169,7 @@ def main():
         gravity,
         component=1,
     )
-    if not np.all(ggg > 0.0):
+    if not np.all(0.0 < ggg):
         raise ValueError(f"GGG must be positive at every triangle; got {ggg}.")
     prepared = grid.projected(sides=sides, component=2) / ggg
     direct_residual = direct(
@@ -236,5 +236,5 @@ def main():
     print(json.dumps(record, indent=1))
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     main()

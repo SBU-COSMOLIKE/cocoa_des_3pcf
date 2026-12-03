@@ -112,15 +112,15 @@ def run(output):
     # The true mean is zero; with about 1000 effective samples the Monte
     # Carlo scatter per coordinate is near 1/sqrt(1000), about 0.03, so
     # 0.15 fails a real bias (wrong weights or coordinates), not noise.
-    assert np.max(np.abs(mean)) < 0.15
+    assert 0.15 > np.max(np.abs(mean))
     # Each true variance is close to one, so 0.2 means a 20 % error: far
     # above the sampling scatter, far below a wrong scale or a swapped
     # variance/standard deviation.
-    assert np.max(np.abs(covariance - expected_variance * np.eye(2))) < 0.2
+    assert 0.2 > np.max(np.abs(covariance - expected_variance * np.eye(2)))
     # 0.3 in the log is a 35 % evidence error. A missing prior-volume
     # factor (ln 10 per parameter, about 2.3) or a missing likelihood
     # normalization (ln 2 pi, about 1.8) overshoots it several times.
-    assert abs(resumed.log_z - expected_log_evidence) < 0.3
+    assert 0.3 > abs(resumed.log_z - expected_log_evidence)
     expected_likes = -0.5 * np.sum(points**2, axis=1) - np.log(2.0 * np.pi)
     np.testing.assert_allclose(actual=log_likes, desired=expected_likes)
     (output / "summary.json").write_text(
@@ -134,7 +134,7 @@ def run(output):
     print(json.dumps(record, indent=2), flush=True)
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--output",

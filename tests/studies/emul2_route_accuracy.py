@@ -136,7 +136,7 @@ def run(points=POINTS):
     return rows
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     # No options: --help prints this module's docstring without evaluating.
     argparse.ArgumentParser(description=__doc__).parse_args()
     record = {

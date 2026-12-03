@@ -87,15 +87,15 @@ def grid_case(state):
         1,
         0,
     ]
-    if state == "ia":
+    if "ia" == state:
         case["ia"]["a2"] = 0.9
-    elif state == "nla":
+    elif "nla" == state:
         case["ia"].update(
             a2=0.0,
             bta=0.0,
             ct=0.0,
         )
-    elif state == "bins":
+    elif "bins" == state:
         case["bins"] = [
             1,
             0,
@@ -103,19 +103,19 @@ def grid_case(state):
         ]
     elif state in ("sources", "cosmology"):
         case["physical"]["variant"] = state
-    elif state == "physical_grid_boost":
+    elif "physical_grid_boost" == state:
         case["grid"]["table_boost"] = 3
-    elif state == "bounds":
+    elif "bounds" == state:
         case["grid"].update(ell_min=0.5, ell_max=2.0e5)
-    elif state == "grow":
+    elif "grow" == state:
         case["grid"].update(nell=7, npsi=11)
-    elif state == "shrink":
+    elif "shrink" == state:
         case["grid"].update(nell=4, npsi=5)
-    elif state == "multipole_boost":
+    elif "multipole_boost" == state:
         case["grid"]["multipole_boost"] = 3
-    elif state == "reference":
+    elif "reference" == state:
         case["grid"]["reference_mode"] = 1
-    elif state == "reference_interior":
+    elif "reference_interior" == state:
         # Both reference psi axes contain seven nodes and share endpoints;
         # moving the logarithmic/linear join changes only interior values.
         case["grid"].update(
@@ -123,9 +123,9 @@ def grid_case(state):
             npsi_log=3,
             npsi_linear=4,
         )
-    elif state == "lmax_mismatch":
+    elif "lmax_mismatch" == state:
         case["grid"]["lmax"] = 4
-    elif state != "baseline":
+    elif "baseline" != state:
         raise ValueError(f"Unknown grid-transform state: {state}")
     return case
 
@@ -219,7 +219,7 @@ def fresh_outputs(tmp_path_factory):
             name=state,
             output=destination,
         )
-        assert result.returncode == 0, result.stdout + result.stderr
+        assert 0 == result.returncode, result.stdout + result.stderr
         outputs[state] = np.load(file=destination, allow_pickle=False)
     return outputs
 
@@ -256,7 +256,7 @@ def test_grid_map_reuses_geometry_and_refills_physics(
         sequence = []
         for state in STATES:
             sequence.append(state)
-            if state != "baseline":
+            if "baseline" != state:
                 sequence.append("baseline")
         # Consecutive irregular grids have identical sizes and endpoints.
         # This transition detects keys that omit their interior coordinates.
@@ -362,7 +362,7 @@ def test_grid_lmax_mismatch_stops_before_transform(adapter):
     """A different physical L extent is refused before writing plan scratch."""
     result = run_child(mode="refusal", name=adapter)
     message = result.stdout + result.stderr
-    assert result.returncode == 1, message
+    assert 1 == result.returncode, message
     assert "projected-grid multipoles mismatch the transform plan" in message
     assert "runtime error:" not in message
     assert "Traceback" not in message
@@ -377,7 +377,7 @@ def child_entry():
     compiled.set_omp_threads(nthreads=1)
     mode = sys.argv[1]
     name = sys.argv[2]
-    if mode == "reference":
+    if "reference" == mode:
         grid = prepare_grid(compiled=compiled, state=name)
         result = u.old_route(compiled=compiled, grid=grid)
         np.save(
@@ -385,7 +385,7 @@ def child_entry():
             arr=result,
             allow_pickle=False,
         )
-    elif mode == "refusal":
+    elif "refusal" == mode:
         grid = prepare_grid(compiled=compiled, state="lmax_mismatch")
         (
             plan,
@@ -404,5 +404,5 @@ def child_entry():
         raise ValueError(f"Unknown child operation: {mode}")
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     child_entry()

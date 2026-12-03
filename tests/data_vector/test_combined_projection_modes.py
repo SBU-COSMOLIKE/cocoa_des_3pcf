@@ -77,7 +77,7 @@ def make_combined_model(
         1.8,
     ])
     inputs["source_readers"] = False
-    if adapter == "notebook":
+    if "notebook" == adapter:
         inputs["sources"] = np.asfortranarray(inputs["sources"])
         inputs["p_nonlinear"] = np.asfortranarray(inputs["p_nonlinear"])
         return reference_physics_model(factory=compiled.notebook.PhysicsModel, **inputs)
@@ -92,7 +92,7 @@ def prepare_single(
     settings,  # numerical settings used to prepare this calculation
 ):
     """Prepare a one-triplet reference without the multi-triplet entry point."""
-    if adapter == "notebook":
+    if "notebook" == adapter:
         return model.projection_grid_notebook(
             bins=bins,
             parameters=parameters,
@@ -113,7 +113,7 @@ def prepare_batch(
     settings,  # numerical settings used to prepare this calculation
 ):
     """The notebook path receives a column-major source-label matrix."""
-    if adapter == "notebook":
+    if "notebook" == adapter:
         return model.projection_grids_notebook(
             bins=np.asfortranarray(bins),
             parameters=parameters,
@@ -195,7 +195,7 @@ def test_combined_modes_keep_source_scales_and_triplet_lanes(
             component=1,
         )
         gravity.append(scale)
-        assert np.all(scale > 0.0)
+        assert np.all(0.0 < scale)
         direct = model.projected(
             sides=sides,
             bins=row.copy(),
@@ -203,7 +203,7 @@ def test_combined_modes_keep_source_scales_and_triplet_lanes(
             component=2,
         )
         prepared = grid.projected(sides=sides, component=2)
-        assert np.any(direct != 0.0)
+        assert np.any(0.0 != direct)
         np.testing.assert_allclose(
             actual=prepared / scale,
             desired=direct / scale,

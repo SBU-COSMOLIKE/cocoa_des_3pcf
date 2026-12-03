@@ -82,7 +82,7 @@ def test_pinned_matter_and_all_alignment_components(physical_model):
             component=component,
         )
         expected = np.asarray(record["matter"][component])
-        tolerance = 2.0e-10 if component == 1 else 2.0e-4
+        tolerance = 2.0e-10 if 1 == component else 2.0e-4
         np.testing.assert_allclose(
             actual,
             expected,
@@ -725,7 +725,7 @@ def test_uniform_production_reader_refinement(compiled):
     coarse_error = np.max(np.abs(coarse_value / reference - 1.0))
     fine_error = np.max(np.abs(fine_value / reference - 1.0))
     assert fine_error < coarse_error / 5.0
-    assert fine_error < 3.0e-4
+    assert 3.0e-4 > fine_error
 
 
 def test_reference_grid_nodes_and_source_angular_integral(physical_model):
@@ -1137,7 +1137,7 @@ def test_bihalofit_redshift_preparation_refines(compiled):
     coarse_error = np.max(np.abs(predictions[0] / predictions[2] - 1.0))
     fine_error = np.max(np.abs(predictions[1] / predictions[2] - 1.0))
     assert fine_error < coarse_error / 3.0
-    assert fine_error < 3.0e-4
+    assert 3.0e-4 > fine_error
 
 
 def test_projected_grid_refines_against_direct_ordered_physics(physical_model):
@@ -1237,7 +1237,7 @@ def test_projected_grid_refines_against_direct_ordered_physics(physical_model):
         )
         errors.append(np.max(np.abs(actual - reference) / scale, axis=1))
     assert np.all(errors[1] < errors[0] / 2.0), errors
-    assert np.all(errors[1] < 0.01), errors
+    assert np.all(0.01 > errors[1]), errors
 
 
 def test_nla_power_simd_tiles_and_extrapolation(compiled):
@@ -1342,7 +1342,7 @@ def test_shared_triangle_geometry_all_ia_components(
                 keepdims=True,
             )
             error = np.max(np.abs(actual - reference) / scale_by_point)
-            assert error < 2.0e-13
+            assert 2.0e-13 > error
     arguments["sides"] = np.asfortranarray(sides)
     copied = physical_model.ia_same_shape_notebook(**arguments)
     np.testing.assert_array_equal(actual, copied)
@@ -1414,8 +1414,8 @@ def test_signed_residual_zero_crossing_has_absolute_error_control(physical_model
         parameters=parameters,
         component=2,
     )
-    assert reference[0] * reference[2] < 0.0
-    assert abs(reference[1] / baseline[1]) < 1.0e-12
+    assert 0.0 > reference[0] * reference[2]
+    assert 1.0e-12 > abs(reference[1] / baseline[1])
     settings = u.compact_grid_settings(reference_mode=0)
     settings.update(
         ell_min=1.0,
@@ -1434,7 +1434,7 @@ def test_signed_residual_zero_crossing_has_absolute_error_control(physical_model
         settings=settings,
     )
     actual = grid.projected(sides=sides, component=2)
-    assert np.max(np.abs((actual - reference) / baseline)) < 5.0e-5
+    assert 5.0e-5 > np.max(np.abs((actual - reference) / baseline))
 
 
 def test_production_multipole_interpolation_refines_off_nodes(physical_model):
@@ -1540,7 +1540,7 @@ def test_production_multipole_interpolation_refines_off_nodes(physical_model):
         error = np.max(np.abs(actual - reference) / amplitude, axis=(1, 2))
         discrepancies.append(error)
     assert np.all(discrepancies[1] < discrepancies[0] / 3.0), discrepancies
-    assert np.all(discrepancies[1] < 0.005), discrepancies
+    assert np.all(0.005 > discrepancies[1]), discrepancies
 
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
@@ -1572,4 +1572,4 @@ def test_boosted_model_factory_resolves_both_bindings(
         adapter=adapter,
     )
     np.testing.assert_array_equal(model.radial()["z"][::2], tables["los_z"])
-    assert model.radial()["z"].size == 7
+    assert 7 == model.radial()["z"].size

@@ -66,5 +66,5 @@ JOINT_LADDER = [
 LADDERS = {"joint": JOINT_LADDER}
 
 
-if __name__ == "__main__":
+if "__main__" == __name__:
     main(fisher=True, ladders=LADDERS)

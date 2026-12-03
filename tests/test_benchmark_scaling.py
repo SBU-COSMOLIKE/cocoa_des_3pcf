@@ -111,7 +111,7 @@ def test_driver_records_boundaries_recomputation_and_agreement(tmp_path):
     }
     for threads in ("1", "2"):
         difference = summary["max_relative_difference_to_first_thread_count"][threads]
-        assert difference <= 1.0e-12, f"{threads} threads: difference {difference}"
+        assert 1.0e-12 >= difference, f"{threads} threads: difference {difference}"
 
         with np.load(tmp_path / f"threads_{threads}.npz") as record:
             assert np.all(1 == record["calls"])

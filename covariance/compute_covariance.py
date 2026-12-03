@@ -119,7 +119,7 @@ def main(argv=None):
             f"IGNORE_COSMOLIKE_DES_3PCF_COVARIANCE and recompile",
         )
     threads = os.environ.get("OMP_NUM_THREADS", "")
-    if not threads.isdigit() or int(threads) < 1:
+    if not threads.isdigit() or 1 > int(threads):
         parser.error(f"OMP_NUM_THREADS = {threads!r}; set a positive integer")
 
     # The covariance and output blocks are this program's; Cobaya never
@@ -134,7 +134,7 @@ def main(argv=None):
         )
     if args.output is not None:
         output = args.output
-    if output is None or Path(output).suffix != ".npz":
+    if output is None or ".npz" != Path(output).suffix:
         parser.error(f"output = {output!r}; name a .npz archive")
     output = Path(output)
     if output.exists() and not args.overwrite:
@@ -176,7 +176,7 @@ def main(argv=None):
     # covariance takes the OpenMP team of the environment.
     ci.set_omp_threads(n=int(threads))
     # --xi-only: the xi_+ and xi_- rows, every row whose kind is not map3.
-    xi_rows = np.flatnonzero(likelihood.rows.kind != "map3")
+    xi_rows = np.flatnonzero("map3" != likelihood.rows.kind)
     result = survey.compute(
         interface=ci,
         likelihood=likelihood,
@@ -225,5 +225,5 @@ def main(argv=None):
 
 
 # __name__ is "__main__" only when this file runs as a script.
-if __name__ == "__main__":
+if "__main__" == __name__:
     main()

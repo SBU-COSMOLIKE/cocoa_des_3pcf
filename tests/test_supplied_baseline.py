@@ -378,7 +378,7 @@ def test_covariance_uses_supplied_b_in_each_b_family(compiled):
         model=second,
         inputs=request,
     )
-    cubic = request["row_kind"] == 1
+    cubic = 1 == request["row_kind"]
     np.testing.assert_allclose(
         actual=mean_second[cubic],
         desired=2.0 * mean_first[cubic],
@@ -395,8 +395,8 @@ def test_covariance_uses_supplied_b_in_each_b_family(compiled):
         5,
     ):
         np.testing.assert_array_equal(x=terms_second[term], y=terms_first[term])
-    assert np.any(terms_first[1] != 0.0)
-    assert np.any(terms_first[3] != 0.0)
+    assert np.any(0.0 != terms_first[1])
+    assert np.any(0.0 != terms_first[3])
     np.testing.assert_allclose(
         actual=terms_second[1],
         desired=4.0 * terms_first[1],
@@ -527,7 +527,7 @@ def test_every_supplied_bridge_value_invalidates(
         install_scalars=False,
     )
     baseline = u.baseline_input(varying=False)
-    if field == "signed_zero":
+    if "signed_zero" == field:
         baseline["log_bispectrum"][0] = 0.0
     matter_fraction = np.full(shape=inputs["z"].shape, fill_value=0.3)
     sigma8 = 0.8
@@ -538,25 +538,25 @@ def test_every_supplied_bridge_value_invalidates(
         sigma8=sigma8,
     )
     original = core.model_from_core()
-    if field == "z":
+    if "z" == field:
         baseline["z"] *= 1.01
-    elif field == "logk":
+    elif "logk" == field:
         baseline["logk"] += 0.01
-    elif field == "logu":
+    elif "logu" == field:
         baseline["logu"] *= 1.01
-    elif field == "v":
+    elif "v" == field:
         baseline["v"] *= 0.99
-    elif field == "log_bispectrum":
+    elif "log_bispectrum" == field:
         baseline["log_bispectrum"][0] += 0.01
-    elif field == "boost":
+    elif "boost" == field:
         baseline["boost"] = 3
-    elif field == "clamp":
+    elif "clamp" == field:
         baseline["clamp"] = 1
-    elif field == "omega_m_z":
+    elif "omega_m_z" == field:
         matter_fraction[3] += 0.01
-    elif field == "sigma8":
+    elif "sigma8" == field:
         sigma8 = 0.81
-    elif field == "signed_zero":
+    elif "signed_zero" == field:
         baseline["log_bispectrum"][0] = -0.0
     else:
         resized_axis = {
@@ -631,7 +631,7 @@ def test_supplied_refusals_in_fresh_process(
         timeout=60,
         check=False,
     )
-    assert run.returncode == 1, run.stdout + run.stderr
+    assert 1 == run.returncode, run.stdout + run.stderr
     expected = {
         "missing_baseline": "theory-supplied matter bispectrum",
         "cleared_baseline": "theory-supplied matter bispectrum",
