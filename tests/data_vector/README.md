@@ -373,7 +373,7 @@ each $`\Delta\chi^2`$ threshold; every comparison gave a finite value.
 They are quoted from the committed
 [broad summary](figures/emulator_accuracy_w0wa_broad.txt) and
 [focused summary](figures/emulator_accuracy_w0wa_focused.txt), verbatim
-copies of the summaries of the 25 November 2026 CPL benchmark run (two
+copies of the summaries of the CPL benchmark run (two
 MPI ranks with four OpenMP threads each, the saved `w0wa` benchmark).
 
 | Case | $`\Delta\chi^2<0.2`$ | $`<0.5`$ | $`<1`$ | $`<4`$ | Nonfinite |
@@ -455,7 +455,7 @@ Use `--plot-only /path/to/run` to redraw a completed result. The
 [archived ΛCDM figure](figures/emulator_precision.png), its committed
 [broad](figures/emulator_accuracy_broad.txt) and
 [focused](figures/emulator_accuracy_focused.txt) summaries (verbatim
-from the 25 November 2026 ΛCDM benchmark run) and
+from the ΛCDM benchmark run) and
 [its benchmark inputs](../fisher_reference/) record the same comparison
 for a ΛCDM benchmark. No test or driver reads that folder:
 `compare_emulator_camb.py` and `check_fom_convergence.py` use the CPL
@@ -652,7 +652,7 @@ is the Default calculation, not recomputed, and the row says so.
 The entries below are estimated FoM changes between successive
 settings, quoted from the committed
 [FoM record](figures/fom_accuracy.tsv): a verbatim copy of
-`fisher/fom_accuracy.tsv` from the 25 November 2026 joint run, whose
+`fisher/fom_accuracy.tsv` from the joint run, whose
 stages `default_accuracy`, `refined_accuracy` and
 `confirmation_accuracy` are this table's default, higher and highest.
 
