@@ -22,7 +22,7 @@ pass limit; every other check asserts its stated condition.
 6. [Photo-z convention checks](#photoz-conventions)
 7. [Comparison with the original codes](#code_comparison)
 8. [Matter-spectrum emulator accuracy test](#matter-spectrum-emulator-accuracy-test)
-    1. [Emulator training range](#emulator_training_range)
+    1. [Analysis and emulator bounds](#emulator_training_range)
     2. [Saved comparison figures](#emulator_figures)
     3. [Benchmarks and the physics guard](#emulator_benchmarks)
     4. [Running the comparison](#emulator_running)
@@ -319,11 +319,16 @@ candidate rescales Eisenstein–Hu growth by the square root of the ratio
 of linear power in the CPL cosmology to its matched ΛCDM cosmology at
 $`k=0.05\,\mathrm{Mpc}^{-1}`$.
 
-### Emulator training range <a name="emulator_training_range"></a>
+### Analysis and emulator bounds <a name="emulator_training_range"></a>
+
+Each comparison intersects the sampled priors with the analysis limits
+below and the emulator support cuts. Archived points and plots retain the
+ranges recorded when they were generated.
 
 | Parameter | Range |
 | --- | --- |
-| Total matter density | $`0.2 < \Omega_m < 0.5`$ |
+| Total matter density | $`0.2 < \Omega_m < 0.475`$ |
+| Scalar spectral index | $`0.89 \le n_s \le 1.04`$, within the example prior |
 | Primordial amplitude | $`1 < 10^9 A_s \leq 3.5`$ |
 | Hubble constant | $`H_0 < 85`$ km/s/Mpc |
 | Dark energy today | $`w_0 > -2`$ |
