@@ -104,8 +104,13 @@ SHEAR_PHOTOZ_FID = [_OVERRIDE[f"DES_DZ_S{i}"] for i in range(1, 5)]
 _STATE = {"model": None, "yaml": None, "fiducial": {}}
 
 
-def configure(yaml="EXAMPLE_EVALUATE3.yaml", likelihood=None, theory=None,
-              params=None, threads=1):
+def configure(
+    yaml="EXAMPLE_EVALUATE3.yaml",  # numbered EXAMPLE yaml (3 = NLA, 4 = TATT)
+    likelihood=None,                # keys replacing the yaml's joint_shear settings
+    theory=None,                    # {name: options} theory blocks; None options removes
+    params=None,                    # parameter entries to add or replace (yaml form)
+    threads=1,                      # OpenMP workers of the compiled projection
+):
     """Build the Cobaya model that every observable function evaluates.
 
     Call it once at the top of a notebook, and again whenever the theory
@@ -159,14 +164,29 @@ def configure(yaml="EXAMPLE_EVALUATE3.yaml", likelihood=None, theory=None,
     # part-way may already have replaced them, and the old Python model
     # would then no longer match the native state. After a failure every
     # observable call raises until configure() succeeds.
-    _STATE.update(model=None, yaml=None, fiducial={})
+    _STATE.update(
+        model=None,
+        yaml=None,
+        fiducial={},
+    )
     _STATE["model"] = get_model(info_or_yaml_or_file=info)
     _STATE["yaml"] = yaml
     _STATE["fiducial"] = fiducial
 
 
-def _point(omegam, omegab, H0, ns, As_1e9, A1, A2, BTA, shear_photoz_bias,
-           M, extra):
+def _point(
+    omegam,             # total matter density today, Omega_m, or None
+    omegab,             # baryon density today, Omega_b, or None
+    H0,                 # Hubble constant today [km/s/Mpc], or None
+    ns,                 # primordial spectral index, n_s, or None
+    As_1e9,             # 10^9 A_s, primordial amplitude, or None
+    A1,                 # TATT [a1, eta1]: amplitude, z slope, or None
+    A2,                 # TATT [a2, eta2] (tidal torquing), or None
+    BTA,                # TATT density weighting b_TA, or None
+    shear_photoz_bias,  # source photo-z shifts [dz_1..dz_4], or None
+    M,                  # shear calibrations [m_1..m_4], or None
+    extra,              # {name: value} of added theory blocks' parameters
+):
     """Translate the wrapper arguments into the Cobaya point of the model.
 
     A Cobaya point is the {sampled parameter name: value} dictionary that
@@ -228,7 +248,8 @@ def _point(omegam, omegab, H0, ns, As_1e9, A1, A2, BTA, shear_photoz_bias,
     if unknown:
         raise ValueError(
             f"{_STATE['yaml']} has no parameter {unknown}; check the name, "
-            "or configure the theory block that defines it.")
+            "or configure the theory block that defines it.",
+        )
     point = {}
     for name, value in requested.items():
         if name in sampled:
@@ -236,14 +257,17 @@ def _point(omegam, omegab, H0, ns, As_1e9, A1, A2, BTA, shear_photoz_bias,
         elif name in fixed and float(value) != float(fixed[name]):
             raise ValueError(
                 f"{name} = {value}, but {_STATE['yaml']} fixes it to "
-                f"{fixed[name]}; configure a yaml that samples {name}.")
+                f"{fixed[name]}; configure a yaml that samples {name}.",
+            )
     for name in sampled:
         if name not in point and name in _STATE["fiducial"]:
             point[name] = float(_STATE["fiducial"][name])
     missing = [name for name in sampled if name not in point]
     if missing:
-        raise ValueError(f"No value for the sampled parameters {missing}; "
-                         "pass them as keyword arguments.")
+        raise ValueError(
+            f"No value for the sampled parameters {missing}; "
+            "pass them as keyword arguments.",
+        )
     return point
 
 
@@ -266,14 +290,26 @@ def _evaluate(point):
     model = _STATE["model"]
     posterior = model.logposterior(params_values=point, cached=False)
     if not np.isfinite(posterior.logpost):
-        raise ValueError(f"The model returned logpost = {posterior.logpost} "
-                         f"at {point}.")
+        raise ValueError(
+            f"The model returned logpost = {posterior.logpost} "
+            f"at {point}.",
+        )
     return model.likelihood[LIKELIHOOD]
 
 
-def datavector(omegam=None, omegab=None, H0=None, ns=None, As_1e9=None,
-               A1=None, A2=None, BTA=None,
-               shear_photoz_bias=None, M=None, **extra):
+def datavector(
+    omegam=None,             # total matter density today, Omega_m; None = fiducial
+    omegab=None,             # baryon density today, Omega_b; None = fiducial
+    H0=None,                 # Hubble constant today [km/s/Mpc]; None = fiducial
+    ns=None,                 # primordial spectral index, n_s; None = fiducial
+    As_1e9=None,             # 10^9 A_s, primordial amplitude; None = fiducial
+    A1=None,                 # TATT [a1, eta1]: amplitude, z slope; None = fiducial
+    A2=None,                 # TATT [a2, eta2] (tidal torquing); None = fiducial
+    BTA=None,                # TATT density weighting b_TA; None = fiducial
+    shear_photoz_bias=None,  # source photo-z shifts [dz_1..dz_4]; None = fiducial
+    M=None,                  # shear calibrations [m_1..m_4]; None = fiducial
+    **extra,                 # {name: value} of added theory blocks' parameters
+):
     """Compute the joint xi_+, xi_- and Map3 data vector in measured order.
 
     This is the prediction the likelihood scores, one entry per dataset
@@ -298,15 +334,38 @@ def datavector(omegam=None, omegab=None, H0=None, ns=None, As_1e9=None,
         external_baryon_suppression the Map3 entries are NaN (the
         likelihood refuses them for a power-only feedback model).
     """
-    likelihood = _evaluate(_point(omegam, omegab, H0, ns, As_1e9, A1, A2, BTA,
-                                  shear_photoz_bias, M, extra))
+    likelihood = _evaluate(
+        _point(
+            omegam,
+            omegab,
+            H0,
+            ns,
+            As_1e9,
+            A1,
+            A2,
+            BTA,
+            shear_photoz_bias,
+            M,
+            extra,
+        ),
+    )
     return (np.array(likelihood.rows.labels, copy=True),
             np.array(likelihood.last_datavector, copy=True))
 
 
-def xi(omegam=None, omegab=None, H0=None, ns=None, As_1e9=None,
-       A1=None, A2=None, BTA=None,
-       shear_photoz_bias=None, M=None, **extra):
+def xi(
+    omegam=None,             # total matter density today, Omega_m; None = fiducial
+    omegab=None,             # baryon density today, Omega_b; None = fiducial
+    H0=None,                 # Hubble constant today [km/s/Mpc]; None = fiducial
+    ns=None,                 # primordial spectral index, n_s; None = fiducial
+    As_1e9=None,             # 10^9 A_s, primordial amplitude; None = fiducial
+    A1=None,                 # TATT [a1, eta1]: amplitude, z slope; None = fiducial
+    A2=None,                 # TATT [a2, eta2] (tidal torquing); None = fiducial
+    BTA=None,                # TATT density weighting b_TA; None = fiducial
+    shear_photoz_bias=None,  # source photo-z shifts [dz_1..dz_4]; None = fiducial
+    M=None,                  # shear calibrations [m_1..m_4]; None = fiducial
+    **extra,                 # {name: value} of added theory blocks' parameters
+):
     """Compute the binned shear correlation functions xi_+ and xi_-.
 
     Use it to plot or compare the two-point part of the prediction: the
@@ -323,8 +382,21 @@ def xi(omegam=None, omegab=None, H0=None, ns=None, As_1e9=None,
         xi_plus, xi_minus = [ntheta, nsource, nsource], dimensionless,
         both bin orderings filled; NaN where the dataset has no row.
     """
-    likelihood = _evaluate(_point(omegam, omegab, H0, ns, As_1e9, A1, A2, BTA,
-                                  shear_photoz_bias, M, extra))
+    likelihood = _evaluate(
+        _point(
+            omegam,
+            omegab,
+            H0,
+            ns,
+            As_1e9,
+            A1,
+            A2,
+            BTA,
+            shear_photoz_bias,
+            M,
+            extra,
+        ),
+    )
     rows = likelihood.rows
     values = likelihood.last_datavector
 
@@ -353,9 +425,19 @@ def xi(omegam=None, omegab=None, H0=None, ns=None, As_1e9=None,
     return theta * RADIAN_TO_ARCMIN, result["xip"], result["xim"]
 
 
-def map3(omegam=None, omegab=None, H0=None, ns=None, As_1e9=None,
-         A1=None, A2=None, BTA=None,
-         shear_photoz_bias=None, M=None, **extra):
+def map3(
+    omegam=None,             # total matter density today, Omega_m; None = fiducial
+    omegab=None,             # baryon density today, Omega_b; None = fiducial
+    H0=None,                 # Hubble constant today [km/s/Mpc]; None = fiducial
+    ns=None,                 # primordial spectral index, n_s; None = fiducial
+    As_1e9=None,             # 10^9 A_s, primordial amplitude; None = fiducial
+    A1=None,                 # TATT [a1, eta1]: amplitude, z slope; None = fiducial
+    A2=None,                 # TATT [a2, eta2] (tidal torquing); None = fiducial
+    BTA=None,                # TATT density weighting b_TA; None = fiducial
+    shear_photoz_bias=None,  # source photo-z shifts [dz_1..dz_4]; None = fiducial
+    M=None,                  # shear calibrations [m_1..m_4]; None = fiducial
+    **extra,                 # {name: value} of added theory blocks' parameters
+):
     """Compute the third-order aperture-mass statistic Map3.
 
     Use it to plot or compare the three-point part of the prediction:
@@ -379,8 +461,21 @@ def map3(omegam=None, omegab=None, H0=None, ns=None, As_1e9=None,
     Raises:
       ValueError if a Map3 row has unequal radii (use datavector).
     """
-    likelihood = _evaluate(_point(omegam, omegab, H0, ns, As_1e9, A1, A2, BTA,
-                                  shear_photoz_bias, M, extra))
+    likelihood = _evaluate(
+        _point(
+            omegam,
+            omegab,
+            H0,
+            ns,
+            As_1e9,
+            A1,
+            A2,
+            BTA,
+            shear_photoz_bias,
+            M,
+            extra,
+        ),
+    )
     rows = likelihood.rows
     selected = np.flatnonzero(rows.kind == "map3")
     angles = rows.angles[selected]
@@ -389,8 +484,10 @@ def map3(omegam=None, omegab=None, H0=None, ns=None, As_1e9=None,
     # row whose three legs differ has no place on that grid, so it is
     # refused rather than silently dropped.
     if np.any(angles[:, 1] != angles[:, 0]) or np.any(angles[:, 2] != angles[:, 0]):
-        raise ValueError("Some Map3 rows have unequal radii; read them with "
-                         "nw.datavector().")
+        raise ValueError(
+            "Some Map3 rows have unequal radii; read them with "
+            "nw.datavector().",
+        )
     radii = np.unique(angles[:, 0])
 
     # Collect the source triplets in first-appearance (dataset) order;
@@ -411,9 +508,19 @@ def map3(omegam=None, omegab=None, H0=None, ns=None, As_1e9=None,
     return radii * RADIAN_TO_ARCMIN, np.array(triplets, dtype=np.int32), values
 
 
-def get_chi2(omegam=None, omegab=None, H0=None, ns=None, As_1e9=None,
-             A1=None, A2=None, BTA=None,
-             shear_photoz_bias=None, M=None, **extra):
+def get_chi2(
+    omegam=None,             # total matter density today, Omega_m; None = fiducial
+    omegab=None,             # baryon density today, Omega_b; None = fiducial
+    H0=None,                 # Hubble constant today [km/s/Mpc]; None = fiducial
+    ns=None,                 # primordial spectral index, n_s; None = fiducial
+    As_1e9=None,             # 10^9 A_s, primordial amplitude; None = fiducial
+    A1=None,                 # TATT [a1, eta1]: amplitude, z slope; None = fiducial
+    A2=None,                 # TATT [a2, eta2] (tidal torquing); None = fiducial
+    BTA=None,                # TATT density weighting b_TA; None = fiducial
+    shear_photoz_bias=None,  # source photo-z shifts [dz_1..dz_4]; None = fiducial
+    M=None,                  # shear calibrations [m_1..m_4]; None = fiducial
+    **extra,                 # {name: value} of added theory blocks' parameters
+):
     """Compute chi2 of the configured dataset at one parameter point.
 
     chi2 = (d - t)^T C^-1 (d - t) over the rows the dataset's mask keeps,
@@ -427,15 +534,39 @@ def get_chi2(omegam=None, omegab=None, H0=None, ns=None, As_1e9=None,
     Returns:
       chi2 as a float.
     """
-    likelihood = _evaluate(_point(omegam, omegab, H0, ns, As_1e9, A1, A2, BTA,
-                                  shear_photoz_bias, M, extra))
+    likelihood = _evaluate(
+        _point(
+            omegam,
+            omegab,
+            H0,
+            ns,
+            As_1e9,
+            A1,
+            A2,
+            BTA,
+            shear_photoz_bias,
+            M,
+            extra,
+        ),
+    )
     return float(ci.compute_joint_chi2(prediction=likelihood.last_datavector))
 
 
-def map3_components(triplets, velocity_shear=0.0, omegam=None,
-                    omegab=None, H0=None, ns=None, As_1e9=None,
-                    A1=None, A2=None, BTA=None,
-                    shear_photoz_bias=None, M=None, **extra):
+def map3_components(
+    triplets,                # [ntriplet, 3] zero-based source bins
+    velocity_shear=0.0,      # velocity-shear amplitude C_t in units of C_1
+    omegam=None,             # total matter density today, Omega_m; None = fiducial
+    omegab=None,             # baryon density today, Omega_b; None = fiducial
+    H0=None,                 # Hubble constant today [km/s/Mpc]; None = fiducial
+    ns=None,                 # primordial spectral index, n_s; None = fiducial
+    As_1e9=None,             # 10^9 A_s, primordial amplitude; None = fiducial
+    A1=None,                 # TATT [a1, eta1]: amplitude, z slope; None = fiducial
+    A2=None,                 # TATT [a2, eta2] (tidal torquing); None = fiducial
+    BTA=None,                # TATT density weighting b_TA; None = fiducial
+    shear_photoz_bias=None,  # source photo-z shifts [dz_1..dz_4]; None = fiducial
+    M=None,                  # shear calibrations [m_1..m_4]; None = fiducial
+    **extra,                 # {name: value} of added theory blocks' parameters
+):
     """Split the Map3 rows of chosen source triplets into IA operators.
 
     Use it to see which intrinsic-alignment term drives a Map3 prediction
@@ -471,8 +602,21 @@ def map3_components(triplets, velocity_shear=0.0, omegam=None,
       ValueError for a triplet with no Map3 row or a non-finite
       velocity_shear.
     """
-    likelihood = _evaluate(_point(omegam, omegab, H0, ns, As_1e9, A1, A2, BTA,
-                                  shear_photoz_bias, M, extra))
+    likelihood = _evaluate(
+        _point(
+            omegam,
+            omegab,
+            H0,
+            ns,
+            As_1e9,
+            A1,
+            A2,
+            BTA,
+            shear_photoz_bias,
+            M,
+            extra,
+        ),
+    )
     requested = np.asarray(triplets)
     # dtype.kind is numpy's one-letter type-class code: "i" = signed and
     # "u" = unsigned integers. A float array is refused, because a
@@ -482,7 +626,8 @@ def map3_components(triplets, velocity_shear=0.0, omegam=None,
             or requested.dtype.kind not in "iu"):
         raise ValueError(
             f"triplets has shape {requested.shape} and dtype {requested.dtype}; "
-            "supply an integer array of shape [ntriplet, 3].")
+            "supply an integer array of shape [ntriplet, 3].",
+        )
     if not np.isfinite(velocity_shear):
         raise ValueError(f"velocity_shear = {velocity_shear}; supply a finite number.")
 
@@ -497,7 +642,8 @@ def map3_components(triplets, velocity_shear=0.0, omegam=None,
         if not np.any(match):
             raise ValueError(
                 f"No Map3 row has the source triplet {triplet}; the bins run "
-                f"from 0 to {likelihood.source_ntomo - 1}.")
+                f"from 0 to {likelihood.source_ntomo - 1}.",
+            )
         selected |= match
     indices = np.flatnonzero(selected)
     # rows is rebound to a new record holding only the selected rows, in
@@ -535,7 +681,11 @@ def map3_components(triplets, velocity_shear=0.0, omegam=None,
     # The decomposition: a copy of the likelihood's IA record with the
     # requested velocity shear (ct_mode = 0 means C_t = C_1 * ct).
     # ------------------------------------------------------------------
-    ia = dict(likelihood.ia, ct=float(velocity_shear), ct_mode=0)
+    ia = dict(
+        likelihood.ia,
+        ct=float(velocity_shear),
+        ct_mode=0,
+    )
     # This projection runs outside the likelihood's own evaluation path,
     # so the OpenMP worker count is set here to the likelihood's value.
     ci.set_omp_threads(n=likelihood.omp_threads)
