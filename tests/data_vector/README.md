@@ -600,7 +600,7 @@ only the selected influential derivatives at each higher-accuracy
 setting.
 
 The reported estimate evaluates the small matrices
-$`F_0 + \operatorname{diag}(a)`$ directly, rather than relying on the
+$`F_0 + \mathrm{diag}(a)`$ directly, rather than relying on the
 first-order expansion above. For a setting $`q`$ relative to the
 baseline setting 0, it uses
 
