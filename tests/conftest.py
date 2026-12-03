@@ -27,7 +27,7 @@ if os.environ.get("PYTHONPATH"):
     python_paths.append(os.environ["PYTHONPATH"])
 os.environ["PYTHONPATH"] = os.pathsep.join(python_paths)
 # cosmolike_core holds the shared Fisher functions (cosmolike_notebook_utils)
-# and the shared test helpers (cocoa_testing/). They are source files, not
+# and the shared test helpers (shared_test_units/). They are source files, not
 # an installed package, so their folder goes on the import path.
 sys.path.insert(0, str(CORE))
 

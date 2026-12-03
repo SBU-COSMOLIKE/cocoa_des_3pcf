@@ -1016,7 +1016,7 @@ def test_official_emulator_fisher_compresses_after_scoring(tmp_path):
     derivative of that sum is seven, so its unit-covariance information is
     49. Passing selected rows back to the full-vector likelihood would fail.
 
-    compute_matter_emulator_fisher (cocoa_testing/) is the routine behind
+    compute_matter_emulator_fisher (shared_test_units/) is the routine behind
     the FoM convergence check. Here the survey is a linear toy model with
     prediction (1, 3) * As_1e9, and the compression is row0 + 2 row1, so
     the compressed derivative is 1 + 2 * 3 = 7 and the Fisher entry with a
@@ -1024,7 +1024,7 @@ def test_official_emulator_fisher_compresses_after_scoring(tmp_path):
     receives the full two-row vector.
     """
     from types import SimpleNamespace
-    from cocoa_testing import compute_matter_emulator_fisher
+    from shared_test_units import compute_matter_emulator_fisher
 
     class LinearSurvey:
         def __init__(self):
