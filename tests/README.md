@@ -148,7 +148,7 @@ of `test_supplied_baseline.py` (`refusal_worker.py supplied <case>`).
 
 | File | Mechanism |
 |---|---|
-| `test_likelihood_calibration.py` | Check the per-row multiplicative shear calibration, and that revisiting a parameter point restores the prediction bit for bit. |
+| `test_joint_input_checks.py` | Check the per-row multiplicative shear calibration, and that revisiting a parameter point restores the prediction bit for bit. |
 | `test_bfmt_suppression.py` | Pin the likelihood's power-response read against an independent interpolation and check the end-to-end wiring of the power-only feedback key. |
 | `test_bacco_cobaya.py` | The same power-response pinning for the paired BACCO responses, with the installed neural networks. |
 | `test_notebook_wrappers.py` | Check that the interface wrappers hold exactly the likelihood's joint vector and follow parameter changes. |
@@ -174,19 +174,19 @@ is needed.
 | File | Mechanism |
 |---|---|
 | `test_forecast.py` | Derivatives and joint parameter information on polynomial and two-dimensional Gaussian examples. |
-| `test_fisher_comparison.py` | Information accounting with deliberately large correlated two/three-point fluctuations, independent of any survey prediction. |
-| `test_fixed_dark_energy.py` | The notebook's fixed-dark-energy calculation ($`w_0`$ and $`w_a`$ held at their fiducial values), with intrinsic alignments still varied. |
+| `test_forecast.py` | Information accounting with deliberately large correlated two/three-point fluctuations, independent of any survey prediction. |
+| `test_fisher_notebook.py` | The notebook's fixed-dark-energy calculation ($`w_0`$ and $`w_a`$ held at their fiducial values), with intrinsic alignments still varied. |
 | `test_derivative_templates.py` | Covariance-weighted degeneracy from derivative templates, without a physical model call. |
 | `test_finite_sign_pair.py` | Finite model distances with independent Gaussian innovations. |
 | `test_compression.py` | Local Fisher preservation under compression and the finite-mock sampling prescription. |
-| `test_covariance_factors.py` | Print and check the covariance factors of the [project README's table](../README.md): the Hartlap, Dodelson–Schneider and Percival values at the quoted precision, the Percival exponent against the compiled likelihood, and the Percival factor as the posterior variance by direct integration on a linear toy. |
+| `test_compression.py` | Print and check the covariance factors of the [project README's table](../README.md): the Hartlap, Dodelson–Schneider and Percival values at the quoted precision, the Percival exponent against the compiled likelihood, and the Percival factor as the posterior variance by direct integration on a linear toy. |
 | `test_inference.py` | Statistical selection, prior accounting and example configuration on a small explicit linear mean. |
-| `test_precision_components.py` | The known-component precision examples, with noncommuting covariances separating the ordered cross products. |
+| `test_compression.py` | The known-component precision examples, with noncommuting covariances separating the ordered cross products. |
 | `test_precision_notebook.py` | The covariance teaching example and the external simulation identities. |
-| `test_fisher_derived_quantities.py` | The derived forecasts of the actual intrinsic-alignment notebook cells, without a physical mean. |
+| `test_fisher_notebook.py` | The derived forecasts of the actual intrinsic-alignment notebook cells, without a physical mean. |
 | `test_fisher_notebook.py` | Bounded tests of numbered inputs and the native intrinsic-alignment response they exercise. |
-| `test_fisher_cobaya_notebooks.py` | The direct Cobaya notebook path, which must use the same likelihood prediction as the numbered examples. |
-| `test_fisher_accuracy.py` | The thin adapters and the stated limits of the shared accuracy diagnostic, on small polynomial and matrix examples. |
+| `test_fisher_notebook.py` | The direct Cobaya notebook path, which must use the same likelihood prediction as the numbered examples. |
+| `test_forecast.py` | The thin adapters and the stated limits of the shared accuracy diagnostic, on small polynomial and matrix examples. |
 
 ### Study arithmetic and reuse <a name="python_cli_studies"></a>
 
@@ -209,25 +209,25 @@ The scientific calculations behind these are visible in
 | `test_shared_variance.py` | Shared smoothing through the project adapter on a controlled spectrum: state ownership, input selection and the numerical controls. |
 | `test_bridge_background_analytic.py` | The bridge's distance derivative against the analytic geometry $`\chi = Lz/(1+qz)`$, and its effect on the intrinsic-alignment projection. |
 | `test_bridge_sizes.py` | Refuse table counts whose product overflows a C int before any array is read. |
-| `test_bridge_source_count.py` | A reset forgets the source-bin count of the old n(z) table. |
+| `test_bridge_sizes.py` | A reset forgets the source-bin count of the old n(z) table. |
 | `test_nz_table_bin_count.py` | The n(z) readers refuse a table whose bin count differs from the declared one. |
 
 ### Joint data and inputs <a name="python_cli_joint_data"></a>
 
 | File | Mechanism |
 |---|---|
-| `test_joint_data_sequences.py` | Load dataset A, then a dataset B differing in size, selected rows, compression and mock count, then A again: the result must match a fresh interpreter's A bit for bit, and a refused dataset must leave no dataset. |
+| `test_joint_input_checks.py` | Load dataset A, then a dataset B differing in size, selected rows, compression and mock count, then A again: the result must match a fresh interpreter's A bit for bit, and a refused dataset must leave no dataset. |
 | `test_joint_input_checks.py` | Refuse a covariance whose two triangles disagree, judged in correlation units so a small Map3 block is checked on its own scale, and a compression trained on the same simulations as the finite-simulation covariance. |
-| `test_integer_inputs.py` | The integer types of the two routes of `xi_from_power`: the notebook route converts any integer width after a range check, the production route requires int32. |
+| `test_input_contracts.py` | The integer types of the two routes of `xi_from_power`: the notebook route converts any integer width after a range check, the production route requires int32. |
 | `test_y3_scale_cut_mask.py` | Rebuild `data/des_y3_xi_scale_cut.mask` from the DES Y3 cosmic-shear scale cuts of the CosmoSIS standard library and the released rows (227 xi rows kept, every Map3 row kept). |
-| `test_cnu_cache_and_inverse.py` | Shared `cosmolike_notebook_utils` functions: `stable_inverse` keeps the constrained directions when a parameter carries no information, `cache_record` keeps the checksum of every input when two share a file name, and `get_FoM` refuses a Fisher matrix that is not positive definite. |
+| `test_forecast.py` | Shared `cosmolike_notebook_utils` functions: `stable_inverse` keeps the constrained directions when a parameter carries no information, `cache_record` keeps the checksum of every input when two share a file name, and `get_FoM` refuses a Fisher matrix that is not positive definite. |
 
 ### Checks on the Cobaya model of an example <a name="python_cli_examples"></a>
 
 | File | Mechanism |
 |---|---|
 | `test_synthetic_datavectors.py` | Evaluate cases 3 (NLA) and 4 (TATT) at their fiducial points; the synthetic data vectors are the model's mean there, so $`\chi^2`$ must vanish. |
-| `test_map_multipole_truncation.py` | Evaluate `EXAMPLE_EVALUATE3.yaml` once per cutoff: the default opening-angle cutoff `map_mmax: 20` must reproduce the vector at the published measurement's cutoff 100 within its bounds, and the Legendre cutoff `map_lmax: 20` must stay within the bounds of 50. |
+| `test_estimator_geometry.py` | Evaluate `EXAMPLE_EVALUATE3.yaml` once per cutoff: the default opening-angle cutoff `map_mmax: 20` must reproduce the vector at the published measurement's cutoff 100 within its bounds, and the Legendre cutoff `map_lmax: 20` must stay within the bounds of 50. |
 
 A nonzero $`\chi^2`$ in the synthetic-vector check means the vectors are
 out of date and `scripts/make_synthetic_datavectors.py` must be rerun.
@@ -254,7 +254,7 @@ evidence of the pilot ensemble is described in the
 |---|---|
 | `test_map_dispatch.py` | The measurement coordinator of `scripts/measure_full_joint_mpi.py`, driven by fake MPI messages: whole-map ownership, resume from per-task checkpoints, refusal of legacy checkpoints, and shard merging. |
 | `test_generation_dispatch.py` | One-process and coordinator map generation of `scripts/generate_ensemble_mpi.py` without computing sky maps: per-map global seeds, resume from the journal, and identical one- and two-rank journals. |
-| `test_generation_geometry.py` | The refined RING geometry and ensemble validation groups of `scripts/generate_maps.py` and `scripts/verify_ensemble.py`: exact NESTED parent/child refinement, refused resolutions and noise scaling. |
+| `test_generation_dispatch.py` | The refined RING geometry and ensemble validation groups of `scripts/generate_maps.py` and `scripts/verify_ensemble.py`: exact NESTED parent/child refinement, refused resolutions and noise scaling. |
 | `test_map3_polarization.py` | The shared-pixel Map3 polarization identity of `scripts/measure_full_joint_mpi.py` on tiny spherical catalogues, against direct triangle sums. |
 
 `check_analysis_pipeline.py` in the same folder is a standalone check,

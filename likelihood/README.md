@@ -40,7 +40,7 @@ same product; the likelihood has no BiHalofit import.
 | [joint_shear.yaml](joint_shear.yaml) | The scientific choices: source reconstruction, finite-triangle cuts, within-bin xi averaging, the Map3 side bins (`sas_theta_min_arcmin`, `sas_theta_max_arcmin`, `sas_ntheta`) and the scale cut `sas_theta_lower_cut_arcmin` that selects the side bins entering the Map3 rows. |
 | [survey.py](survey.py) | Read the ASCII data vector, covariance, mask and source distributions named by the `.dataset`, and rebuild the row geometry from its keys (`survey_rows`). |
 | [_cosmolike_prototype_base.py](_cosmolike_prototype_base.py) | The LSST Y1 phases: `initialize`, `get_requirements`, `set_cosmo_related`, `set_source_related`, `internal_get_datavector`, `compute_logp`. |
-| [compression.py](compression.py) | Construct the optional fixed linear compressions (the production likelihood only reads a saved matrix) and compute the finite-simulation covariance factors (`finite_simulation_factors`, printed by `tests/test_covariance_factors.py` for the [project README's table](../README.md#covariance_factors)). |
+| [compression.py](compression.py) | Construct the optional fixed linear compressions (the production likelihood only reads a saved matrix) and compute the finite-simulation covariance factors (`finite_simulation_factors`, printed by `tests/test_compression.py` for the [project README's table](../README.md#covariance_factors)). |
 
 The survey readers run once, in `initialize` (and in the survey tests).
 Both probes use this project's compiled module.

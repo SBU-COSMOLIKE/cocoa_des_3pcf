@@ -1,4 +1,4 @@
-"""Physical-model checks against analytic limits and pinned fastnc values.
+"""Check the physical bispectrum, its alignment contributions and squeezed limits.
 
 The smooth spectra below are controlled test inputs, not a DES cosmology.
 They exercise the actual C preparation, power interpolation, matter fit,
@@ -26,15 +26,12 @@ import json
 import os
 from pathlib import Path
 import sys
-
 import numpy as np
 import pytest
 from scipy.integrate import simpson
 from scipy.interpolate import CubicSpline
 from scipy.special import eval_legendre
-
 from theory.bihalofit.variance import reference_physics_model, reference_bihalofit
-
 # Load the project harness tests/cocoa_test_utils.py by path, once per
 # process, under a des_3pcf-specific module name.
 #
@@ -57,6 +54,7 @@ if HARNESS_NAME not in sys.modules:
         del sys.modules[HARNESS_NAME]
         raise
 u = sys.modules[HARNESS_NAME]
+from theory.bihalofit.variance import reference_physics_model
 
 
 REFERENCE = Path(__file__).with_name("reference_physics_fastnc.json")
@@ -1573,3 +1571,865 @@ def test_boosted_model_factory_resolves_both_bindings(
     )
     np.testing.assert_array_equal(model.radial()["z"][::2], tables["los_z"])
     assert 7 == model.radial()["z"].size
+
+
+# Check physical IA operators independently and through the aperture integral.
+#
+# The equilateral identity tests the physical torque-to-tensor conversion.
+# The closure tests compare with the pre-existing total calculation, including
+# the finite source-kernel splines and signed interpolation. Small grids test
+# algebra and state ownership; they are not survey accuracy settings.
+#
+# To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+# sourced):
+#
+#     python -m pytest -s ./projects/des_3pcf/tests/data_vector/test_physics_model.py
+
+@pytest.mark.parametrize("adapter", ["production", "notebook"])
+def test_equilateral_operators(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    adapter,  # public interface to exercise (production or notebook)
+):
+    """The equilateral limit of the TATT density-density-E bispectrum.
+
+    For an equilateral triangle the B_ddE expression of the
+    TATT/velocity-shear paper (eq. 51 of arXiv:2601.09133, the relation
+    fastnc implements) reduces to B_ddE / P^2 = -C_2/6 - C_1delta/2.
+    Selecting one operator component at a time isolates each term:
+    operator 2 must give the C_1delta part and operator 3 the C_2 part.
+    """
+    factory = getattr(compiled, adapter).PhysicsModel
+    model = reference_physics_model(factory=factory, **u.physical_inputs())
+    sides = np.array([[
+        0.2,
+        0.2,
+        0.2,
+    ]], dtype=np.float64)
+    redshift = np.array([0.0])
+    parameters = {
+        "a1": 0.7,
+        "a2": 0.8,
+        "bta": 0.4,
+        "zpivot": 0.0,
+    }
+    power = model.power(
+        k=np.array([0.2]),
+        z=redshift,
+        mode=1,
+    )[0]
+    # C_1 = -a1 (C_1 rho_crit) Omega_m and C_2 = a2 * 5 (C_1 rho_crit)
+    # Omega_m at z = 0 with zpivot = 0. No c1rho is passed, so the
+    # interface default C_1 rho_crit = 0.01389 applies (CosmoLike's
+    # structs.c; physics_3pcf.c for the 3PCF module); 0.3 is the toy
+    # inputs' Omega_m, and 5 is the TATT C_2 normalization.
+    c1 = -0.7 * 0.01389 * 0.3
+    c2 = 0.8 * 5.0 * 0.01389 * 0.3
+    expected = {2: -0.4 * c1 / 2.0, 3: -c2 / 6.0}
+    evaluate = model.ia
+    if "notebook" == adapter:
+        evaluate = model.ia_notebook
+    for operator in (2, 3):
+        selected = dict(parameters, operator_component=operator)
+        result = evaluate(
+            sides=sides,
+            redshifts=redshift,
+            parameters=selected,
+            remove_alignment=True,
+        )
+        np.testing.assert_allclose(
+            result[0, 0],
+            expected[operator] * power**2,
+            rtol=2.0e-13,
+        )
+    torque = evaluate(
+        sides=sides,
+        redshifts=redshift,
+        parameters=dict(
+            parameters,
+            a1=0.0,
+            operator_component=3,
+        ),
+        remove_alignment=True,
+    )
+    assert 0.0 != torque[0, 0]
+    np.testing.assert_array_equal(torque[0, 3:7], 0.0)
+
+
+@pytest.mark.parametrize("scaled", [0, 1])
+def test_components_close_after_interpolation_transform_and_aperture(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    scaled,  # whether to use the scaled residual representation
+):
+    """A reused transform must recover the total from signed pieces at 1/4 threads."""
+    model = reference_physics_model(factory=compiled.PhysicsModel, **u.physical_inputs())
+    case = u.base_case()
+    parameters = dict(case["ia"])
+    bins = np.array([
+        0,
+        1,
+        0,
+    ], dtype=np.int32)
+    settings = dict(
+        case["grid"],
+        signed_baseline=1,
+        residual_scaling=scaled,
+    )
+    transform, unused = u.configuration(case="baseline")
+    plan, arguments = u.make_plan(compiled=compiled, settings=transform)
+    ell = arguments["ell"]
+    geometry = u.aperture_arguments(plan=plan, settings=transform)
+    real, imag = compiled.production.aperture_weights(**geometry)
+    weights = {"weights_real": real, "weights_imag": imag}
+    grid = model.projection_grid(
+        bins=bins,
+        parameters=parameters,
+        settings=settings,
+    )
+    total = grid.multipoles(ell=ell)
+    recovered = np.zeros_like(total)
+    recovered_aperture = np.zeros(shape=transform["nfilter"])
+    sides = np.array([[
+        100.0,
+        150.0,
+        200.0,
+    ], [
+        40.0,
+        60.0,
+        50.0,
+    ]])
+    direct = model.projected(
+        sides=sides,
+        bins=bins,
+        parameters=parameters,
+    )
+    recovered_direct = np.zeros_like(direct)
+    masks = (
+        0,
+        4,
+        2,
+        1,
+        6,
+        3,
+        5,
+        7,
+    )
+    for operator in (
+        1,
+        2,
+        3,
+        4,
+    ):
+        for mask in masks:
+            if 1 != operator and 0 == mask:
+                continue
+            selected = dict(
+                parameters,
+                operator_component=operator,
+                intrinsic_legs=mask,
+            )
+            part = model.projection_grid(
+                bins=bins,
+                parameters=selected,
+                settings=settings,
+            )
+            multipoles = part.multipoles(ell=ell)
+            recovered += multipoles
+            recovered_aperture += plan.aperture_from_multipoles(
+                b_l=multipoles,
+                **weights,
+            )
+            recovered_direct += model.projected(
+                sides=sides,
+                bins=bins,
+                parameters=selected,
+            )
+    scale = np.max(np.abs(total))
+    np.testing.assert_allclose(
+        recovered,
+        total,
+        rtol=3.0e-11,
+        atol=scale * 3.0e-14,
+    )
+    np.testing.assert_allclose(
+        recovered_direct,
+        direct,
+        rtol=3.0e-13,
+    )
+    # The transform is linear even when different signed components
+    # overwrite its scratch buffers; the physical grid is never cached.
+    total_aperture = plan.aperture_from_multipoles(b_l=total, **weights)
+    np.testing.assert_allclose(
+        recovered_aperture,
+        total_aperture,
+        rtol=5.0e-11,
+    )
+    compiled.set_omp_threads(nthreads=4)
+    try:
+        repeated = model.projection_grid(
+            bins=bins,
+            parameters=parameters,
+            settings=settings,
+        ).multipoles(ell=ell)
+    finally:
+        compiled.set_omp_threads(nthreads=1)
+    np.testing.assert_array_equal(repeated, total)
+
+
+def test_ordered_legs_and_nla_limits(compiled):
+    """Move source labels and triangle legs together, then restore the initial state."""
+    inputs = u.physical_inputs()
+    sources = inputs["sources"]
+    inputs["sources"] = np.vstack((sources, 0.3 * sources[0] + sources[1]))
+    model = reference_physics_model(factory=compiled.PhysicsModel, **inputs)
+    sides = np.array([[
+        120.0,
+        210.0,
+        260.0,
+    ]])
+    bins = np.array([
+        0,
+        1,
+        2,
+    ], dtype=np.int32)
+    parameters = {
+        "a1": 0.8,
+        "a2": 0.6,
+        "bta": 0.4,
+    }
+    original = model.projected(
+        sides=sides,
+        bins=bins,
+        parameters=parameters,
+    )
+    # Swapping physical legs 0 and 2 changes GGI (bit 2) to IGG (bit 0).
+    for operator in (
+        1,
+        2,
+        3,
+    ):
+        first = model.projected(
+            sides=sides,
+            bins=bins,
+            parameters=dict(
+                parameters,
+                operator_component=operator,
+                intrinsic_legs=4,
+            ),
+        )
+        exchanged = model.projected(
+            sides=np.ascontiguousarray(sides[:, [
+                2,
+                1,
+                0,
+            ]]),
+            bins=np.array([
+                2,
+                1,
+                0,
+            ], dtype=np.int32),
+            parameters=dict(
+                parameters,
+                operator_component=operator,
+                intrinsic_legs=1,
+            ),
+        )
+        np.testing.assert_allclose(
+            exchanged,
+            first,
+            rtol=3.0e-13,
+        )
+    nla = dict(
+        parameters,
+        a2=0.0,
+        bta=0.0,
+    )
+    for operator in (
+        2,
+        3,
+        4,
+    ):
+        zero = model.projected(
+            sides=sides,
+            bins=bins,
+            parameters=dict(nla, operator_component=operator),
+        )
+        np.testing.assert_array_equal(zero, 0.0)
+    negative_a1 = dict(parameters, a1=-parameters["a1"])
+    for operator, parity in ((2, -1), (3, 1)):
+        positive = model.projected(
+            sides=sides,
+            bins=bins,
+            component=2,
+            parameters=dict(
+                parameters,
+                operator_component=operator,
+                intrinsic_legs=4,
+            ),
+        )
+        negative = model.projected(
+            sides=sides,
+            bins=bins,
+            component=2,
+            parameters=dict(
+                negative_a1,
+                operator_component=operator,
+                intrinsic_legs=4,
+            ),
+        )
+        np.testing.assert_allclose(
+            negative,
+            parity * positive,
+            rtol=3.0e-13,
+        )
+    repeated = model.projected(
+        sides=sides,
+        bins=bins,
+        parameters=parameters,
+    )
+    np.testing.assert_array_equal(repeated, original)
+
+
+@pytest.mark.parametrize("mode", ["direct", "prepared"])
+def test_native_aperture_decomposition_closure_and_restoration(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    mode,  # projection mode passed to the native aperture plan
+):
+    """Native row grouping preserves signed terms, calibration and A/B/A state.
+
+    Two radii share a source triplet. Summing the independently selected
+    operators must recover each ordinary aperture prediction, including
+    the repeated-bin shear calibration. Small grids test this algebra;
+    they do not measure survey integration accuracy.
+    """
+    model = reference_physics_model(factory=compiled.PhysicsModel, **u.physical_inputs())
+    bins = np.array([[
+        0,
+        1,
+        0,
+    ], [
+        0,
+        1,
+        0,
+    ]], dtype=np.int32)
+    plan = compiled.production.TransformPlan.for_aperture(
+        bins=bins,
+        filters=np.array([[
+            0.003,
+            0.003,
+            0.003,
+        ], [
+            0.003,
+            0.004,
+            0.005,
+        ]]),
+        theta_lower=0.001*np.exp(0.3*np.arange(3)),
+        phi=(np.arange(4)+0.5)*np.pi/4,
+        dlnt=0.3,
+        dphi=np.pi/4,
+        ell_min=20.0,
+        ell_max=3000.0,
+        minimum_size=64,
+        lmax=2,
+        mmax=2,
+        nmu=8,
+        transform_options={"npsi": 20},
+        projection_mode=mode,
+        projection_settings={
+            "nr": 8,
+            "nu": 8,
+            "nv": 8,
+            "np": 8,
+            "nshape": 8,
+            # Include the auxiliary squeezed-triangle preparation nodes.
+            "ell_min": 0.001,
+            "ell_max": 300000.0,
+            "signed_baseline": 1,
+        },
+    )
+    ia = {
+        "a1": 0.4,
+        "a2": 0.5,
+        "bta": 0.6,
+        "ct": 0.1,
+    }
+    calibration = np.array([0.02, -0.01])
+    total = plan.aperture_vector(model=model, ia=ia)
+    result = plan.aperture_components(
+        model=model,
+        ia=ia,
+        calibration=calibration,
+    )
+    # Calibration multiplies each shear leg by (1 + m_i) for its source
+    # bin: the triplet (0, 1, 0) with m = (+0.02, -0.01) gives
+    # 1.02 * 0.99 * 1.02.
+    expected = total*(1.02**2)*0.99
+    np.testing.assert_allclose(
+        result["total"],
+        expected,
+        rtol=3.0e-15,
+    )
+    np.testing.assert_allclose(
+        np.sum(result["values"], axis=(0, 1)),
+        expected,
+        rtol=2.0e-11,
+        atol=1.0e-28,
+    )
+    changed = plan.aperture_vector(model=model, ia=dict(ia, a2=0.8))
+    assert not np.array_equal(changed, total)
+    np.testing.assert_array_equal(plan.aperture_vector(model=model, ia=ia), total)
+    with pytest.raises(ValueError, match="full IA"):
+        plan.aperture_components(model=model, ia=dict(ia, operator_component=2))
+
+
+# Check squeezed geometry against 80-digit, unrearranged equations.
+#
+# The reference deliberately uses the ordinary squared-side cosine and
+# cyclic F2 sums with Decimal arithmetic. It does not reproduce the C
+# factorizations. Extra precision retains the small differences that double
+# arithmetic loses for a triangle with one side a billion times shorter.
+# All inputs to the reference are the exact binary doubles supplied to C.
+#
+# A failure localizes to the unit-vector geometry, one of the 19 E/B
+# outputs, or the linear-alignment subtraction named by the assertion.
+#
+# To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
+# sourced):
+#
+#     python -m pytest -s ./projects/des_3pcf/tests/data_vector/test_physics_model.py
+
+def decimal_triangle(
+    sides,  # side lengths of the triangles to evaluate
+    power,  # power spectrum samples at the three triangle side lengths
+):
+    """Return direct F2 kernels and their weighted cyclic sum.
+
+    The caller supplies a Decimal context with enough precision. Powers
+    come from the model's reader so this comparison isolates the geometry
+    and contraction, rather than the separate interpolation calculation.
+    """
+    lengths = []
+    spectra = []
+    for value in sides:
+        lengths.append(Decimal.from_float(float(value)))
+    for value in power:
+        spectra.append(Decimal.from_float(float(value)))
+    kernels = []
+    terms = []
+    for cyclic in range(3):
+        first = lengths[cyclic]
+        second = lengths[(cyclic + 1) % 3]
+        closing = lengths[(cyclic + 2) % 3]
+        cosine = (closing**2 - first**2 - second**2) / (2 * first * second)
+        kernel = Decimal(5) / 7
+        kernel += cosine * (first / second + second / first) / 2
+        kernel += Decimal(2) * cosine**2 / 7
+        kernels.append(kernel)
+        terms.append(2 * kernel * spectra[cyclic] * spectra[(cyclic + 1) % 3])
+    return (
+        lengths,
+        spectra,
+        kernels,
+        terms,
+    )
+
+
+def decimal_alignment(
+    sides,  # side lengths of the triangles to evaluate
+    power,  # power spectrum samples at the three triangle side lengths
+    c1,  # linear alignment coefficient
+    c2,  # quadratic alignment coefficient
+    ct,  # coefficient of the tidal-evolution alignment term
+    bta,  # coefficient modulating alignment by the density field
+    remove_alignment,  # whether to subtract the linear-alignment contribution
+):
+    """Evaluate the original helicity contractions with 80-digit geometry.
+
+    A cyclic ordering puts its closing wavevector on the positive x axis.
+    The two incoming unit vectors follow from the cosine law and vector
+    closure. These are the unrearranged source equations; using them at
+    high precision provides a separate check of the stable C evaluation.
+
+    The helpers tensor002, tensor022 and tensor222 name the spins of
+    the three correlated fields: 0 is a density and 2 an intrinsic
+    shape, so 002 holds one shape field, 022 two and 222 three. The
+    index passed for a shape vertex selects one of the three quadratic
+    unit-vector combinations prepared in `vertices` below.
+    """
+    with localcontext() as context:
+        context.prec = 80
+        (
+            lengths,
+            spectra,
+            kernels,
+            tree,
+        ) = decimal_triangle(sides=sides, power=power)
+        alignment = Decimal.from_float(float(c1))
+        quadratic = Decimal.from_float(float(c2))
+        velocity = -2 * Decimal.from_float(float(ct)) / 5
+        density = Decimal.from_float(float(bta)) * alignment
+        density -= 2 * quadratic / 3
+        linear = 2 * alignment
+        root_two_thirds = (Decimal(2) / 3).sqrt()
+        root_three_halves = (Decimal(3) / 2).sqrt()
+        vertices = []
+        for cyclic in range(3):
+            first = lengths[cyclic]
+            second = lengths[(cyclic + 1) % 3]
+            closing = lengths[(cyclic + 2) % 3]
+            cosine = (first**2 + closing**2 - second**2)
+            cosine /= 2 * first * closing
+            first_x = -cosine
+            first_y = -(1 - cosine**2).sqrt()
+            second_x = (-closing - first * first_x) / second
+            second_y = -first * first_y / second
+            dot = first_x * second_x + first_y * second_y
+            pair = spectra[cyclic] * spectra[(cyclic + 1) % 3]
+            shape0 = linear * kernels[cyclic]
+            shape0 += quadratic * (
+                (first_x**2 - first_y**2 + second_x**2 - second_y**2) / 4
+                + dot * first_x * second_x / 2
+            )
+            shape0 += density * (
+                2 * first_x**2 - first_y**2 + 2 * second_x**2 - second_y**2
+            ) / 4
+            shape0 += velocity * Decimal(5) * (1 - dot**2) / 7
+            shape0 *= 2 * root_two_thirds * pair
+            shape1 = -pair * (quadratic + density)
+            shape1 *= first_x * first_y + second_x * second_y
+            shape2 = quadratic * dot * first_y * second_y / 2
+            shape2 += density * (first_y**2 + second_y**2) / 4
+            shape2 *= 2 * pair
+            vertices.append((
+                shape0,
+                shape1,
+                shape2,
+            ))
+
+        def tensor002(
+            cyclic,  # triangle leg chosen first in the cyclic permutation
+            helicity,  # helicity of the selected shape leg
+        ):
+            value = vertices[cyclic][helicity]
+            if 0 == helicity:
+                value += root_two_thirds * linear * (
+                    tree[(cyclic + 1) % 3] + tree[(cyclic + 2) % 3]
+                )
+            return value
+
+        def tensor022(
+            cyclic,  # triangle leg chosen first in the cyclic permutation
+            second_helicity,  # helicity of the second shape leg
+            third_helicity,  # helicity of the third shape leg
+        ):
+            second = Decimal(0)
+            third = Decimal(0)
+            if 0 == second_helicity:
+                second = root_two_thirds
+            if 0 == third_helicity:
+                third = root_two_thirds
+            value = second * linear * vertices[cyclic][third_helicity]
+            value += second * third * linear**2 * tree[(cyclic + 1) % 3]
+            value += third * linear * vertices[
+                (cyclic + 2) % 3
+            ][second_helicity]
+            return value
+
+        def tensor222(
+            cyclic,  # triangle leg chosen first in the cyclic permutation
+            first_helicity,  # helicity of the first shape leg
+            second_helicity,  # helicity of the second shape leg
+            third_helicity,  # helicity of the third shape leg
+        ):
+            factors = []
+            for helicity in (
+                first_helicity,
+                second_helicity,
+                third_helicity,
+            ):
+                if 0 == helicity:
+                    factors.append(root_two_thirds)
+                else:
+                    factors.append(Decimal(0))
+            value = factors[0] * factors[1] * vertices[cyclic][third_helicity]
+            value += factors[1] * factors[2] * vertices[
+                (cyclic + 1) % 3
+            ][first_helicity]
+            value += factors[2] * factors[0] * vertices[
+                (cyclic + 2) % 3
+            ][second_helicity]
+            return linear**2 * value
+
+        # The 19 outputs are ordered: 0-2 one shape, E part (ddE), one
+        # slot per cyclic vertex; 3-5 two shapes, EE (dEE); 6 EEE;
+        # 7-9 one shape, B part (ddB); 10-15 the EB and BE orderings
+        # of the two-shape terms; 16-18 the EEB placements of the
+        # three-shape term. Each tuple maps the cyclic vertex (0, 1, 2)
+        # to its output slot; the permutations differ because the
+        # output convention fixes which leg carries each shape.
+        result = [Decimal(0)] * 19
+        single_e = (
+            0,
+            2,
+            1,
+        )
+        double_e = (
+            3,
+            5,
+            4,
+        )
+        single_b = (
+            7,
+            9,
+            8,
+        )
+        mixed_eb = (
+            10,
+            14,
+            12,
+        )
+        mixed_be = (
+            11,
+            15,
+            13,
+        )
+        double_e_b = (
+            16,
+            18,
+            17,
+        )
+        for cyclic in range(3):
+            result[single_e[cyclic]] = (
+                root_three_halves * tensor002(cyclic, 0) - tensor002(cyclic, 2)
+            ) / 2
+            result[double_e[cyclic]] = root_three_halves * (
+                root_three_halves * tensor022(
+                    cyclic,
+                    0,
+                    0,
+                )
+                - tensor022(
+                    cyclic,
+                    0,
+                    2,
+                )
+                - tensor022(
+                    cyclic,
+                    2,
+                    0,
+                )
+            ) / 4
+            result[single_b[cyclic]] = -tensor002(cyclic, 1)
+            result[mixed_eb[cyclic]] = -(Decimal(3) / 8).sqrt()
+            result[mixed_eb[cyclic]] *= tensor022(
+                cyclic,
+                0,
+                1,
+            )
+            result[mixed_be[cyclic]] = -(Decimal(3) / 8).sqrt()
+            result[mixed_be[cyclic]] *= tensor022(
+                cyclic,
+                1,
+                0,
+            )
+            result[double_e_b[cyclic]] = -Decimal(3)
+            result[double_e_b[cyclic]] *= tensor222(
+                cyclic,
+                0,
+                0,
+                1,
+            ) / 8
+        # EEE contains each placement of helicity two exactly once.
+        result[6] = Decimal(3) * (
+            root_three_halves * tensor222(
+                0,
+                0,
+                0,
+                0,
+            )
+            - tensor222(
+                0,
+                0,
+                0,
+                2,
+            )
+            - tensor222(
+                0,
+                2,
+                0,
+                0,
+            )
+            - tensor222(
+                0,
+                0,
+                2,
+                0,
+            )
+        ) / 16
+        if remove_alignment:
+            total_tree = sum(tree)
+            for index in range(3):
+                result[index] -= alignment * total_tree
+                result[index + 3] -= alignment**2 * total_tree
+            result[6] -= alignment**3 * total_tree
+        return np.asarray(result, dtype=np.float64)
+
+
+@pytest.fixture(scope="module")
+def squeezed_model(compiled):
+    """Use the same smooth physical tables as the source comparison."""
+    return reference_physics_model(factory=compiled.PhysicsModel, **u.physical_inputs())
+
+
+def squeezed_triangles():
+    """Include unequal long sides, cyclic label orders and common scales."""
+    triangles = []
+    for ratio in (
+        1.0e-5,
+        1.0e-9,
+        1.0e-12,
+    ):
+        for opening in (
+            0.0,
+            0.25,
+            0.875,
+        ):
+            base = np.asarray([
+                ratio,
+                1.0,
+                1.0 + opening * ratio,
+            ])
+            for cyclic in range(3):
+                for scale in (
+                    1.0 / 32.0,
+                    1.0,
+                    16.0,
+                ):
+                    triangles.append(np.roll(base, shift=cyclic) * scale)
+    return np.asarray(triangles, dtype=np.float64)
+
+
+def test_squeezed_tree_against_decimal(squeezed_model):
+    """Cancel cyclic terms in high precision after reading the same powers."""
+    sides = squeezed_triangles()
+    redshifts = np.zeros(shape=sides.shape[0], dtype=np.float64)
+    powers = squeezed_model.power(
+        k=sides.reshape(-1).copy(),
+        z=np.zeros(shape=sides.size, dtype=np.float64),
+        mode=0,
+    ).reshape(sides.shape)
+    expected = []
+    with localcontext() as context:
+        context.prec = 80
+        for triangle, power in zip(sides, powers):
+            (
+                _,
+                _,
+                _,
+                terms,
+            ) = decimal_triangle(sides=triangle, power=power)
+            expected.append(float(sum(terms)))
+    actual = squeezed_model.matter(
+        sides=sides,
+        redshifts=redshifts,
+        component=1,
+    )
+    np.testing.assert_allclose(
+        actual,
+        expected,
+        rtol=3.0e-13,
+        atol=0.0,
+    )
+
+
+def test_squeezed_bihalofit_effective_power_sum(squeezed_model):
+    """Use source fitted powers with high-precision kernels and cyclic sum.
+
+    The 2e-4 tolerance is the same independently established allowance for
+    the source's nonlinear-radius root, used in the ordinary matter test.
+    It is not widened for the squeezed geometry. The saved ordinary source
+    output also confirms that these cases reach its cancellation error.
+    """
+    reference_file = Path(__file__).with_name(
+        "reference_squeezed_bihalofit.json"
+    )
+    record = json.loads(reference_file.read_text())
+    sides = np.asarray(record["sides"], dtype=np.float64)
+    redshift = np.asarray(record["redshifts"], dtype=np.float64)
+    expected = np.asarray(record["high_precision_bh3"], dtype=np.float64)
+    ordinary = np.asarray(record["ordinary_source_bh3"], dtype=np.float64)
+    assert 0.1 < np.max(np.abs(ordinary / expected - 1.0))
+    theory = reference_bihalofit(inputs=u.physical_inputs())
+    actual = theory.evaluate(
+        k1=sides[:, 0],
+        k2=sides[:, 1],
+        k3=sides[:, 2],
+        z=redshift,
+        component=3,
+    )
+    np.testing.assert_allclose(
+        actual,
+        expected,
+        rtol=2.0e-4,
+        atol=0.0,
+    )
+
+
+@pytest.mark.parametrize("remove_alignment", [False, True])
+def test_squeezed_all_shape_components(
+    squeezed_model,  # physical model with inputs for the squeezed-triangle comparison
+    remove_alignment,  # whether to subtract the linear-alignment contribution
+):
+    """Check unit-vector geometry, all E/B outputs and linear subtraction."""
+    sides = squeezed_triangles()
+    redshifts = np.zeros(shape=sides.shape[0], dtype=np.float64)
+    parameters = {
+        "c1rho": 0.0134,  # This independent formula uses the upstream convention.
+        "a1": 0.8,
+        "a2": -1.1,
+        "bta": 0.9,
+        "ct": 0.25,
+        "ct_mode": 1,
+        "power_mode": 1,
+    }
+    powers = squeezed_model.power(
+        k=sides.reshape(-1).copy(),
+        z=np.zeros(shape=sides.size, dtype=np.float64),
+        mode=1,
+    ).reshape(sides.shape)
+    # C_1 and C_2 at z = 0: c1rho = 0.0134 reproduces fastnc's
+    # hard-coded C_1 rho_crit (ia_bispectra.py; the interface default
+    # is 0.01389), 0.3 is the toy inputs' Omega_m, and 5 is the TATT
+    # C_2 normalization.
+    c1 = -parameters["a1"] * 0.0134 * 0.3
+    c2 = parameters["a2"] * 5.0 * 0.0134 * 0.3
+    expected = []
+    for triangle, power in zip(sides, powers):
+        expected.append(
+            decimal_alignment(
+                sides=triangle,
+                power=power,
+                c1=c1,
+                c2=c2,
+                ct=parameters["ct"],
+                bta=parameters["bta"],
+                remove_alignment=remove_alignment,
+            ),
+        )
+    expected = np.asarray(expected, dtype=np.float64)
+    actual = squeezed_model.ia(
+        sides=sides,
+        redshifts=redshifts,
+        parameters=parameters,
+        remove_alignment=remove_alignment,
+    )
+    # A zero component can have roundoff from subtracting angular terms.
+    # Scale that floor to the reference amplitude of its own triangle;
+    # every nonzero resolved component also has a relative error bound.
+    scales = np.max(np.abs(expected), axis=1)[:, None]
+    assert np.all(np.isfinite(actual))
+    np.testing.assert_allclose(
+        actual / scales,
+        expected / scales,
+        rtol=2.0e-12,
+        atol=2.0e-15,
+    )

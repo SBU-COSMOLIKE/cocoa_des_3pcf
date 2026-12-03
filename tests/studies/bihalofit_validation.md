@@ -115,7 +115,7 @@ increasing the new four-dimensional table.
 
 ## The squeezed stress test <a name="squeezed"></a>
 
-The [squeezed stress test](../data_vector/test_bihalofit_squeezed.py)
+The [squeezed stress test](../data_vector/test_bihalofit_python.py)
 also samples short/middle side ratios of $`10^{-10}`$ and $`10^{-11}`$,
 with nonzero gaps between the longer sides. In this regime the tree
 formula combines large terms with opposite signs. Small rounding

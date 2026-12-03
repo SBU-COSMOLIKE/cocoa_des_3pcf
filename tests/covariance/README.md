@@ -70,7 +70,7 @@ no file imports another test file.
 |---|---|
 | `test_components.py` | Filtered Gaussian pairs against the analytic polynomial-times-Gaussian integral, and all fifteen Wick pairings of six positions. |
 | `test_physical_covariance.py` | The physical model around those contractions: direct radial NFW transform, halo variance and abundance/bias derivatives, assembled Gaussian E/B spin sums, PB and BB integrals, unfactored PT and connected one-halo terms, the xi white-noise rules, and xi-only requests against the matching joint submatrix. |
-| `test_pt_contraction_reuse.py` | The nine P-field choices shared by one-halo P-times-T covariance terms. |
+| `test_components.py` | The nine P-field choices shared by one-halo P-times-T covariance terms. |
 | `test_large_area_reuse.py` | Which prepared arrays actually enter the large-area formulas: an unused shear-profile grid or changed halo-center offset nodes must leave every term unchanged, bit for bit in both adapters. |
 | `test_setting_sequences.py` | Covariance setting changes in one Python process, compared bit for bit with separately initialized interpreters. |
 | `test_covariance_driver.py` | Build the Cobaya model of `EXAMPLE_EVALUATE_COVARIANCE.yaml` once and run the production covariance driver and the DES Y3 adapter on the likelihood's 480 rows: a symmetric, finite, positive-definite matrix, byte-identical on a second call, one white-shape-noise hand calculation, and the driver's and adapter's refusals. Skipped entirely on a covariance-off build. |

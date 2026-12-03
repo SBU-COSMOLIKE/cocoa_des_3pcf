@@ -3,7 +3,7 @@
 The Map3 aperture transform expands the bispectrum in Legendre multipoles
 up to map_lmax (default 20; the published theory used 50). At the
 fiducial the mean moves by at most 0.26 % between 20 and 50
-(tests/test_map_multipole_truncation.py), but a Fisher forecast uses
+(tests/test_estimator_geometry.py), but a Fisher forecast uses
 derivatives, which can converge differently. This study recomputes the
 derivatives of notes/intrinsic_alignments/EXAMPLE_FISHER_IA.ipynb with
 map_lmax = 50 and compares them with that notebook's saved map_lmax = 20

@@ -773,7 +773,7 @@ with the noisy covariance at the given simulation set; averaged over
 simulation sets and expressed relative to the exact-covariance Fisher
 inverse, as in that FAQ's table, the noise-free Percival width is close
 to 1 (1.002 at $`n_d = 96`$). These values are computed and printed by
-[tests/test_covariance_factors.py](tests/test_covariance_factors.py).
+[tests/test_compression.py](tests/test_compression.py).
 
 **MOPED** (massively optimized parameter estimation) keeps one linear
 combination of the data per parameter: 16 modes replace the 227 cut
@@ -822,7 +822,7 @@ covariances serve as references:
 Every variance factor below is a multiple of $`F_\Sigma^{-1}`$, averaged
 over the simulation noise (and over the data, where it enters), so the
 factors can be compared directly.
-[tests/test_covariance_factors.py](tests/test_covariance_factors.py)
+[tests/test_compression.py](tests/test_compression.py)
 checks each formula against a seeded Monte Carlo of a linear model with
 Gaussian data and a Wishart sample covariance, and prints the table below.
 
@@ -895,7 +895,7 @@ that row and the compiled likelihood refuses it
 the same formulas evaluated outside that range and are listed for
 comparison only; the posterior over the parameters is still proper,
 since $`m > n_p + 2`$. The table is printed by
-[tests/test_covariance_factors.py](tests/test_covariance_factors.py),
+[tests/test_compression.py](tests/test_compression.py),
 which checks every value at the quoted precision, checks each formula
 against the Monte Carlo, and checks the Percival factor against a direct
 numerical integration of the t-distribution posterior; the exponent
@@ -1011,7 +1011,7 @@ any of them moves the predicted rows:
   ([data/README.md](data/README.md)).
 
 The truncation measurements:
-[tests/test_map_multipole_truncation.py](tests/test_map_multipole_truncation.py)
+[tests/test_estimator_geometry.py](tests/test_estimator_geometry.py)
 evaluates the fiducial at `map_mmax` 20 and 100 and bounds the relative
 Map3 change below $`10^{-8}`$ and the covariance-weighted distance
 $`d^{\mathsf T} C^{-1} d`$ of the change $`d`$ below $`10^{-12}`$. The

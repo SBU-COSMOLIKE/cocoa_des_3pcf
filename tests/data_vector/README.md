@@ -154,21 +154,21 @@ explains which controls must be refined independently.
 | Test file | Calculation checked |
 |---|---|
 | `test_physics_model.py` | Matter fit, the nineteen intrinsic-shape terms, baseline/residual separation, NLA power and aperture normalization against analytic limits and the pinned fastnc reference. |
-| `test_physics_squeezed.py` | Squeezed-triangle geometry against eighty-digit, unrearranged Decimal equations. |
-| `test_ia_components.py` | Physical IA operators independently and through the aperture integral, including the equilateral torque-to-tensor identity. |
-| `test_signed_baseline.py` | Signed NLA tables against direct radial projections, including a negative projected baseline. |
-| `test_residual_scaling.py` | The signed TATT residual after dividing by the positive equal-side gravitational amplitude. |
-| `test_shape_stretch.py` | The optional stretched PUV shape coordinate at well-conditioned coarse knots, with direct radial projection as the reference. |
-| `test_mixed_psi_coordinate.py` | The mixed angular chart x = log ψ + ψ/s: physical-angle arrays versus interpolation cells, against an independent angular integral. |
+| `test_physics_model.py` | Squeezed-triangle geometry against eighty-digit, unrearranged Decimal equations. |
+| `test_physics_model.py` | Physical IA operators independently and through the aperture integral, including the equilateral torque-to-tensor identity. |
+| `test_piecewise_physics.py` | Signed NLA tables against direct radial projections, including a negative projected baseline. |
+| `test_piecewise_physics.py` | The signed TATT residual after dividing by the positive equal-side gravitational amplitude. |
+| `test_combined_projection_modes.py` | The optional stretched PUV shape coordinate at well-conditioned coarse knots, with direct radial projection as the reference. |
+| `test_combined_projection_modes.py` | The mixed angular chart x = log ψ + ψ/s: physical-angle arrays versus interpolation cells, against an independent angular integral. |
 | `test_pixel_window.py` | Three-leg pixel-window smoothing, input ownership and its sharp angular support. |
 | `test_transform.py` | Angular and FFTLog transforms against NumPy/SciPy Mellin references and direct integration of the coupling integral. |
-| `test_transform_physics.py` | Spin phases and normalization against exact polynomial-Gaussian moments of an analytic scalar bispectrum. |
-| `test_transform_mode_schedule.py` | Bitwise ownership of the smallest angular-mode schedules, including the shared M = ±1 inverse transforms. |
+| `test_transform.py` | Spin phases and normalization against exact polynomial-Gaussian moments of an analytic scalar bispectrum. |
+| `test_multipole_lane_invariance.py` | Bitwise ownership of the smallest angular-mode schedules, including the shared M = ±1 inverse transforms. |
 | `test_aperture.py` | Finite-grid aperture weights against the pinned external kernel, plus complex multiplication, layout and linearity. |
 | `test_combined_projection_modes.py` | Simultaneous signed-baseline and scaled-residual preparation keeps each GGG table with its source labels. |
 | `test_grid_transform_reuse.py` | Which state a reused projected-grid interpolation map may keep, and which changes require a new map. |
 | `test_multipole_lane_invariance.py` | Read the same multipole coefficient after adding a query or retaining another Legendre order. |
-| `test_physics_lane_invariance.py` | Keep a projected triplet, angular order, NLA power coordinate or aperture filter while adding a neighboring output. |
+| `test_multipole_lane_invariance.py` | Keep a projected triplet, angular order, NLA power coordinate or aperture filter while adding a neighboring output. |
 | `test_physics_setting_sequences.py` | Notebook state transitions of the physical model compared bit for bit with fresh interpreters. |
 | `test_transform_setting_sequences.py` | Long-lived transform/aperture state compared with fresh Python processes. |
 | `test_physics_refusal.py` | Unsupported geometry and labels are refused before lossy conversions. |
@@ -178,7 +178,7 @@ explains which controls must be refined independently.
 | `test_bacco_feedback.py` | The BACCO neutrino closure, continuation and dynamic response cache, with analytic component sums. |
 | [test_photoz_conventions.py](test_photoz_conventions.py) | Change the native reader of the prepared source redshifts and compare the cosmic-shear and joint predictions. |
 | `test_bihalofit_python.py` | The Python BiHalofit equation against the C code on saved copies of every input, plus quadrature, special-function tails, the explicit background input, block-table layout and cache ownership. |
-| `test_bihalofit_squeezed.py` | Very squeezed triangles with a nonzero gap: an 80-digit reconstruction of F2 from each route's own power values bounds the rounding the tree terms amplify. |
+| `test_bihalofit_python.py` | Very squeezed triangles with a nonzero gap: an 80-digit reconstruction of F2 from each route's own power values bounds the rounding the tree terms amplify. |
 | `test_bihalofit_joint.py` | A supplied bispectrum B in a small fixed joint two- and three-point covariance metric: on a finer B table the $`\Delta\chi^2`$ against the archived full vector must fall, and stay below $`5\times10^{-5}`$, while the two-point rows stay bit for bit unchanged. |
 | `test_piecewise_physics.py` | Power interpolation at the joins of the redshift grid pieces, on an analytic spectrum, with the Python and native piecewise growth preparation compared. |
 | [test_emul2.py](test_emul2.py) | The pytest entry point of the [matter-spectrum emulator accuracy test](#matter-spectrum-emulator-accuracy-test), plus its joint-metric checks on a toy covariance. |

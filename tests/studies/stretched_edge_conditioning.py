@@ -55,13 +55,13 @@ SHAPE_INDICES = (
     (2, -2),
     (-2, 2),
 )
-# Unequal ordered source bins, as in tests/data_vector/test_residual_scaling.py.
+# Unequal ordered source bins, as in tests/data_vector/test_piecewise_physics.py.
 SOURCE_BINS = (
     0,
     1,
     0,
 )
-# Intrinsic-alignment coefficients of test_residual_scaling.py.
+# Intrinsic-alignment coefficients of test_piecewise_physics.py.
 ALIGNMENT = {
     "a1": 0.4,
     "eta1": 0.2,

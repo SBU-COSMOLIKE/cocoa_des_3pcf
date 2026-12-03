@@ -41,7 +41,7 @@ finite_simulation_factors computes the variance factors of a parameter
 fit whose covariance was estimated from a finite number of simulations
 (Hartlap, Dodelson-Schneider and Percival; its docstring defines each).
 The factors grow with the number of data points, the growth that
-motivates compressing; tests/test_covariance_factors.py prints them for
+motivates compressing; tests/test_compression.py prints them for
 the covariance-factor table of the project README.
 """
 
@@ -524,7 +524,7 @@ def finite_simulation_factors(
     variance. Every other variance factor is in units of the same
     reference, F_Sigma^-1, the inverse Fisher matrix of the exact
     covariance, averaged over the noise in S (and in the data, where
-    they depend on it). tests/test_covariance_factors.py checks each
+    they depend on it). tests/test_compression.py checks each
     one against a Monte Carlo of this model and prints the
     covariance-factor table of the project README.
 

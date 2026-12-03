@@ -203,7 +203,7 @@ expansion. Each default is checked against the published value:
 
 | Quantity tested | Measured bound | Where it is printed |
 |---|---|---|
-| `map_mmax: 20` against 100, Map3 mean | Relative Map3 change below $`10^{-8}`$; covariance-weighted distance $`d^{\mathsf T} C^{-1} d`$ of the change $`d`$ below $`10^{-12}`$ | `tests/test_map_multipole_truncation.py`, at the EXAMPLE_EVALUATE3 fiducial |
+| `map_mmax: 20` against 100, Map3 mean | Relative Map3 change below $`10^{-8}`$; covariance-weighted distance $`d^{\mathsf T} C^{-1} d`$ of the change $`d`$ below $`10^{-12}`$ | `tests/test_estimator_geometry.py`, at the EXAMPLE_EVALUATE3 fiducial |
 | `map_lmax: 20` against the published 50, Map3 mean | Map3 changes by up to 0.26% with $`d^{\mathsf T} C^{-1} d \approx 10^{-3}`$, adequate for the mean | The same test |
 | `map_lmax: 20` against 50, Fisher derivatives | Every derivative column changes by at most 0.08% in measurement-error units, every marginalized error by at most 0.5%, $`\sigma(S_8)`$ by 0.06% and the two figures of merit by at most 0.14% | [fisher_lmax_convergence.py](fisher_lmax_convergence.py), for the NLA and TATT fiducials |
 
