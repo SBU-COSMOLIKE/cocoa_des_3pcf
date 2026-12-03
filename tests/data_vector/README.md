@@ -451,15 +451,11 @@ For MPI, run from the main `Cocoa/` directory with the environment activated.
       mpirun -n 2 --bind-to none python -m mpi4py \
         projects/des_3pcf/tests/compare_emulator_camb.py --mpi --advisory
 
-Use `--plot-only /path/to/run` to redraw a completed result. The
-[archived ΛCDM figure](figures/emulator_precision.png), its committed
-[broad](figures/emulator_accuracy_broad.txt) and
-[focused](figures/emulator_accuracy_focused.txt) summaries (verbatim
-from the ΛCDM benchmark run) and
-[its benchmark inputs](../fisher_reference/) record the same comparison
-for a ΛCDM benchmark. No test or driver reads that folder:
+Use `--plot-only /path/to/run` to redraw a completed result.
 `compare_emulator_camb.py` and `check_fom_convergence.py` use the CPL
-benchmark in `tests/fisher_reference/w0wa/`.
+benchmark in `tests/fisher_reference/w0wa/`; ΛCDM is the plane
+$`w_0 = -1`$, $`w_a = 0`$ of the same emulators, so it has no separate
+benchmark.
 
 ### Regenerating the saved reference <a name="fisher_reference_regeneration"></a>
 

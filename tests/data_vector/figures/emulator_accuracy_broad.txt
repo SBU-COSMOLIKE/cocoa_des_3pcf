@@ -1,9 +1,0 @@
-43/50 pass delta_chi2 < 1.0; 0 nonfinite
-median=0.00344470891; maximum=1530974.2
-delta_chi2 < 0.2: 39/50
-delta_chi2 < 0.5: 42/50
-delta_chi2 < 1.0: 43/50
-delta_chi2 < 4.0: 45/50
-delta_chi2 >= 4: 5/50
-Focused comparison: 25 points; see local/summary.txt.
-Saved 3PCF Fisher reference approximate, default-grid step shift 0.20%; higher-accuracy grid untested.
