@@ -341,3 +341,18 @@ in the notebooks, not in new analysis scripts. Empty outputs mean the
 new physical calculation has not run; never present older results as
 its output. Preserve actual numerical evidence in tests without making
 a second historical workflow.
+
+## LaTeX notes: check every build
+
+Before installing a note's PDF (`notes/<note>/`), check the build:
+- The log has no errors and no undefined references or citations, and
+  it reports `Output written on <note>.pdf (N pages ...)`.
+- The PDF text has no `??`. This command prints nothing:
+  `gs -q -dNOPAUSE -dBATCH -sDEVICE=txtwrite -o - <note>.pdf | grep -n '??'`
+  (`pdftotext <note>.pdf -` works too where poppler is installed).
+- Render every page and look at them:
+  `gs -q -dNOPAUSE -dBATCH -sDEVICE=png16m -r60 -o page-%03d.png <note>.pdf`.
+  No page holds only a figure and white space, and each float sits near
+  its first reference.
+- The file starts with `%PDF` and ends with `%%EOF`; a build cut short
+  leaves a truncated PDF.
