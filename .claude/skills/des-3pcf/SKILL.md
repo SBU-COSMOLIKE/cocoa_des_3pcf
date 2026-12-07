@@ -64,9 +64,11 @@ prediction and inference run through Cobaya and the project's likelihood
 class; do not create a parallel run_3pcf driver, provider framework or
 scripts/des3pcf package. For ordinary Fisher calculations follow LSST Y1: write the orchestration
 in EXAMPLE_EVALUATE notebooks and call the shared core Fisher functions.
-Only an explicitly identified expensive Fisher calculation justifies an
-interface/cosmolike_des_3pcf_fisher.py module, following LSST Y1 x DESI
-interface/cosmolike_lssty1xdesi_fisher.py. Do not add a general Fisher CLI
+Only an explicitly identified expensive Fisher calculation justifies one
+thin driver in scripts/ (the cocoa-maintenance thin-driver rule), like the
+base subcommand of LSST Y1 x DESI scripts/compute_fisher_base_mpi.py; its
+project functions go in cosmolike_des_3pcf_notebook_wrappers.py and Fisher
+algebra in cosmolike_notebook_utils/fisher.py. Do not add a general Fisher CLI
 or a top-level python package as an automatic exception. Native numerical operations and their
 validation belong in the existing generic 3pcf or project C++ interface.
 Do not disguise a second run framework as a renamed helper module.
