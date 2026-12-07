@@ -30,6 +30,7 @@
     6. [FAQ: Which accuracy settings are available?](#accuracy)
     7. [FAQ: How do the included Y3 products relate to the published analysis?](#estimator)
     8. [FAQ: How do I compare against the original codes?](#comparison)
+    9. [FAQ: Which prior cuts do the examples apply?](#accuracy_prior_cuts)
 
 # Overview <a name="overview"></a> <a name="purpose"></a>
 
@@ -1046,3 +1047,31 @@ For timing, `tests/benchmark_scaling.py` times the Cobaya evaluation of a
 numbered example per thread count; the
 [timing guide](tests/timing/README.md) gives the command, the measured
 boundaries and the dated records.
+
+## FAQ: Which prior cuts do the examples apply? <a name="accuracy_prior_cuts"></a>
+
+Every example keeps its priors inside the box below, which the unit tests
+also use for their parameter points. The EMUL2 examples (the hybrid
+emulator) add tighter limits on $`w_0`$ and $`w_0+w_a`$. The neutrino mass
+is fixed at $`\Sigma m_\nu = 0.06`$ eV.
+
+| Parameter | CAMB examples | EMUL2 examples |
+| --- | --- | --- |
+| $`\Omega_m`$ | $`0.2 < \Omega_m < 0.475`$ | same |
+| $`A_s`$ | $`1 < 10^9 A_s \le 3.5`$ | same |
+| $`H_0`$ | $`H_0 < 85`$ km/s/Mpc | same |
+| $`n_s`$ | $`0.89 \le n_s \le 1.04`$ | same |
+| $`\Omega_b h^2`$ | $`\Omega_b h^2 < 0.035`$ | same |
+| $`w_0`$ | $`-2 < w_0 \le -0.01`$ | $`-1.35 \le w_0 \le -0.01`$ |
+| $`w_0+w_a`$ | $`-3 \le w_0+w_a < -0.4`$ | $`-3 \le w_0+w_a \le -0.7`$ |
+
+The YAML `prior` block holds the cuts that a single parameter range cannot
+express:
+
+- `emulator_omegabh2_cap`: $`\Omega_b h^2 < 0.035`$;
+- `emulator_w_cap` and `emulator_w0pwa_cap`, in the EMUL2 examples: the
+  $`w_0`$ and $`w_0+w_a`$ limits;
+
+A case with a narrower prior keeps that restriction. The analysis cuts and
+the trained emulator's support are listed separately in the
+[emulator comparison guide](tests/data_vector/README.md#emulator_training_range).
