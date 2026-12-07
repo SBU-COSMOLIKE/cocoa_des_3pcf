@@ -265,10 +265,10 @@ independent validation, without running matrix analysis alongside the
 eight active MPI workers. The fixed 80x80 starting reference is the
 archived simulation covariance, not an analytical three-point
 calculation; count that prior input in any simulation-saving claim.
-State NSIDE512, equal pixel weights, the original-bank lower-edge >= 8
-cut, max_n = 100, 63 SAS bins and the unresolved exact publication
-match. Do not interpret earlier small-vector performance as a result
-for this matrix.
+State NSIDE512, equal pixel weights, the original-side-bin lower-edge
+>= 8 cut, max_n = 100, 63 SAS bins and the unresolved exact
+publication match. Do not interpret earlier small-vector performance
+as a result for this matrix.
 
 Large-scale saved-vector checks use auto-source Map3 only, a fixed
 analytical A and xi lower-bin-edge cuts. The same-data hybrid is not
