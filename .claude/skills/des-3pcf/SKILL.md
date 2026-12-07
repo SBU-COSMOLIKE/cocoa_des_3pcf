@@ -13,7 +13,8 @@ Check every change against the Cocoa
 
 Before any expensive test run (FoM ladder, Fisher reference, E5, N-models,
 refreeze), check every configuration it reads twice against the current
-standard (golden rule 13): HMCode2020, N_eff 3.046, the pinned CAMB set, MCMC
+standard (golden rule 13): HMCode2020, N_eff 3.046, each example's pinned CAMB
+set, MCMC
 accuracy for route comparisons, Fisher settings only for derivatives.
 
 ## Where things live
@@ -208,7 +209,7 @@ Require $\Delta\chi^2<0.2$ there with the full retained covariance. Broad
 misses guide postprocessing. Broad-prior failures, however many, do not by
 themselves justify higher ordinary defaults. Select by golden rule 1 of the
 Cocoa maintenance skill (fixed scripted order, local controls first, 10% rule
-on committed CosmoLike times); timings taken during a run never select.
+on committed times); timings taken during a run never select.
 Timings are descriptive across machines; apply YAML changes explicitly.
 Start the Fisher screen at those ordinary controls with the same cap and
 both early exits disabled. Use a short global High/Higher/Highest ladder
