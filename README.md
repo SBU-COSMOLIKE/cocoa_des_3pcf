@@ -635,10 +635,20 @@ manuscript revision of 9 December 2026.
 
 > [!Warning]
 > The Map3 rows need a cosmolike core whose `ia_coefficients` builds the
-> weights above. A core that builds $`C_2`$,
-> $`C_{1\delta}-\tfrac23C_2`$ and $`-\tfrac25C_t`$ instead gives every
-> second-order Map3 term at half its size, with no error message;
-> `test_ia_convention.py` fails there.
+> weights above: branch `lowrank_fftlog` from commit `9fde248`. A core
+> that builds $`C_2`$, $`C_{1\delta}-\tfrac23C_2`$ and
+> $`-\tfrac25C_t`$ instead gives every second-order Map3 term at half
+> its size, with no error message; `test_ia_convention.py` fails there.
+> The operator split of `nw.map3_components`
+> ([EXAMPLE_IA_COMPONENTS.ipynb](EXAMPLE_IA_COMPONENTS.ipynb)) also
+> needs these weights in the `operator_component` branch of that
+> function. Where that branch builds the half weights, the three
+> second-order operators come out at half size and no longer sum to
+> the total, and `test_equilateral_operators`,
+> `test_components_close_after_interpolation_transform_and_aperture`
+> and `test_native_aperture_decomposition_closure_and_restoration` of
+> [test_physics_model.py](tests/data_vector/test_physics_model.py)
+> fail.
 
 Five limits of the current implementation:
 

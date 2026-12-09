@@ -493,9 +493,12 @@ passes the sampled amplitudes to the Map3 model unchanged, and nothing
 changes in the two-point code. With `DES_A2_1`, `DES_BTA_1` and
 `DES_CT_1` at zero (cases 1, 2, 3 and 6) no row changes:
 `data/des_y3_nla_synthetic.datavector` regenerated to within
-$`3\times10^{-13}`$ of the tracked file, which was kept. This record
-was made on a core checkout that carries the change as a local
-modification of that one function; it is not in the core repository.
+$`3\times10^{-13}`$ of the tracked file, which was kept. The
+measurements of this record were made on core commit `4fe7df1` with
+the change as a local modification of that one function. The core's
+branch `lowrank_fftlog` carries the three weights of the total from
+commit `9fde248`; the last paragraphs of this record give the tests on
+its commit `92b2494`.
 
 **Bispectra against the paper's equations.** On twelve triangles with
 sides between 0.02 and 0.6 $`h`$/Mpc at $`z=0.5`$, at the case-4
@@ -635,10 +638,30 @@ same 35 fail in this container on the unchanged core and project
 (none of them among the tests named above; their causes were not
 examined beyond four that need BACCOemu).
 
-**Not established here.** The core change is not in the core
-repository: on a core without it every second-order Map3 term is half
-its size, and `test_ia_convention.py` and three tests of
-`data_vector/test_physics_model.py` fail there. Which code and inputs
+**On core commit `92b2494`.** The likelihood needs no factor there:
+`test_ia_convention.py`, `test_velocity_shear.py`,
+`test_notebook_wrappers.py` and `test_synthetic_datavectors.py` give 18
+passed. In `ia_coefficients` of that commit the `operator_component`
+branch still selects $`C_2`$, $`b_{\rm TA}C_1`$, $`-\tfrac23C_2`$ and
+$`-\tfrac25C_t`$, so the operator diagnostics are half of their share
+of the total. Of the collection above, 451 passed, 11 skipped and 42
+failed: the same 35 as above; the two cases each of
+`test_equilateral_operators`,
+`test_components_close_after_interpolation_transform_and_aperture` and
+`test_native_aperture_decomposition_closure_and_restoration` in
+`data_vector/test_physics_model.py`, the first with a largest relative
+difference of 0.5; and one case of `test_pixel_window.py` that
+passes when run alone. With the four lines of that
+branch at the weights of the total, as in the local modification, the
+six pass. The stored outputs of
+[EXAMPLE_IA_COMPONENTS.ipynb](../EXAMPLE_IA_COMPONENTS.ipynb) come from
+that local modification; on `92b2494` its two closure checks were not
+run.
+
+**Not established here.** On a core older than `9fde248` every
+second-order Map3 term is half its size, and `test_ia_convention.py`
+and three tests of `data_vector/test_physics_model.py` fail there.
+Which code and inputs
 produced the paper's figures was not examined. The following were not
 re-executed or rebuilt and hold results computed with the half weights:
 the aperture-mass note and its notebook (TATT-point tables, figures and
