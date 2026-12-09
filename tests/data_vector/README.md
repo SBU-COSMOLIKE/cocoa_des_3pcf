@@ -70,7 +70,7 @@ question about the C implementation:
 
 | Reference | Scientific question |
 |---|---|
-| Pinned fastnc matter and nineteen IA components | Does the port preserve the upstream formulas and conventions? |
+| Pinned fastnc matter and nineteen IA components | Does the port preserve the upstream formulas, with the second-order IA vertex weights twice the upstream ones? |
 | Eighty-digit squeezed-triangle equations | Does stable double-precision geometry retain terms lost by squared-side cancellation? |
 | Cartesian Gaussian shear moments | Are the natural-component signs, phases and ordered Fourier legs correct independently of fastnc? |
 | Analytic and independently evaluated Mellin transforms | Are FFTLog normalization, Bessel order, taper and radial-bin averaging correct? |
@@ -120,7 +120,11 @@ explains what the saved reference checks.
 The physical references pin the matter fit, all nineteen active
 intrinsic-shape terms, the projected baseline/residual separation, the
 NLA power and the full-filter aperture normalization. The saved physical
-reference records the pinned fastnc source and conventions. Exact
+reference records the pinned fastnc source and conventions. Its IA
+values come from fastnc's tensor path, which builds each second-order
+vertex with half the weight the port uses (`ia_coefficients` in the
+core's `physics_3pcf.c`), so the test evaluates the port with half of
+the saved `a2`, `bta` and `ct`. Exact
 source-reader comparisons stay separate from the production
 uniform-table refinement.
 

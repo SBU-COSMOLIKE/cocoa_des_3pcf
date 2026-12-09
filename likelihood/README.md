@@ -142,6 +142,16 @@ covers the power-only route.
 Map3 model. NLA is the same calculation with `DES_A2_1`, `DES_A2_2` and
 `DES_BTA_1` fixed to zero in the YAML.
 
+The two calculations read the amplitudes in one convention, the TATT
+expansion of [Blazek et al. 2019](https://arxiv.org/abs/1708.09247) and
+of the [TATT/velocity-shear paper](https://arxiv.org/abs/2601.09133):
+the Map3 model builds its vertices with that paper's weights
+(`ia_coefficients` in the core's `cosmolike/3pcf/physics_3pcf.c`), so
+the likelihood applies no factor.
+[test_ia_convention.py](../tests/test_ia_convention.py) compares the
+Map3 model's bispectra at the likelihood's record with the paper's
+equations, and fails on a core that builds other weights.
+
 `DES_CT_1` is the optional velocity-shear amplitude, in units of the
 tidal-alignment coefficient: $`C_t = \texttt{DES\_CT\_1}\times C_1`$.
 [params_source.yaml](params_source.yaml) fixes it to 0.

@@ -1071,8 +1071,14 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # C_t(z) = ct * C_1(z). The Map3 model reads it from this record
         # and internal_get_datavector passes the same value to the xi
         # rows, so one parameter moves both statistics; ct = 0 is TATT.
-        # (The README's intrinsic-alignment section records how the two
-        # statistics weight their second-order operators.)
+        # The Map3 model and the two-point core read these amplitudes in
+        # one convention, the TATT expansion
+        #   gamma^I_ij = C_1 s_ij + C_1delta (delta s_ij)
+        #              + C_2 (s_ik s_kj - delta_ij s^2/3) + C_t t_ij
+        # with C_1delta = b_TA C_1 (Blazek et al., arXiv:1708.09247;
+        # Gomes et al., arXiv:2601.09133), so no factor is applied here.
+        # tests/test_ia_convention.py compares the Map3 model's bispectra
+        # at this record with the equations of the second paper.
         # fb = 0 leaves the alignment power unsuppressed by feedback.
         # feedback_amplitude = 1.0 switches the model's bispectrum
         # response R_B on (0.0 = gravity-only); the float cast turns the
