@@ -44,7 +44,9 @@ Three facts about the module state and its defaults:
 Parameter names follow the lsst_y1 wrappers: omegam, omegab, H0, ns and
 As_1e9 = 10^9 A_s (sigma8 is derived); A1 = [a1, eta1] and A2 = [a2,
 eta2] are the tidal-alignment and tidal-torquing amplitudes and redshift
-slopes of the TATT intrinsic-alignment model, BTA its density weighting;
+slopes of the TATT intrinsic-alignment model, BTA its density weighting
+(the optional velocity-shear amplitude has no argument of its own: a yaml
+that samples DES_CT_1 takes it as the keyword DES_CT_1=...);
 M = [m_1..m_4] the multiplicative shear calibrations and
 shear_photoz_bias = [dz_1..dz_4] the source photo-z shifts. In the
 yamls these are the DES_ nuisance parameters of the des_y3 project
@@ -554,7 +556,7 @@ def get_chi2(
 
 def map3_components(
     triplets,                # [ntriplet, 3] zero-based source bins
-    velocity_shear=0.0,      # velocity-shear amplitude C_t in units of C_1
+    velocity_shear=None,     # C_t in units of C_1; None = the model's DES_CT_1
     omegam=None,             # total matter density today, Omega_m; None = fiducial
     omegab=None,             # baryon density today, Omega_b; None = fiducial
     H0=None,                 # Hubble constant today [km/s/Mpc]; None = fiducial
@@ -587,8 +589,9 @@ def map3_components(
       triplets = [ntriplet, 3] zero-based source bins; [0, 2, 3] is the
         triplet labelled 134.
       velocity_shear = the velocity-shear amplitude C_t in units of the
-        linear tidal-alignment coefficient C_1 (the likelihood itself
-        always uses 0); the rest as in datavector.
+        linear tidal-alignment coefficient C_1, for this decomposition
+        only; None takes the configured model's own DES_CT_1 (0 in the
+        numbered examples as shipped); the rest as in datavector.
     Returns:
       dictionary with
         components = "operators" (5 names), "placements" (8 names),
@@ -596,7 +599,8 @@ def map3_components(
           "closure" [nrow] (sum of values minus total);
         rows = the selected SurveyRows (labels, bins, radii in radians);
         indices = their positions in the joint data vector;
-        prediction = the likelihood's own Map3 rows there (with C_t = 0);
+        prediction = the likelihood's own Map3 rows there (at the
+          model's DES_CT_1, whatever velocity_shear is);
         ia = the IA dictionary used.
     Raises:
       ValueError for a triplet with no Map3 row or a non-finite
@@ -628,6 +632,8 @@ def map3_components(
             f"triplets has shape {requested.shape} and dtype {requested.dtype}; "
             "supply an integer array of shape [ntriplet, 3].",
         )
+    if velocity_shear is None:
+        velocity_shear = likelihood.ia["ct"]
     if not np.isfinite(velocity_shear):
         raise ValueError(f"velocity_shear = {velocity_shear}; supply a finite number.")
 

@@ -24,6 +24,7 @@ when each record was made.
 10. [Covariance build modes, 21 November 2026](#covariance_modes)
 11. [Shared growth definition and the EMUL2 route, 1 December 2026](#emul2_growth)
 12. [EMUL2 route accuracy on mead2020, 1 December 2026](#emul2_mead2020)
+13. [Velocity shear in the two-point rows, 9 December 2026](#velocity_shear)
 
 ## Executed totals <a name="totals"></a>
 
@@ -323,3 +324,152 @@ value below 0.2:
 
 These are route-equivalence measurements at fixed points, not accuracy
 bounds on a posterior.
+
+## Velocity shear in the two-point rows, 9 December 2026 <a name="velocity_shear"></a>
+
+`DES_CT_1` adds the velocity-shear operator to the $`\xi_\pm`$ rows
+(`ci.velocity_shear_power_rows` in `interface/interface.cpp`) and sets
+the amplitude the Map3 model already carried
+([intrinsic-alignment section](../README.md#intrinsic_alignments)). This
+record ran in a Linux x86_64 container with four cores, not in a Cocoa
+installation: GCC 13.3.0, Python 3.11.18, NumPy 1.26.3, SciPy 1.12.0,
+Cobaya 3.6.2, CAMB 1.6.7 and FAST-PT 4.1.1, at project commit `03275e0`
+plus this change and core commit `4fe7df1`, with BLAS at one thread. The
+measurement scripts were not kept; the committed tests rerun the checks
+named as tests below.
+
+**Unchanged at `DES_CT_1 = 0`.** `EXAMPLE_EVALUATE3.yaml` and
+`EXAMPLE_EVALUATE4.yaml`, as shipped and at one OpenMP thread, give the
+same 480 float64 values before and after the change, with normalized
+log likelihoods 7124.056851105746 and 7124.056851105559. With the
+`DES_CT_1` block uncommented, the value 0 reproduces those vectors bit
+for bit and a sampled 2.5 equals a fixed 2.5 bit for bit.
+
+**Tests.** `test_velocity_shear.py`: 12 passed. The four loop spectra
+agree with the FAST-PT values of `reference_velocity_shear_fastpt.json`
+within $`2.8\times10^{-4}`$ at each of its 13 wavenumbers (test bound
+$`10^{-3}`$), and the projection agrees with the Limber integral written
+in the test within $`5.2\times10^{-5}`$ of each row's largest value
+(test bound $`3\times10^{-4}`$). Three deliberate source changes were
+each caught and then reverted: the factor of `P_tEtE` halved and the
+factor $`-5`$ of the tidal-torquing term set to $`-4`$ (five tests
+failed), and the cache-key comparison removed (the cache test failed).
+Of the existing collections `test_nautilus_examples.py`,
+`test_notebook_wrappers.py`, `test_joint_input_checks.py`,
+`test_synthetic_datavectors.py` and `test_input_contracts.py`, 63 tests
+passed; nine could not run in the container: six need the `emulrdrag`
+component, two the `nautilus` package, and one the Git LFS object
+`data/des_y3_moped_compression.npz`. No other collection was run.
+
+**Agreement with a separate implementation.** The request for this work
+came with a Python implementation of the same equations (NumPy
+quadrature of the loop integrals, a cubic-spline table read and a
+512-node line-of-sight rule of its own), which is not part of the
+project. Both were evaluated on the model of `EXAMPLE_EVALUATE4.yaml`
+with the observed DES Y3 $`n(z)`$. The columns are the largest
+difference of the velocity-shear $`C_\ell`$ increment and of its
+$`\xi_\pm`$ rows relative to the largest value, the $`\chi^2`$ of the
+velocity-shear increment itself against the $`\xi_\pm`$ block of the
+project covariance, and the $`\chi^2`$ of the difference between the two
+implementations:
+
+| Point | $`C_\ell`$ | $`\xi_\pm`$ | $`\chi^2`$ of the term | $`\chi^2`$ of the difference |
+|---|---|---|---|---|
+| Case-4 fiducial, `DES_CT_1 = 2.5` | $`4.8\times10^{-3}`$ | $`3.0\times10^{-3}`$ | 2.40 | $`7.3\times10^{-6}`$ |
+| `DES_CT_1 = -2.5` | $`5.8\times10^{-3}`$ | $`4.4\times10^{-3}`$ | 2.49 | $`1.1\times10^{-5}`$ |
+| `DES_CT_1 = 0.5` | $`5.2\times10^{-3}`$ | $`3.6\times10^{-3}`$ | 0.098 | $`3.4\times10^{-7}`$ |
+| $`a_2=b_{\rm TA}=0`$ (NLA), `DES_CT_1 = 2.5` | $`8.3\times10^{-3}`$ | $`6.3\times10^{-3}`$ | 2.61 | $`2.0\times10^{-5}`$ |
+| $`a_1=a_2=0.5`$, $`\eta_1=\eta_2=0`$, $`b_{\rm TA}=1`$, `DES_CT_1 = 2.5` | $`2.7\times10^{-3}`$ | $`1.1\times10^{-3}`$ | 16.8 | $`1.7\times10^{-5}`$ |
+| Shifted source $`n(z)`$, `DES_CT_1 = 2.5` | $`1.6\times10^{-2}`$ | $`8.0\times10^{-4}`$ | 2.41 | $`1.0\times10^{-6}`$ |
+| $`b_{\rm TA}`$ term alone, `DES_CT_1 = 1` | $`8.9\times10^{-3}`$ | $`7.1\times10^{-3}`$ | 0.43 | $`4.3\times10^{-6}`$ |
+| $`a_2`$ term alone, `DES_CT_1 = 1` | $`5.0\times10^{-3}`$ | $`3.0\times10^{-3}`$ | 0.38 | $`1.1\times10^{-6}`$ |
+
+The $`C_\ell`$ differences come from the two line-of-sight rules on the
+tabulated $`n(z)`$ (the core's 96 Gauss-Legendre nodes at
+`integration_accuracy: 0`) and from the table read (linear here, cubic
+there): with 512 nodes and a linear read on both sides the first row
+becomes $`5.8\times10^{-4}`$ over all multipoles and
+$`1.6\times10^{-4}`$ for $`\ell\ge20`$.
+
+**Convergence of the defaults.** Doubling `velocity_shear_nk`,
+`velocity_shear_nq` and `velocity_shear_nmu` together changes the
+$`\xi_\pm`$ increment by at most $`1.1\times10^{-4}`$ of its largest
+value ($`\chi^2\le7\times10^{-8}`$). Raising `integration_accuracy` from
+0 to 3 changes the increment by $`\chi^2=5.7\times10^{-6}`$; the same
+change moves the core's own shear terms by $`\chi^2=5.1\times10^{-4}`$.
+
+**Run time** (smallest of five, seconds, `ci.velocity_shear_power_rows`
+at the multipoles and pairs of the likelihood):
+
+| | New cosmology | Nuisance step |
+|---|---|---|
+| Native, four threads | 0.024 | 0.0033 |
+| Native, one thread | 0.084 | 0.0093 |
+| Python implementation, four threads | 0.187 | 0.0155 |
+| Python implementation, one thread | 0.218 | 0.0178 |
+
+For scale, `ci.shear_power_rows` took 0.027 s and
+`ci.production.xi_from_power` 0.99 s at four threads, and one full
+evaluation of case 4 about 44 s at one thread and 28 s at four. Case 3
+took about 16.5 s at one thread with `DES_CT_1 = 0` and about 41 s with
+a nonzero value, because the Map3 model then evaluates its second-order
+vertices.
+
+**Size of the term.** At the case-4 fiducial, `DES_CT_1 = 2.5` changes
+individual $`\xi_\pm`$ rows by up to 7.6% (8.2% in case 3) and Map3 rows
+by up to 0.75%. Through Cobaya the $`\xi_\pm`$ rows are quadratic in
+`DES_CT_1` (third difference $`10^{-12}`$ of the first) and the Map3
+rows linear (second difference $`3\times10^{-11}`$ of the first);
+`cobaya-run` on `EXAMPLE_EVALUATE4.yaml` gave $`\chi^2`$ values
+differing by 3.7 between `DES_CT_1 = 0` and 2.5.
+
+**Fisher forecast.** Central differences of the Cobaya model with the
+shared functions of `cosmolike_notebook_utils` (`simulations=796`, no
+priors). Only `omegam`, `As_1e9` and the alignment parameters vary; the
+steps are 0.003, 0.024, 0.01 to 0.03 for the alignment parameters and
+0.25 for `DES_CT_1` around 0, and halving every step changed no
+derivative by more than 0.08%. Marginalized 1$`\sigma`$ widths,
+two-point rows / joint rows:
+
+| Case | Parameter | `DES_CT_1` fixed | `DES_CT_1` free |
+|---|---|---|---|
+| 3 (NLA, $`a_1=-0.33`$) | `DES_CT_1` | | 5.5 / 4.2 |
+| | `DES_A1_1` | 0.94 / 0.86 | 0.97 / 0.86 |
+| | `DES_A1_2` | 8.2 / 7.0 | 10.4 / 7.6 |
+| | `omegam` | 0.0398 / 0.0378 | 0.0406 / 0.0391 |
+| 4 (TATT, $`a_1=-0.33`$, $`a_2=0.65`$, $`b_{\rm TA}=0.91`$) | `DES_CT_1` | | 63 / 57 |
+| | `DES_BTA_1` | 2.5 / 2.2 | 17 / 15 |
+| | `DES_A2_1` | 0.76 / 0.76 | 2.2 / 2.0 |
+| | `DES_A1_1` | 0.97 / 0.85 | 1.03 / 0.87 |
+| | `omegam` | 0.0411 / 0.0408 | 0.0427 / 0.0422 |
+
+In the TATT case the data do not separate `DES_CT_1` from `DES_BTA_1`
+and `DES_A2_1` at this fiducial: a chain there is bounded by the
+`DES_CT_1` prior.
+
+**Notebook wrappers.** With `EXAMPLE_EVALUATE4.yaml` as shipped,
+`nw.datavector(DES_CT_1=0.0)` returns the shipped vector and
+`DES_CT_1=1.0` is refused as a fixed parameter; with `DES_CT_1` given a
+prior through `nw.configure(params=...)`, `nw.datavector`, `nw.xi`,
+`nw.get_chi2` and `nw.map3_components` follow the keyword, and
+`map3_components` takes the model's value when `velocity_shear` is left
+out. All twelve numbered YAMLs parse with the commented block
+uncommented, hold identical `DES_CT_1` entries in the EVALUATE and MCMC
+files, and then list `DES_CT_1` among the sampled parameters.
+
+**An observation on the core's TATT rows.** Two processes at the same
+point can differ by up to $`2.4\times10^{-6}`$ in the $`\xi_\pm`$ rows
+of the core's own TATT terms, because a change of one unit in the last
+place of `As_1e9` moves them by $`3\times10^{-6}`$ (the Map3 rows by
+$`3\times10^{-15}`$). Within one process the rows repeat bit for bit.
+This precedes the change and is recorded here because it limits
+cross-process bitwise comparisons.
+
+**Not established here.** No run in a Cocoa installation, no EMUL2
+route, no MCMC or Nautilus chain, no sanitizer build, and no check of a
+posterior. The Fisher notebooks, the compression notebook and the
+aperture-mass note were not re-executed or rebuilt; the note's sentence
+that the likelihood always runs with $`C_t=0`$ predates `DES_CT_1`. The
+factor of two between the second-order terms of the two statistics
+([intrinsic-alignment section](../README.md#intrinsic_alignments)) was
+read from the two sources and their notes, not measured.

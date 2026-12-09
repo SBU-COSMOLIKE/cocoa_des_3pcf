@@ -152,6 +152,7 @@ of `test_supplied_baseline.py` (`refusal_worker.py supplied <case>`).
 | `test_bfmt_suppression.py` | Pin the likelihood's power-response read against an independent interpolation and check the end-to-end wiring of the power-only feedback key. |
 | `test_bacco_cobaya.py` | The same power-response pinning for the paired BACCO responses, with the installed neural networks. |
 | `test_notebook_wrappers.py` | Check that the interface wrappers hold exactly the likelihood's joint vector and follow parameter changes. |
+| `test_velocity_shear.py` | The velocity-shear terms of the xi rows on analytic tables: the four one-loop spectra against FAST-PT values for the same linear power (`reference_velocity_shear_fastpt.json`), the projection against a Limber integral written in the test with the physical signs, the exact dependence on each amplitude, cache rebuild and bitwise restoration when the linear power changes, equal bits for one to four threads, and refusals. On the Cobaya model of case 4 with `DES_CT_1` sampled: the xi rows are quadratic in it, the Map3 rows linear, and at 0 the xi rows equal the transform of the core's own spectra bit for bit. |
 | `test_nautilus_examples.py` | Run the shared Nautilus driver on an analytic posterior and check that every prior enters the posterior exactly once. |
 
 Theory tables and the background come from one evaluation of one Cobaya

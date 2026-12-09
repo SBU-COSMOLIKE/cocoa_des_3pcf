@@ -32,9 +32,11 @@ Terms used in this file:
                  project: photo-z shifts DES_DZ_S1..DES_DZ_S4, shear
                  calibrations DES_M1..DES_M4, and the intrinsic-alignment
                  slots DES_A1_1, DES_A1_2 (tidal-alignment amplitude and its
-                 redshift exponent), DES_A2_1, DES_A2_2 (tidal torquing) and
-                 DES_BTA_1 (density weighting); likelihood/params_source.yaml
-                 gives their default priors.
+                 redshift exponent), DES_A2_1, DES_A2_2 (tidal torquing),
+                 DES_BTA_1 (density weighting) and DES_CT_1 (velocity shear,
+                 in units of the tidal-alignment coefficient; fixed to 0
+                 unless a yaml changes it); likelihood/params_source.yaml
+                 gives their defaults.
 
 What happens at one sampled point (logp):
   get_datavector
@@ -42,7 +44,8 @@ What happens at one sampled point (logp):
                            bispectrum table from the provider to cosmolike
     -> set_source_related: source n(z) and nuisance parameters to cosmolike,
                            plus the Python-side Map3 physics model
-    -> ci.shear_power_rows + ci.production.xi_from_power: the xi rows
+    -> ci.shear_power_rows (+ ci.velocity_shear_power_rows when DES_CT_1
+       is nonzero) + ci.production.xi_from_power: the xi rows
     -> map_engine.aperture_vector: the Map3 rows
   compute_logp: the native joint log-density of the full vector (the
                 Gaussian, or the Percival finite-simulation density when
@@ -153,6 +156,11 @@ class _cosmolike_prototype_base(DataSetLikelihood):
       xi_theta_count   = angular nodes per bin of the xi bin average
       power_mode       = IA power-spectrum prescription selector of the
                          Map3 model (meanings in the yaml)
+      velocity_shear_nk, velocity_shear_nq, velocity_shear_nmu = node
+                         counts of the one-loop velocity-shear spectra of
+                         the xi rows (output wavenumbers, loop wavenumbers
+                         and loop angles); checked in initialize, used
+                         only when DES_CT_1 is nonzero
       external_baryon_response = False: gravity-only P and B; True: request
                          the paired baryonic responses R_P and R_B (the
                          ratios feedback/gravity-only of the power spectrum
@@ -383,6 +391,14 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             ia_model=1,
             ia_redshift_evolution=3,
             ia_code=0,
+        )
+        # Node counts of the velocity-shear loop spectra that
+        # ci.velocity_shear_power_rows adds to the xi rows when DES_CT_1
+        # is nonzero; no table is built here.
+        ci.init_velocity_shear(
+            nk=self.velocity_shear_nk,
+            nq=self.velocity_shear_nq,
+            nmu=self.velocity_shear_nmu,
         )
         ci.reset_bary_struct()
         # The native side owns the data, covariance, mask and compression
@@ -968,9 +984,9 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         Arguments:
           **params = the sampled nuisance values by name:
             DES_DZ_S1..4 (photo-z shifts), DES_M1..4 (shear calibrations),
-            DES_A1_1, DES_A1_2, DES_A2_1, DES_A2_2, DES_BTA_1 (intrinsic
-            alignment). A name the run does not sample reads as 0 (no
-            shift, no calibration, no alignment).
+            DES_A1_1, DES_A1_2, DES_A2_1, DES_A2_2, DES_BTA_1, DES_CT_1
+            (intrinsic alignment). A name the run does not sample reads
+            as 0 (no shift, no calibration, no alignment).
 
         Side effects: sets cosmolike's source and lens samples and nuisance
         parameters; sets the attributes calibration, sources, ia and model
@@ -1049,8 +1065,14 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # ------------------------------------------------------------------
         # The IA record of the Map3 model: the same amplitudes plus the
         # fixed CosmoLike normalization c1rho = 0.01389 and pivot
-        # zpivot = 0.62, the IA power prescription (power_mode), a zero
-        # velocity-shear amplitude (ct), and the feedback switches.
+        # zpivot = 0.62, the IA power prescription (power_mode), the
+        # velocity-shear amplitude ct = DES_CT_1, and the feedback
+        # switches. ct is in units of the tidal-alignment coefficient:
+        # C_t(z) = ct * C_1(z). The Map3 model reads it from this record
+        # and internal_get_datavector passes the same value to the xi
+        # rows, so one parameter moves both statistics; ct = 0 is TATT.
+        # (The README's intrinsic-alignment section records how the two
+        # statistics weight their second-order operators.)
         # fb = 0 leaves the alignment power unsuppressed by feedback.
         # feedback_amplitude = 1.0 switches the model's bispectrum
         # response R_B on (0.0 = gravity-only); the float cast turns the
@@ -1065,7 +1087,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             "c1rho": 0.01389,
             "zpivot": 0.62,
             "power_mode": self.power_mode,
-            "ct": 0.0,
+            "ct": params.get(survey + "_CT_1", 0.0),
             "fb": 0.0,
             "feedback_amplitude": float(self.external_baryon_response),
         }
@@ -1235,12 +1257,22 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # The xi block: native E- and B-mode shear spectra per bin pair,
         # then the fixed multipole quadrature and bin average of initialize
         # turn them into the binned xi_+ (E + B) and xi_- (E - B) rows,
-        # with the (1 + m_i)(1 + m_j) calibration applied per row.
+        # with the (1 + m_i)(1 + m_j) calibration applied per row. A
+        # nonzero velocity-shear amplitude adds its one-loop terms to the
+        # E-mode spectra, at the same multipoles and line-of-sight nodes;
+        # it has no B mode. With ct = 0 the native call is skipped and
+        # the spectra are the TATT ones, unchanged.
         # ------------------------------------------------------------------
         even, odd = ci.shear_power_rows(
             ell=self.xi_ell,
             bins=self.xi_rows.bins[:, :2],
         )
+        if 0.0 != self.ia["ct"]:
+            even = even + ci.velocity_shear_power_rows(
+                ell=self.xi_ell,
+                bins=self.xi_rows.bins[:, :2],
+                ct=self.ia["ct"],
+            )
         result[self.xi_indices] = ci.production.xi_from_power(
             ell=self.xi_ell,
             dell=self.xi_dell,

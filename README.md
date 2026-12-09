@@ -12,13 +12,14 @@
     1. [Slurm submission file](#hpc_slurm)
 7. [Rerunning the published DES Y3 analysis](#published_rerun)
 8. [Baryonic feedback](#feedback)
-9. [Running Fisher](#fisher)
-10. [Unit tests](#unit_tests)
-11. [Computing covariances](#computing_covariances)
-12. [Generating and measuring the covariance maps](#covariance_maps)
-13. [Exploring notebooks](#notebooks)
-14. [Acknowledgements](#acknowledgements)
-15. [Appendix](#appendix)
+9. [Intrinsic alignments: NLA, TATT and velocity shear](#intrinsic_alignments)
+10. [Running Fisher](#fisher)
+11. [Unit tests](#unit_tests)
+12. [Computing covariances](#computing_covariances)
+13. [Generating and measuring the covariance maps](#covariance_maps)
+14. [Exploring notebooks](#notebooks)
+15. [Acknowledgements](#acknowledgements)
+16. [Appendix](#appendix)
     1. [FAQ: Where are the input and output files?](#files)
     2. [FAQ: What do "fixed Gaussian" and "Percival" mean?](#percival)
     3. [FAQ: What does optional compression change?](#compression)
@@ -541,6 +542,104 @@ BACCO response on the joint mean, and
 [EXAMPLE_FEEDBACK_SCENARIOS.ipynb](EXAMPLE_FEEDBACK_SCENARIOS.ipynb)
 compares the installed power-only scenarios of
 [configs/feedback_scenarios.yaml](configs/feedback_scenarios.yaml).
+
+# Intrinsic alignments: NLA, TATT and velocity shear <a name="intrinsic_alignments"></a>
+
+The $`\xi_\pm`$ rows and the Map3 rows read their alignment model from the
+same `DES_` parameters, so a change of model is a change of the `params`
+block of the YAML and of nothing else:
+
+| Model | Parameter block | Where |
+|---|---|---|
+| NLA | `DES_A1_1`, `DES_A1_2` sampled (amplitude $`a_1`$ and redshift slope $`\eta_1`$ of the tidal alignment); `DES_A2_1`, `DES_A2_2`, `DES_BTA_1` and `DES_CT_1` fixed to 0 | cases 1, 2, 3 and 6 |
+| TATT | also samples `DES_A2_1`, `DES_A2_2` (tidal torquing, $`a_2`$ and $`\eta_2`$) and `DES_BTA_1` (density weighting, $`b_{\rm TA}`$); `DES_CT_1` fixed to 0 | cases 4 and 5 |
+| TATT + velocity shear | also samples `DES_CT_1` | the commented `DES_CT_1` block of every numbered YAML |
+
+The native calculation is always the TATT one; NLA is TATT with the
+quadratic amplitudes at zero.
+
+The velocity shear is the remaining second-order operator of the
+expansion,
+
+```math
+t_{ij}=\left(\frac{\partial_i\partial_j}{\nabla^2}-\frac{\delta_{ij}}{3}\right)(\theta-\delta),
+\qquad C_t(z)=\texttt{DES\_CT\_1}\times C_1(z),
+```
+
+with $`\theta`$ the velocity divergence normalized to $`\delta`$ at
+linear order ([TATT/velocity-shear paper](https://arxiv.org/abs/2601.09133)).
+It vanishes at linear order. The Map3 rows receive its tree-level vertex
+and the $`\xi_\pm`$ rows its one-loop terms (density-shape and E-mode
+shape-shape; it has no B mode), both from the one value of `DES_CT_1`.
+With `DES_CT_1: 0.0` no velocity-shear term is computed and both
+statistics are the TATT ones.
+
+**Step :one:**: in `EXAMPLE_EVALUATE<n>.yaml` and in
+`mcmc/EXAMPLE_EMUL2_MCMC<n>.yaml`, replace the line `DES_CT_1: 0.0` with
+the commented prior block below it. The Nautilus, minimizer and profile
+launchers read the MCMC YAML, so they follow.
+
+**Step :two:**: in `EXAMPLE_EVALUATE<n>.yaml`, uncomment the `DES_CT_1`
+line of `sampler.evaluate.override`; it is the fiducial value.
+
+**Step :three:** (Fisher): add `"DES_CT_1"` with an absolute step to the
+notebook's `steps` dictionary ([running Fisher](#fisher)). The fiducial is
+0, so the step cannot be a fraction of it.
+
+> [!Warning]
+> The flat prior of the commented block, from -10 to 10, is a starting
+> choice and not a published one; set it before a production run.
+> $`C_t`$ is in units of $`C_1`$, so every velocity-shear term carries
+> $`a_1`$: where the posterior allows $`a_1 = 0`$ the data do not bound
+> `DES_CT_1` and its prior does. In the TATT case the forecast of the
+> [validation record](tests/VALIDATION.md#velocity_shear) finds
+> `DES_CT_1` strongly degenerate with `DES_BTA_1` and `DES_A2_1`.
+
+Five limits of the current implementation:
+
+- A compression keeps the information of the parameters it was trained
+  for. Before sampling `DES_CT_1` in case 5, retrain its pilot
+  compression with `DES_CT_1` in the `steps` dictionary of
+  [EXAMPLE_COMPRESSION.ipynb](EXAMPLE_COMPRESSION.ipynb)
+  ([compression FAQ](#compression)); the published compression of
+  cases 1 and 6 was built without it.
+- `DES_CT_1` relates the two statistics as `DES_BTA_1` and `DES_A2_1`
+  do, and that relation carries a factor of two. The two-point terms
+  weight the velocity shear as the core weights its TATT operators (the
+  convention of [Blazek et al. 2019](https://arxiv.org/abs/1708.09247)
+  and FAST-PT): with the linear term normalized to
+  $`E=C_1\delta`$, a second-order operator with E-mode kernel $`K`$
+  and amplitude $`C`$ adds $`2CK P_{\rm L}P_{\rm L}`$ to the tree-level
+  density-density-E bispectrum, which is
+  $`C_{1\delta}\Sigma_+P_{\rm L}P_{\rm L}`$ for the density weighting
+  and $`-\tfrac47C_t\sin^2\!\vartheta\,P_{\rm L}P_{\rm L}`$ for the
+  velocity shear ($`\vartheta`$ the angle between the two density
+  wavevectors). The Map3 code keeps the same linear term and evaluates
+  half of each: $`\tfrac12C_{1\delta}\Sigma_+P_{\rm L}P_{\rm L}`$
+  (the density-density-E section of the
+  [aperture-mass note](notes/aperture_mass_statistic/aperture_mass_statistic.pdf),
+  which defines $`\Sigma_+`$) and
+  $`-\tfrac27C_t\sin^2\!\vartheta\,P_{\rm L}P_{\rm L}`$, and likewise
+  for the tidal torquing. Whether the second-order sector of the Map3
+  model should carry that factor is a question for the authors of the
+  model; this project evaluates the upstream vertices unchanged.
+- The note also records an unresolved difference between the Map3
+  velocity-shear vertex and the printed equations of the paper.
+- The one-loop spectra are built from the gravity-only linear power at
+  $`z=0`$ and scaled with $`D^4`$, as the TATT spectra of the two-point
+  core are; they receive no baryonic response. The projection assumes a
+  flat universe, as the core's shear integrals do.
+- The analytic covariance models gravitational lensing only
+  ([covariance guide](covariance/README.md)), so it has no velocity-shear
+  term; `EXAMPLE_EVALUATE_COVARIANCE.yaml` keeps `DES_CT_1: 0.0`.
+
+The node counts of the one-loop integrals are the `velocity_shear_nk`,
+`velocity_shear_nq` and `velocity_shear_nmu` keys of
+[joint_shear.yaml](likelihood/joint_shear.yaml), and the line-of-sight
+rule is the `integration_accuracy` one of the other shear terms. The
+[validation record](tests/VALIDATION.md#velocity_shear) holds the
+measured agreement with FAST-PT and with an independent projection, the
+convergence of these settings, the run time and a Fisher forecast.
 
 # Running Fisher <a name="fisher"></a>
 
