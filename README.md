@@ -595,6 +595,46 @@ notebook's `steps` dictionary ([running Fisher](#fisher)). The fiducial is
 > [validation record](tests/VALIDATION.md#velocity_shear) finds
 > `DES_CT_1` strongly degenerate with `DES_BTA_1` and `DES_A2_1`.
 
+**One convention for both statistics.** The sampled amplitudes are those
+of [Blazek et al. 2019](https://arxiv.org/abs/1708.09247) and of the
+[TATT/velocity-shear paper](https://arxiv.org/abs/2601.09133): the
+intrinsic shape is
+
+```math
+\gamma^I_{ij}=C_1s_{ij}+C_{1\delta}\,\delta s_{ij}
++C_2\left(s_{ik}s_{kj}-\tfrac13\delta_{ij}s^2\right)+C_t\,t_{ij},
+```
+
+with $`C_1=-a_1[(1+z)/1.62]^{\eta_1}\,0.01389\,\Omega_m/D(z)`$,
+$`C_2=5a_2[(1+z)/1.62]^{\eta_2}\,0.01389\,\Omega_m/D(z)^2`$,
+$`C_{1\delta}=b_{\rm TA}C_1`$ and $`C_t=\texttt{DES\_CT\_1}\times C_1`$.
+The two-point core and the velocity-shear spectra use these
+coefficients directly. The Map3 model builds its second-order vertices
+with half the weight that the paper assigns to $`C_2`$ and
+$`C_{1\delta}`$ (its Eq. 49) and to $`C_t`$
+($`c^g_{2,1}=-\tfrac45C_t`$, above its Eq. 62); its linear vertex has
+the paper's weight. The likelihood therefore enters `DES_A2_1`,
+`DES_BTA_1` and `DES_CT_1` doubled
+in the Map3 model's IA record; the vertices are linear in the three, so
+the Map3 rows are then exactly the paper's. For the density-density-E
+bispectrum this gives
+$`C_{1\delta}\Sigma_+P_{\rm L}P_{\rm L}`$ for the density weighting,
+$`\tfrac13C_2\Sigma_+P_{\rm L}P_{\rm L}`$ for the tidal torquing and
+$`-\tfrac47C_t\sin^2\!\vartheta\,P_{\rm L}P_{\rm L}`$ for the velocity
+shear, the paper's Eqs. 51 and 62 ($`\vartheta`$ is the angle between
+the two density wavevectors and
+$`\Sigma_+=\hat k_{1x}^2-\hat k_{1y}^2+\hat k_{2x}^2-\hat k_{2y}^2`$
+with the third wavevector along $`x`$; Eq. 51 writes the tidal-torquing
+factor as
+$`(\hat k_1\cdot\hat k_2)(\hat k_{1x}\hat k_{2x}-\hat k_{1y}\hat k_{2y})-\Sigma_+/6`$,
+which equals $`\Sigma_+/3`$).
+[test_ia_convention.py](tests/test_ia_convention.py) compares the Map3
+model's bispectra, at the likelihood's record, with the paper's Eqs. 51,
+52, 56 and 62 to 64, and the
+[validation record](tests/VALIDATION.md#ia_convention) holds the
+comparison with the paper's figures. Equation numbers are those of the
+manuscript revision of 9 December 2026.
+
 Five limits of the current implementation:
 
 - A compression keeps the information of the parameters it was trained
@@ -603,28 +643,29 @@ Five limits of the current implementation:
   [EXAMPLE_COMPRESSION.ipynb](EXAMPLE_COMPRESSION.ipynb)
   ([compression FAQ](#compression)); the published compression of
   cases 1 and 6 was built without it.
-- `DES_CT_1` relates the two statistics as `DES_BTA_1` and `DES_A2_1`
-  do, and that relation carries a factor of two. The two-point terms
-  weight the velocity shear as the core weights its TATT operators (the
-  convention of [Blazek et al. 2019](https://arxiv.org/abs/1708.09247)
-  and FAST-PT): with the linear term normalized to
-  $`E=C_1\delta`$, a second-order operator with E-mode kernel $`K`$
-  and amplitude $`C`$ adds $`2CK P_{\rm L}P_{\rm L}`$ to the tree-level
-  density-density-E bispectrum, which is
-  $`C_{1\delta}\Sigma_+P_{\rm L}P_{\rm L}`$ for the density weighting
-  and $`-\tfrac47C_t\sin^2\!\vartheta\,P_{\rm L}P_{\rm L}`$ for the
-  velocity shear ($`\vartheta`$ the angle between the two density
-  wavevectors). The Map3 code keeps the same linear term and evaluates
-  half of each: $`\tfrac12C_{1\delta}\Sigma_+P_{\rm L}P_{\rm L}`$
-  (the density-density-E section of the
-  [aperture-mass note](notes/aperture_mass_statistic/aperture_mass_statistic.pdf),
-  which defines $`\Sigma_+`$) and
-  $`-\tfrac27C_t\sin^2\!\vartheta\,P_{\rm L}P_{\rm L}`$, and likewise
-  for the tidal torquing. Whether the second-order sector of the Map3
-  model should carry that factor is a question for the authors of the
-  model; this project evaluates the upstream vertices unchanged.
-- The note also records an unresolved difference between the Map3
-  velocity-shear vertex and the printed equations of the paper.
+- The Map3 rows of the shipped likelihood use the side bins of the DES
+  Y3 measurement (`sas_theta_min_arcmin: 0.5`,
+  `sas_theta_max_arcmin: 80.0`, `sas_ntheta: 20`,
+  `sas_theta_lower_cut_arcmin: 8.0`). The paper's figures integrate
+  the three-point function from 0.5 to 200 arcmin in 25 bins. The
+  second-order alignment terms depend on that range, so a comparison
+  with the paper's figures needs the paper's bins; the
+  [validation record](tests/VALIDATION.md#ia_convention) gives the
+  sizes with both choices.
+- The [aperture-mass note](notes/aperture_mass_statistic/aperture_mass_statistic.pdf)
+  writes the Map3 vertices in terms of the amplitudes of the Map3
+  model's IA record. For the tidal torquing, the density weighting and
+  the velocity shear those are twice the sampled amplitudes, so the
+  note's dictionary ($`c^g_{2,2}=C_2`$,
+  $`c^g_{2,3}=C_{1\delta}-\tfrac23C_2`$) and its velocity-shear vertex
+  read, in the sampled amplitudes, as the paper's. The note's numbers
+  and figures at the TATT point of case 4, the stored outputs of its
+  notebook, and the TATT Fisher numbers of the
+  [intrinsic-alignment note](notes/intrinsic_alignments/intrinsic_alignments.pdf)
+  correspond to a record holding `a2 = 0.65` and `bta = 0.91`; the
+  likelihood's record at that point holds 1.30 and 1.82. The note
+  compares its velocity-shear vertex with a different printed form of
+  the paper's equation than the one cited above.
 - The one-loop spectra are built from the gravity-only linear power at
   $`z=0`$ and scaled with $`D^4`$, as the TATT spectra of the two-point
   core are; they receive no baryonic response. The projection assumes a

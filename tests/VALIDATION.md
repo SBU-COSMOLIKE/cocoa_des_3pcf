@@ -25,6 +25,7 @@ when each record was made.
 11. [Shared growth definition and the EMUL2 route, 1 December 2026](#emul2_growth)
 12. [EMUL2 route accuracy on mead2020, 1 December 2026](#emul2_mead2020)
 13. [Velocity shear in the two-point rows, 9 December 2026](#velocity_shear)
+14. [One amplitude convention for both statistics, 9 December 2026](#ia_convention)
 
 ## Executed totals <a name="totals"></a>
 
@@ -417,11 +418,14 @@ vertices.
 
 **Size of the term.** At the case-4 fiducial, `DES_CT_1 = 2.5` changes
 individual $`\xi_\pm`$ rows by up to 7.6% (8.2% in case 3) and Map3 rows
-by up to 0.75%. Through Cobaya the $`\xi_\pm`$ rows are quadratic in
+by up to 1.5%. Through Cobaya the $`\xi_\pm`$ rows are quadratic in
 `DES_CT_1` (third difference $`10^{-12}`$ of the first) and the Map3
-rows linear (second difference $`3\times10^{-11}`$ of the first);
-`cobaya-run` on `EXAMPLE_EVALUATE4.yaml` gave $`\chi^2`$ values
-differing by 3.7 between `DES_CT_1 = 0` and 2.5.
+rows linear (second difference $`3\times10^{-11}`$ of the first). The
+joint $`\chi^2`$ between the case-4 vectors at `DES_CT_1 = 0` and 2.5
+is 3.8, of which the $`\xi_\pm`$ block alone gives 2.4 and the Map3
+block alone 0.002. The Map3 numbers of this paragraph and the Fisher
+table below use the Map3 record of the
+[convention record](#ia_convention).
 
 **Fisher forecast.** Central differences of the Cobaya model with the
 shared functions of `cosmolike_notebook_utils` (`simulations=796`, no
@@ -433,15 +437,15 @@ two-point rows / joint rows:
 
 | Case | Parameter | `DES_CT_1` fixed | `DES_CT_1` free |
 |---|---|---|---|
-| 3 (NLA, $`a_1=-0.33`$) | `DES_CT_1` | | 5.5 / 4.2 |
+| 3 (NLA, $`a_1=-0.33`$) | `DES_CT_1` | | 5.5 / 4.3 |
 | | `DES_A1_1` | 0.94 / 0.86 | 0.97 / 0.86 |
 | | `DES_A1_2` | 8.2 / 7.0 | 10.4 / 7.6 |
 | | `omegam` | 0.0398 / 0.0378 | 0.0406 / 0.0391 |
-| 4 (TATT, $`a_1=-0.33`$, $`a_2=0.65`$, $`b_{\rm TA}=0.91`$) | `DES_CT_1` | | 63 / 57 |
-| | `DES_BTA_1` | 2.5 / 2.2 | 17 / 15 |
-| | `DES_A2_1` | 0.76 / 0.76 | 2.2 / 2.0 |
-| | `DES_A1_1` | 0.97 / 0.85 | 1.03 / 0.87 |
-| | `omegam` | 0.0411 / 0.0408 | 0.0427 / 0.0422 |
+| 4 (TATT, $`a_1=-0.33`$, $`a_2=0.65`$, $`b_{\rm TA}=0.91`$) | `DES_CT_1` | | 63 / 48 |
+| | `DES_BTA_1` | 2.5 / 2.2 | 17 / 12 |
+| | `DES_A2_1` | 0.76 / 0.76 | 2.2 / 1.7 |
+| | `DES_A1_1` | 0.97 / 0.85 | 1.03 / 0.86 |
+| | `omegam` | 0.0411 / 0.0408 | 0.0427 / 0.0418 |
 
 In the TATT case the data do not separate `DES_CT_1` from `DES_BTA_1`
 and `DES_A2_1` at this fiducial: a chain there is bounded by the
@@ -469,7 +473,142 @@ cross-process bitwise comparisons.
 route, no MCMC or Nautilus chain, no sanitizer build, and no check of a
 posterior. The Fisher notebooks, the compression notebook and the
 aperture-mass note were not re-executed or rebuilt; the note's sentence
-that the likelihood always runs with $`C_t=0`$ predates `DES_CT_1`. The
-factor of two between the second-order terms of the two statistics
-([intrinsic-alignment section](../README.md#intrinsic_alignments)) was
-read from the two sources and their notes, not measured.
+that the likelihood always runs with $`C_t=0`$ predates `DES_CT_1`.
+
+## One amplitude convention for both statistics, 9 December 2026 <a name="ia_convention"></a>
+
+The sampled TATT amplitudes now mean the same in the $`\xi_\pm`$ rows
+and in the Map3 rows: the convention of Blazek et al. (arXiv:1708.09247)
+and of Gomes et al. (arXiv:2601.09133). Equation and figure numbers
+below are those of the manuscript revision of 9 December 2026, and the
+values quoted from its figures were read off the plotted curves by eye.
+Sandbox, build and thread settings are those of the
+[velocity-shear record](#velocity_shear).
+
+**The change.** The likelihood enters `DES_A2_1`, `DES_BTA_1` and
+`DES_CT_1` doubled in the IA record of the Map3 model. Nothing changes
+in the two-point rows or in the shared core. With `DES_A2_1`,
+`DES_BTA_1` and `DES_CT_1` at zero (cases 1, 2, 3 and 6) no row changes:
+`data/des_y3_nla_synthetic.datavector` regenerated to within
+$`3\times10^{-13}`$ of the tracked file, which was kept.
+
+**Bispectra against the paper's equations.** On twelve triangles with
+sides between 0.02 and 0.6 $`h`$/Mpc at $`z=0.5`$, at the case-4
+fiducial with `DES_CT_1 = 2.5`, the Map3 model's second-order IA
+bispectra divided by the expressions of Eqs. 51, 52, 56 and 62 to 64:
+
+| Record of the Map3 model | $`\delta\delta E`$ | $`\delta EE`$ | $`EEE`$ |
+|---|---|---|---|
+| sampled amplitudes, each of the three terms alone | 0.500000 | 0.500000 | 0.500000 |
+| doubled `a2`, `bta` and `ct` (the likelihood's record), all terms together | $`1\pm3.0\times10^{-7}`$ | $`1\pm6.1\times10^{-7}`$ | $`1\pm9.1\times10^{-7}`$ |
+
+The first row was measured before the change for the tidal-torquing,
+density-weighting and velocity-shear terms separately (for $`EEE`$, the
+last two). The second row is
+[test_ia_convention.py](test_ia_convention.py); its deviations grow as
+one, two and three powers of $`C_1`$, which carries a growth factor read
+back from the model's interpolated power. The linear (NLA) vertex needed
+no factor. Four altered copies of the likelihood were run against the
+test and each failed: the record with `a2`, with `bta` or with `ct`
+undoubled (largest relative differences 0.58, 0.11 and 0.47), and the
+$`\xi_\pm`$ call given the doubled `ct` (all 400 rows differ, by up to
+$`1.6\times10^{-4}`$).
+
+**The paper's figures.** Evaluations through the notebook wrappers on
+`EXAMPLE_EVALUATE4.yaml`, with every parameter not named at the case-4
+fiducial, which is the paper's Table I. "Shipped bins" are the side
+bins of [joint_shear.yaml](../likelihood/joint_shear.yaml); "paper
+bins" set `sas_theta_min_arcmin: 0.5`, `sas_theta_max_arcmin: 200.0`,
+`sas_ntheta: 25` and `sas_theta_lower_cut_arcmin: 0.0` through
+`nw.configure(likelihood=...)`.
+
+Change of the 14 arcmin Map3 row, in percent of the NLA row, when one
+second-order amplitude is set to 1 on top of
+$`a_1=\pm1`$, $`\eta_1=\eta_2=1`$ (Figs. 3 and 4):
+
+| Triplet, $`a_1`$ | Amplitude set to 1 | Shipped bins | Paper bins | Paper's figure |
+|---|---|---|---|---|
+| 111, $`+1`$ | `DES_A2_1` | +2.19 | +3.30 | +3.4 |
+| | `DES_BTA_1` | -1.24 | -1.86 | -1.9 |
+| | `DES_CT_1` | +2.03 | +1.96 | +2.05 |
+| 111, $`-1`$ | `DES_A2_1` | +2.28 | +3.43 | |
+| | `DES_BTA_1` | +1.26 | +1.89 | +1.9 |
+| 134, $`+1`$ | `DES_A2_1` | +2.54 | +3.46 | +3.4 |
+| | `DES_BTA_1` | -1.33 | -1.82 | -1.8 |
+| | `DES_CT_1` | +1.90 | +1.78 | |
+| 134, $`-1`$ | `DES_A2_1` | +1.55 | +2.10 | +2.1 |
+| | `DES_BTA_1` | +0.81 | +1.10 | +1.1 |
+
+Map3 rows of triplet 111 at 7, 14, 25 and 40 arcmin, in percent of the
+row without intrinsic alignment, at the Table I amplitudes (Fig. 7;
+`DES_CT_1 = 2.5` in the last model):
+
+| Model | Shipped bins | Paper bins | Paper's figure |
+|---|---|---|---|
+| NLA | 10.88, 9.28, 8.66, 8.55 | 11.09, 9.39, 8.75, 8.85 | 10.7, 9.0, 8.5, 8.5 |
+| TATT minus NLA | 1.10, 1.54, 0.99, -0.79 | 2.42, 2.34, 2.85, 3.50 | 2.3, 2.4, 2.7, 3.5 |
+| TATT with velocity shear minus TATT | -1.14, -1.02, -1.21, -1.62 | -1.03, -0.99, -1.13, -1.40 | -1.0, -1.1, -1.1, -1.3 |
+
+Operators of triplet 111 from `nw.map3_components`, as aperture radius
+in arcmin times the Map3 contribution, at 7 and 40 arcmin with the
+paper bins (Fig. 5):
+
+| Operator | This project | Paper's figure |
+|---|---|---|
+| Linear alignment | $`5.22\times10^{-10}`$, $`1.09\times10^{-10}`$ | $`5.3\times10^{-10}`$, $`1.1\times10^{-10}`$ |
+| Tidal torquing | $`9.70\times10^{-11}`$, $`3.69\times10^{-11}`$ | $`1.05\times10^{-10}`$, $`3.7\times10^{-11}`$ |
+| Density weighting | $`1.70\times10^{-11}`$, $`6.5\times10^{-12}`$ | $`1.9\times10^{-11}`$, $`6.6\times10^{-12}`$ |
+| Velocity shear | $`-4.85\times10^{-11}`$, $`-1.74\times10^{-11}`$ | $`-5.3\times10^{-11}`$, $`-1.8\times10^{-11}`$ |
+
+With the paper bins the Map3 rows reproduce the paper's figures to the
+precision of reading them. With the shipped bins the second-order terms
+differ, because the aperture integral then covers the side bins of the
+DES Y3 measurement only; that is a difference of estimator, not of
+convention. Before the change every second-order entry above was half
+its present value.
+
+The $`\xi_\pm`$ rows needed no change. In percent of the row without
+intrinsic alignment at the Table I amplitudes (Fig. 8), at
+$`\theta`$ = 2.8, 8.9, 22.3, 56 and 223 arcmin: $`\xi_+`$ of pair 11
+gives 10.3, 9.6, 10.1, 9.8, 7.0 for NLA and 14.6, 7.2, 4.4, 6.5, 8.1 for
+TATT; $`\xi_-`$ of pair 11 gives 25.0, 18.8, 11.1, 2.6, 1.6 for TATT;
+$`\xi_+`$ of pair 14 gives 4.6, 0.7, 2.2, 5.5, 5.8 for TATT. These
+follow the paper's curves.
+
+**What moved.** At the case-4 fiducial the 80 Map3 rows change by up to
+0.74%, and their difference from the NLA rows is 2.000000 times the
+earlier one on every row. `data/des_y3_tatt_synthetic.datavector` holds
+the new Map3 rows; its 400 $`\xi_\pm`$ rows are the tracked ones,
+which this sandbox reproduces to $`1.0\times10^{-5}`$.
+[EXAMPLE_IA_COMPONENTS.ipynb](../EXAMPLE_IA_COMPONENTS.ipynb) was
+re-executed (4.5 minutes at four threads; sum of the operators against
+the total $`3.5\times10^{-15}`$ of the largest row, first four
+operators against the likelihood's rows $`4.9\times10^{-15}`$). The
+Map3 effect size, the $`\chi^2`$ difference and the Fisher table of the
+[velocity-shear record](#velocity_shear) were recomputed with the
+doubled record.
+
+**Tests.** `test_ia_convention.py`: 1 passed (67 s at one thread).
+`test_velocity_shear.py`: 12 passed. Of `test_nautilus_examples.py`,
+`test_notebook_wrappers.py`, `test_joint_input_checks.py`,
+`test_synthetic_datavectors.py` and `test_input_contracts.py`, 63
+passed and the same nine as in the
+[velocity-shear record](#velocity_shear) could not run in the
+container.
+
+**Not established here.** The shared core is unchanged, so a caller
+that hands sampled amplitudes to the Map3 model directly still receives
+half weights; the factors must be removed from the likelihood if the
+core's vertices are ever brought to the paper's weights, and
+`test_ia_convention.py` fails until they are. The saved fastnc fixture
+(`data_vector/reference_physics_fastnc.json`) agrees with the port at
+equal record values, so fastnc at that commit has the same half weights;
+which code and inputs produced the paper's figures was not examined.
+The following were not re-executed or rebuilt and hold results computed
+with the sampled values in the record: the aperture-mass note and its
+notebook (TATT-point tables, figures and their `plots/` data), the
+intrinsic-alignment note and `EXAMPLE_FISHER_IA.ipynb` (TATT Fisher
+numbers), `EXAMPLE_FISHER_ACCURACY.ipynb` and `EXAMPLE_COMPRESSION.ipynb`
+(case-4 and case-5 outputs). The pilot compression of case 5 in
+`chains/` must be retrained before case 5 is run. No run in a Cocoa
+installation, no EMUL2 route and no chain.

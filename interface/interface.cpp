@@ -87,13 +87,12 @@ namespace py = pybind11;
 // the core's TATT spectra (Blazek et al. 2019, FAST-PT): for a wavevector
 // along x the E mode of a shape tensor T is T_xx - T_yy, so the linear term
 // is C_1 delta and the tree-level density-density-E bispectrum of this term
-// would be 2 C_t (G_2 - F_2) P P = -(4/7) C_t (1 - c^2) P P. The Map3 code
-// (ia_coefficients and ia_vertices in physics_3pcf.c) gives its linear term
-// the same weight, C_1 delta, and each second-order term half of that
-// convention's weight: -(2/7) C_t (1 - c^2) P P for the velocity shear
-// (vertex weight -2 C_t/5), and likewise for the density-weighting and
-// tidal-torquing terms. ct therefore relates the two statistics exactly as
-// b_TA and A_2 do; the README's intrinsic-alignment section records this.
+// is 2 C_t (G_2 - F_2) P P = -(4/7) C_t (1 - c^2) P P, which is Eq. 62 of
+// Gomes et al. (arXiv:2601.09133, manuscript revision of 9 December 2026).
+// The Map3 rows follow the same convention:
+// the likelihood enters the amplitudes of the second-order terms in the
+// Map3 model's record so that its vertices are that paper's (see the IA
+// record in set_source_related). ct here is therefore the sampled DES_CT_1.
 //
 // Signs. IA_A1_Z1 (IA.c) returns a positive amplitude for A_1 > 0 and the
 // integrand applies the minus sign of C_1; IA_A2_Z1 leaves out the factor 5

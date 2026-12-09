@@ -601,7 +601,8 @@ def map3_components(
         indices = their positions in the joint data vector;
         prediction = the likelihood's own Map3 rows there (at the
           model's DES_CT_1, whatever velocity_shear is);
-        ia = the IA dictionary used.
+        ia = the IA record passed to the Map3 model (its a2, bta and
+          ct are twice the sampled amplitudes; see set_source_related).
     Raises:
       ValueError for a triplet with no Map3 row or a non-finite
       velocity_shear.
@@ -633,7 +634,7 @@ def map3_components(
             "supply an integer array of shape [ntriplet, 3].",
         )
     if velocity_shear is None:
-        velocity_shear = likelihood.ia["ct"]
+        velocity_shear = likelihood.velocity_shear
     if not np.isfinite(velocity_shear):
         raise ValueError(f"velocity_shear = {velocity_shear}; supply a finite number.")
 
@@ -685,11 +686,13 @@ def map3_components(
 
     # ------------------------------------------------------------------
     # The decomposition: a copy of the likelihood's IA record with the
-    # requested velocity shear (ct_mode = 0 means C_t = C_1 * ct).
+    # requested velocity shear (ct_mode = 0 means C_t = C_1 * ct). The
+    # record holds twice the amplitude, as the likelihood enters it (see
+    # the IA record in set_source_related for the reason).
     # ------------------------------------------------------------------
     ia = dict(
         likelihood.ia,
-        ct=float(velocity_shear),
+        ct=2.0 * float(velocity_shear),
         ct_mode=0,
     )
     # This projection runs outside the likelihood's own evaluation path,

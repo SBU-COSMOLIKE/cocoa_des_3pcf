@@ -138,16 +138,28 @@ covers the power-only route.
 `initialize` selects the native TATT calculation once (`ci.init_IA`), and
 `set_source_related` sends the amplitudes at every point: `DES_A1_1`,
 `DES_A1_2`, `DES_A2_1`, `DES_A2_2` and `DES_BTA_1` to the two-point core
-(`ci.set_nuisance_ia`) and, with the same values, to the IA record of the
-Map3 model. NLA is the same calculation with `DES_A2_1`, `DES_A2_2` and
-`DES_BTA_1` fixed to zero in the YAML.
+(`ci.set_nuisance_ia`) and to the IA record of the Map3 model. NLA is the
+same calculation with `DES_A2_1`, `DES_A2_2` and `DES_BTA_1` fixed to zero
+in the YAML.
+
+The record holds `DES_A2_1`, `DES_BTA_1` and `DES_CT_1` doubled (`a2`,
+`bta`, `ct`): the Map3 model gives each second-order vertex half the
+weight of the TATT convention that the sampled amplitudes and the
+two-point core follow, and the factor restores it. `DES_A1_1` and the two
+redshift slopes enter unchanged. The comment at the record in
+`set_source_related` gives the vertices, and
+[test_ia_convention.py](../tests/test_ia_convention.py) checks the result
+against the equations of the
+[TATT/velocity-shear paper](https://arxiv.org/abs/2601.09133)
+(manuscript revision of 9 December 2026).
 
 `DES_CT_1` is the optional velocity-shear amplitude, in units of the
 tidal-alignment coefficient: $`C_t = \texttt{DES\_CT\_1}\times C_1`$.
 [params_source.yaml](params_source.yaml) fixes it to 0.
 
-- The Map3 rows read it from the IA record (`ct`).
-- The $`\xi_\pm`$ rows add `ci.velocity_shear_power_rows` to the E-mode
+- The Map3 rows read it from the IA record (`ct`, doubled as above).
+- The $`\xi_\pm`$ rows add `ci.velocity_shear_power_rows`, called with
+  `DES_CT_1` itself (`self.velocity_shear`), to the E-mode
   spectra of `ci.shear_power_rows` before the xi transform. That native
   function ([interface.cpp](../interface/interface.cpp)) builds the four
   one-loop spectra from the core's linear power and projects them on the
