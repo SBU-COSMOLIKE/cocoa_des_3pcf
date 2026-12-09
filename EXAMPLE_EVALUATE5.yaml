@@ -242,6 +242,21 @@ params:
       scale: 0.15
     proposal: 0.1
     latex: b_\mathrm{TA-IA,DES}
+  # Velocity shear, the optional extension of the alignment model:
+  # C_t = DES_CT_1 * C_1 in the xi and the Map3 rows (0.0 = off). To sample it,
+  # replace the fixed line below with the commented block; an EVALUATE yaml
+  # also needs the DES_CT_1 line of sampler.evaluate.override uncommented.
+  DES_CT_1: 0.0
+  # DES_CT_1:
+  #   prior:
+  #     min: -10.0
+  #     max: 10.0
+  #   ref:
+  #     dist: norm
+  #     loc: 0.0
+  #     scale: 0.5
+  #   proposal: 0.5
+  #   latex: c_\mathrm{t-IA,DES}
   # Shear calibration parameters
   DES_M1:
     prior:
@@ -469,5 +484,6 @@ sampler:
       DES_A2_1: 0.65
       DES_A2_2: 1.69
       DES_BTA_1: 0.91
+      # DES_CT_1: 0.0
 
 output: ./projects/des_3pcf/chains/EXAMPLE_EVALUATE5

@@ -5,7 +5,8 @@
 3. [The .dataset descriptor](#dataset)
 4. [The native Gaussian and Percival densities](#density)
 5. [Baryonic feedback](#feedback)
-6. [Running an example](#running)
+6. [Intrinsic alignments](#intrinsic_alignments)
+7. [Running an example](#running)
 
 # Overview <a name="overview"></a>
 
@@ -131,6 +132,40 @@ The likelihood imports no BACCO module. See
 [the commented setup in example 3](../EXAMPLE_EVALUATE3.yaml) and the
 project README's [feedback section](../README.md#feedback), which also
 covers the power-only route.
+
+# Intrinsic alignments <a name="intrinsic_alignments"></a>
+
+`initialize` selects the native TATT calculation once (`ci.init_IA`), and
+`set_source_related` sends the amplitudes at every point: `DES_A1_1`,
+`DES_A1_2`, `DES_A2_1`, `DES_A2_2` and `DES_BTA_1` to the two-point core
+(`ci.set_nuisance_ia`) and, with the same values, to the IA record of the
+Map3 model. NLA is the same calculation with `DES_A2_1`, `DES_A2_2` and
+`DES_BTA_1` fixed to zero in the YAML.
+
+`DES_CT_1` is the optional velocity-shear amplitude, in units of the
+tidal-alignment coefficient: $`C_t = \texttt{DES\_CT\_1}\times C_1`$.
+[params_source.yaml](params_source.yaml) fixes it to 0.
+
+- The Map3 rows read it from the IA record (`ct`).
+- The $`\xi_\pm`$ rows add `ci.velocity_shear_power_rows` to the E-mode
+  spectra of `ci.shear_power_rows` before the xi transform. That native
+  function ([interface.cpp](../interface/interface.cpp)) builds the four
+  one-loop spectra from the core's linear power and projects them on the
+  line-of-sight nodes, kernels and amplitudes of the core's own shear
+  integral. The spectra are kept until the core's cosmology tables
+  change, so a point that changes nuisance parameters only reuses them
+  (with `external_baryon_response: true` the installed nonlinear table
+  changes at every point, and so they are rebuilt at every point). With
+  `DES_CT_1 = 0` the function is not called.
+- `velocity_shear_nk`, `velocity_shear_nq` and `velocity_shear_nmu` in
+  [joint_shear.yaml](joint_shear.yaml) are the node counts of the
+  one-loop integrals; `initialize` passes them to
+  `ci.init_velocity_shear`.
+
+The project README's
+[intrinsic-alignment section](../README.md#intrinsic_alignments) gives
+the steps that switch between NLA, TATT and TATT with velocity shear,
+and the limits of the term.
 
 # Running an example <a name="running"></a>
 
