@@ -89,10 +89,9 @@ namespace py = pybind11;
 // is C_1 delta and the tree-level density-density-E bispectrum of this term
 // is 2 C_t (G_2 - F_2) P P = -(4/7) C_t (1 - c^2) P P, which is Eq. 62 of
 // Gomes et al. (arXiv:2601.09133, manuscript revision of 9 December 2026).
-// The Map3 rows follow the same convention:
-// the likelihood enters the amplitudes of the second-order terms in the
-// Map3 model's record so that its vertices are that paper's (see the IA
-// record in set_source_related). ct here is therefore the sampled DES_CT_1.
+// The Map3 model builds its vertices with the same weights (ia_coefficients
+// in the core's physics_3pcf.c: -4 C_t/5 for this term), so ct here and in
+// the Map3 model's record is the sampled DES_CT_1.
 //
 // Signs. IA_A1_Z1 (IA.c) returns a positive amplitude for A_1 > 0 and the
 // integrand applies the minus sign of C_1; IA_A2_Z1 leaves out the factor 5

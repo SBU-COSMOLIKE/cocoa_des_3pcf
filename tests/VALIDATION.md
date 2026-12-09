@@ -424,7 +424,7 @@ rows linear (second difference $`3\times10^{-11}`$ of the first). The
 joint $`\chi^2`$ between the case-4 vectors at `DES_CT_1 = 0` and 2.5
 is 3.8, of which the $`\xi_\pm`$ block alone gives 2.4 and the Map3
 block alone 0.002. The Map3 numbers of this paragraph and the Fisher
-table below use the Map3 record of the
+table below use the Map3 vertex weights of the
 [convention record](#ia_convention).
 
 **Fisher forecast.** Central differences of the Cobaya model with the
@@ -485,34 +485,55 @@ values quoted from its figures were read off the plotted curves by eye.
 Sandbox, build and thread settings are those of the
 [velocity-shear record](#velocity_shear).
 
-**The change.** The likelihood enters `DES_A2_1`, `DES_BTA_1` and
-`DES_CT_1` doubled in the IA record of the Map3 model. Nothing changes
-in the two-point rows or in the shared core. With `DES_A2_1`,
-`DES_BTA_1` and `DES_CT_1` at zero (cases 1, 2, 3 and 6) no row changes:
+**The change.** The Map3 model builds its second-order vertices with
+the paper's weights, $`2C_2`$, $`2C_{1\delta}-\tfrac43C_2`$ and
+$`-\tfrac45C_t`$, in `ia_coefficients` of the core's
+`cosmolike/3pcf/physics_3pcf.c`; they were half of that. The likelihood
+passes the sampled amplitudes to the Map3 model unchanged, and nothing
+changes in the two-point code. With `DES_A2_1`, `DES_BTA_1` and
+`DES_CT_1` at zero (cases 1, 2, 3 and 6) no row changes:
 `data/des_y3_nla_synthetic.datavector` regenerated to within
-$`3\times10^{-13}`$ of the tracked file, which was kept.
+$`3\times10^{-13}`$ of the tracked file, which was kept. This record
+was made on a core checkout that carries the change as a local
+modification of that one function; it is not in the core repository.
 
 **Bispectra against the paper's equations.** On twelve triangles with
 sides between 0.02 and 0.6 $`h`$/Mpc at $`z=0.5`$, at the case-4
 fiducial with `DES_CT_1 = 2.5`, the Map3 model's second-order IA
 bispectra divided by the expressions of Eqs. 51, 52, 56 and 62 to 64:
 
-| Record of the Map3 model | $`\delta\delta E`$ | $`\delta EE`$ | $`EEE`$ |
+| Vertex weights of the Map3 model | $`\delta\delta E`$ | $`\delta EE`$ | $`EEE`$ |
 |---|---|---|---|
-| sampled amplitudes, each of the three terms alone | 0.500000 | 0.500000 | 0.500000 |
-| doubled `a2`, `bta` and `ct` (the likelihood's record), all terms together | $`1\pm3.0\times10^{-7}`$ | $`1\pm6.1\times10^{-7}`$ | $`1\pm9.1\times10^{-7}`$ |
+| $`C_2`$, $`C_{1\delta}-\tfrac23C_2`$, $`-\tfrac25C_t`$; each of the three terms alone | 0.500000 | 0.500000 | 0.500000 |
+| $`2C_2`$, $`2C_{1\delta}-\tfrac43C_2`$, $`-\tfrac45C_t`$; all terms together | $`1\pm3.0\times10^{-7}`$ | $`1\pm6.1\times10^{-7}`$ | $`1\pm9.1\times10^{-7}`$ |
 
-The first row was measured before the change for the tidal-torquing,
-density-weighting and velocity-shear terms separately (for $`EEE`$, the
-last two). The second row is
+The first row was measured with the earlier weights for the
+tidal-torquing, density-weighting and velocity-shear terms separately
+(for $`EEE`$, the last two). The second row is
 [test_ia_convention.py](test_ia_convention.py); its deviations grow as
 one, two and three powers of $`C_1`$, which carries a growth factor read
 back from the model's interpolated power. The linear (NLA) vertex needed
-no factor. Four altered copies of the likelihood were run against the
-test and each failed: the record with `a2`, with `bta` or with `ct`
-undoubled (largest relative differences 0.58, 0.11 and 0.47), and the
-$`\xi_\pm`$ call given the doubled `ct` (all 400 rows differ, by up to
-$`1.6\times10^{-4}`$).
+no change. The test fails on each of five one-line changes: in
+`ia_coefficients`, the tidal-torquing weight back at $`C_2`$ (largest
+relative difference 1.7), the density weighting back at
+$`b_{\rm TA}C_1`$ (0.11) or the velocity shear back at
+$`-\tfrac25C_t`$ (0.47); in the likelihood, `bta` doubled in the Map3
+record (the record no longer equals the sampled point), or `ct` doubled
+in the call of `ci.velocity_shear_power_rows` (400 $`\xi_\pm`$ rows,
+up to $`1.6\times10^{-4}`$).
+
+The tests that pin the Map3 vertices in
+[data_vector/test_physics_model.py](data_vector/test_physics_model.py)
+follow the weights: the equilateral identity is
+$`B_{\delta\delta E}/P^2=-C_2/3-C_{1\delta}`$; the 80-digit evaluation
+of the helicity contractions uses the paper's weights and agrees with
+the model to $`2\times10^{-12}`$ as before; and the values saved from
+fastnc are reproduced, to the $`5\times10^{-11}`$ of that test, with
+half of the saved `a2`, `bta` and `ct`, since fastnc's tensor path at
+that commit builds the half weights
+([EXAMPLE_COMPARE_CODES.ipynb](../EXAMPLE_COMPARE_CODES.ipynb) prints
+$`2.2\times10^{-15}`$ and $`1.6\times10^{-15}`$ of the largest saved
+value for the two power modes).
 
 **The paper's figures.** Evaluations through the notebook wrappers on
 `EXAMPLE_EVALUATE4.yaml`, with every parameter not named at the case-4
@@ -583,32 +604,48 @@ which this sandbox reproduces to $`1.0\times10^{-5}`$.
 [EXAMPLE_IA_COMPONENTS.ipynb](../EXAMPLE_IA_COMPONENTS.ipynb) was
 re-executed (4.5 minutes at four threads; sum of the operators against
 the total $`3.5\times10^{-15}`$ of the largest row, first four
-operators against the likelihood's rows $`4.9\times10^{-15}`$). The
-Map3 effect size, the $`\chi^2`$ difference and the Fisher table of the
-[velocity-shear record](#velocity_shear) were recomputed with the
-doubled record.
+operators against the likelihood's rows $`4.9\times10^{-15}`$), and the
+first section of
+[EXAMPLE_COMPARE_CODES.ipynb](../EXAMPLE_COMPARE_CODES.ipynb), whose
+later sections need the Git LFS pixel-window file.
 
-**Tests.** `test_ia_convention.py`: 1 passed (67 s at one thread).
-`test_velocity_shear.py`: 12 passed. Of `test_nautilus_examples.py`,
-`test_notebook_wrappers.py`, `test_joint_input_checks.py`,
-`test_synthetic_datavectors.py` and `test_input_contracts.py`, 63
-passed and the same nine as in the
+The figure numbers of this record, and the Map3 effect size, the
+$`\chi^2`$ difference and the Fisher table of the
+[velocity-shear record](#velocity_shear), were computed with the
+earlier core weights and `a2`, `bta` and `ct` entered doubled in the
+Map3 record. That arrangement and the current one (the weights in the
+core, the sampled amplitudes in the record) give the same bits for the
+case-4 data vector at `DES_CT_1 = 0` and at 2.5 and for the operator
+split of `nw.map3_components`, so the numbers were not recomputed.
+
+**Tests.** With the core change built, `test_ia_convention.py`: 1
+passed (about 70 s). `test_velocity_shear.py`: 12 passed. Of
+`test_nautilus_examples.py`, `test_notebook_wrappers.py`,
+`test_joint_input_checks.py`, `test_synthetic_datavectors.py` and
+`test_input_contracts.py`, 63 passed and the same nine as in the
 [velocity-shear record](#velocity_shear) could not run in the
-container.
+container. The `data_vector` folder together with
+`test_source_grids.py`, `test_bridge_background_analytic.py`,
+`test_forecast.py`, `test_bridge_cache.py`,
+`test_background_fraction.py`, `test_finite_sign_pair.py`,
+`test_fisher_notebook.py`, `test_core_two_point_sequences.py`,
+`test_supplied_baseline.py`, `test_bridge_sizes.py` and
+`test_inference.py`: 458 passed, 11 skipped and 35 failed, and the
+same 35 fail in this container on the unchanged core and project
+(none of them among the tests named above; their causes were not
+examined beyond four that need BACCOemu).
 
-**Not established here.** The shared core is unchanged, so a caller
-that hands sampled amplitudes to the Map3 model directly still receives
-half weights; the factors must be removed from the likelihood if the
-core's vertices are ever brought to the paper's weights, and
-`test_ia_convention.py` fails until they are. The saved fastnc fixture
-(`data_vector/reference_physics_fastnc.json`) agrees with the port at
-equal record values, so fastnc at that commit has the same half weights;
-which code and inputs produced the paper's figures was not examined.
-The following were not re-executed or rebuilt and hold results computed
-with the sampled values in the record: the aperture-mass note and its
-notebook (TATT-point tables, figures and their `plots/` data), the
+**Not established here.** The core change is not in the core
+repository: on a core without it every second-order Map3 term is half
+its size, and `test_ia_convention.py` and three tests of
+`data_vector/test_physics_model.py` fail there. Which code and inputs
+produced the paper's figures was not examined. The following were not
+re-executed or rebuilt and hold results computed with the half weights:
+the aperture-mass note and its notebook (TATT-point tables, figures and
+their `plots/` data; the note's vertex dictionary), the
 intrinsic-alignment note and `EXAMPLE_FISHER_IA.ipynb` (TATT Fisher
 numbers), `EXAMPLE_FISHER_ACCURACY.ipynb` and `EXAMPLE_COMPRESSION.ipynb`
 (case-4 and case-5 outputs). The pilot compression of case 5 in
-`chains/` must be retrained before case 5 is run. No run in a Cocoa
+`chains/` must be retrained before case 5 is run. Other projects that
+use the core's Map3 model were not checked. No run in a Cocoa
 installation, no EMUL2 route and no chain.

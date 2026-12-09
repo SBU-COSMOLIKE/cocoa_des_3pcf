@@ -52,7 +52,7 @@ the projected operator/placement API. It carries the physical
 density-weighting, torque and velocity-shear vertices, and all ordered
 GGI/GII/III placements, through the same finite aperture calculation,
 and checks their sum against the ordinary total. The torque split keeps
-the $`-2C_2/3`$ part of the tensor density coefficient. Matching the
+the $`-4C_2/3`$ part of the tensor density coefficient. Matching the
 paper's Figures 5–6 still requires matching its estimator and numerical
 inputs: with the paper's side bins the
 [validation record](../VALIDATION.md#ia_convention) compares the four

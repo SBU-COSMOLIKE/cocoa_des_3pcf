@@ -4,15 +4,10 @@ The Python and C sources use consistent physical coefficients for `a1`,
 `a2`, `eta1`, `eta2` and `bta`. The adapter accounts for the
 normalization and pivot differences, and the projection accounts for the
 stored signs and factor of five, so the two routes assign the same
-physical meaning to the coefficients $`C_1`$, $`C_2`$ and
-$`C_{1\delta}`$ built from their common IA parameters. This conclusion
-concerns the coefficient definitions; the numerical source kernels,
-growth interpolation and nonlinear IA approximations differ between the
-two calculations and keep their own convergence and model checks. It
-does not cover the weights with which the three-point calculation
-enters $`C_2`$, $`C_{1\delta}`$ and $`C_t`$ in its vertices: those are
-half of the weights of the two-point convention, and the likelihood
-compensates for that ([the tensor basis](#basis)).
+physical meaning to their common IA parameters. This conclusion concerns
+the coefficient definitions; the numerical source kernels, growth
+interpolation and nonlinear IA approximations differ between the two
+calculations and keep their own convergence and model checks.
 
 This page records a source inspection; it ran no build, timing or
 physical evaluation. File names below belong to the project's retired
@@ -103,24 +98,29 @@ functions between input nodes is a separate question, treated below.
 The three-point tensor calculation stores
 
 ```math
-c_{g,1}=2C_1,\qquad c_{g,2,2}=C_2,\qquad
-c_{g,2,3}=C_{1\delta}-\frac23 C_2.
+2C_1,\qquad 2C_2,\qquad 2C_{1\delta}-\frac43 C_2,\qquad
+-\frac45 C_t
 ```
 
-The TATT paper's Eq. 49 gives $`c^g_{2,1}+c^g_{2,2}=2C_2`$ and
-$`c^g_{2,3}=2C_{1\delta}-\tfrac43C_2`$ for the same expansion (and
-$`c^g_{2,1}=-\tfrac45C_t`$ for the velocity shear, against the stored
-$`-\tfrac25C_t`$): the stored second-order weights are half of those,
-while $`c_{g,1}`$ agrees. The likelihood therefore enters `a2`, `bta`
-and `ct` doubled in the record it gives this calculation, and
+for the linear, tidal-torquing, density-shaped and velocity-shear
+vertices. These are the weights of
+the TATT paper's Eq. 49 ($`c^g_1=2C_1`$, $`c^g_{2,1}+c^g_{2,2}=2C_2`$,
+$`c^g_{2,3}=2C_{1\delta}-\tfrac43C_2`$, and
+$`c^g_{2,1}=-\tfrac45C_t`$ above its Eq. 62; manuscript revision of
+9 December 2026), which follow from the expansion the two-point code
+uses, so the amplitudes weigh the same in both calculations.
 [test_ia_convention.py](../test_ia_convention.py) compares the resulting
-bispectra with the paper's equations.
+bispectra with the paper's equations. fastnc's tensor path, at the
+commit of the saved fixture, stores half of each second-order weight;
+[test_physics_model.py](../data_vector/test_physics_model.py) reproduces
+its saved values with half of the saved `a2`, `bta` and `ct`.
 
 The last stored expression, in `physics_3pcf.c`, is a change of operator basis,
 not an extra shift of the physical density-weighting parameter. Writing a
 tidal Hessian as $`K_{ij}=s_{ij}+\delta_{ij}\delta/3`$ shows why: the
 trace-free part of $`K^2`$ contains the trace-free part of $`s^2`$ plus
-$`(2/3)\delta s`$, and that coefficient must be removed from the
+$`(2/3)\delta s`$, and that coefficient (times the overall factor 2 of
+the stored weights) must be removed from the
 separately stored density operator to recover
 $`C_2(s^2)^{\rm TF}+C_{1\delta}\delta s`$.
 

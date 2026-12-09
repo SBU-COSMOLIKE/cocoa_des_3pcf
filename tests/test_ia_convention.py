@@ -120,13 +120,15 @@ def test_map3_and_xi_share_the_paper_convention():
 
     Map3: the model's second-order IA bispectra, evaluated with the
     likelihood's IA record on twelve triangles at z = 0.5, must equal the
-    paper's expressions at the sampled amplitudes. If the record carried
-    the sampled a2, bta or ct undoubled, that amplitude's terms would be
-    half the paper's.
+    paper's expressions at the sampled amplitudes. The record holds the
+    sampled amplitudes themselves, so this pins the vertex weights of the
+    Map3 model (ia_coefficients in the core's physics_3pcf.c): a model
+    that weights a second-order vertex differently, or a record that
+    rescales an amplitude, changes that amplitude's terms.
 
     xi: the likelihood's xi rows must equal, bit for bit, the transform
     of the core's spectra plus the velocity-shear spectra at the sampled
-    DES_CT_1 (not at the doubled value of the Map3 record).
+    DES_CT_1.
     """
     from cobaya.model import get_model
     from cobaya.yaml import yaml_load_file
@@ -267,10 +269,16 @@ def test_map3_and_xi_share_the_paper_convention():
         for name in expected:
             expected[name].append(values[name])
 
+    # The record must hold the sampled amplitudes unchanged.
+    assert point["DES_A2_1"] == record["a2"]
+    assert point["DES_BTA_1"] == record["bta"]
+    assert point["DES_CT_1"] == record["ct"]
+
     # The tolerance: the growth factor is read back from the model's
     # interpolated power, which limits the agreement to about 1e-6
-    # (tests/VALIDATION.md records the measured values). A missing
-    # factor of two on one amplitude halves that amplitude's term.
+    # (tests/VALIDATION.md records the measured values). A vertex at
+    # half or twice its weight changes that amplitude's term by that
+    # factor.
     np.testing.assert_allclose(
         actual=full[:, 0],
         desired=expected["ddE"],

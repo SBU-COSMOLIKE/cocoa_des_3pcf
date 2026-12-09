@@ -989,8 +989,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             as 0 (no shift, no calibration, no alignment).
 
         Side effects: sets cosmolike's source and lens samples and nuisance
-        parameters; sets the attributes calibration, sources,
-        velocity_shear, ia and model
+        parameters; sets the attributes calibration, sources, ia and model
         (and, with external feedback, the native nonlinear power) that
         internal_get_datavector reads at the same point.
         """
@@ -1064,41 +1063,22 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         )
 
         # ------------------------------------------------------------------
-        # The velocity-shear amplitude DES_CT_1, in units of the
-        # tidal-alignment coefficient: C_t(z) = DES_CT_1 * C_1(z).
-        # internal_get_datavector passes it to the xi rows and the Map3
-        # record below carries the same parameter, so one parameter moves
-        # both statistics; DES_CT_1 = 0 is TATT.
-        # ------------------------------------------------------------------
-        self.velocity_shear = params.get(survey + "_CT_1", 0.0)
-
-        # ------------------------------------------------------------------
-        # The IA record of the Map3 model: the amplitudes above (a2 and
-        # bta doubled, see below), the fixed CosmoLike normalization
-        # c1rho = 0.01389 and pivot zpivot = 0.62, the IA power
-        # prescription (power_mode), the velocity-shear amplitude ct
-        # (doubled as well), and the feedback switches.
-        #
-        # The factors of 2: the sampled amplitudes follow the TATT
-        # convention of the two-point code and of Gomes et al.
-        # (arXiv:2601.09133), where the intrinsic shape is
+        # The IA record of the Map3 model: the same amplitudes plus the
+        # fixed CosmoLike normalization c1rho = 0.01389 and pivot
+        # zpivot = 0.62, the IA power prescription (power_mode), the
+        # velocity-shear amplitude ct = DES_CT_1, and the feedback
+        # switches. ct is in units of the tidal-alignment coefficient:
+        # C_t(z) = ct * C_1(z). The Map3 model reads it from this record
+        # and internal_get_datavector passes the same value to the xi
+        # rows, so one parameter moves both statistics; ct = 0 is TATT.
+        # The Map3 model and the two-point core read these amplitudes in
+        # one convention, the TATT expansion
         #   gamma^I_ij = C_1 s_ij + C_1delta (delta s_ij)
-        #              + C_2 (s_ik s_kj - delta_ij s^2/3) + C_t t_ij,
-        # with C_1delta = b_TA C_1, and the Map3 bispectrum vertices are
-        # 2 C_1 for the linear term, 2 C_2 for the quadratic term and
-        # 2 C_1delta - 4 C_2/3 for the density term (their Eq. 49), and
-        # -4 C_t/5 for velocity shear (above their Eq. 62; equation
-        # numbers of the manuscript revision of 9 December 2026). From a
-        # record holding a1, a2, bta and ct the Map3 model builds
-        # 2 C_1, C_2, C_1delta - 2 C_2/3 and -2 C_t/5: the linear vertex
-        # as above, each second-order vertex with half the weight. a2,
-        # bta and ct are therefore entered doubled, which gives exactly
-        # the vertices above (the vertices are linear in the three
-        # amplitudes; a1, eta1 and eta2 are not touched).
-        # tests/test_ia_convention.py compares the resulting bispectra
-        # with the paper's equations; if the Map3 model's own vertices
-        # change, that test fails and these factors must follow.
-        #
+        #              + C_2 (s_ik s_kj - delta_ij s^2/3) + C_t t_ij
+        # with C_1delta = b_TA C_1 (Blazek et al., arXiv:1708.09247;
+        # Gomes et al., arXiv:2601.09133), so no factor is applied here.
+        # tests/test_ia_convention.py compares the Map3 model's bispectra
+        # at this record with the equations of the second paper.
         # fb = 0 leaves the alignment power unsuppressed by feedback.
         # feedback_amplitude = 1.0 switches the model's bispectrum
         # response R_B on (0.0 = gravity-only); the float cast turns the
@@ -1107,13 +1087,13 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         self.ia = {
             "a1": a1[0],
             "eta1": a1[1],
-            "a2": 2.0 * a2[0],
+            "a2": a2[0],
             "eta2": a2[1],
-            "bta": 2.0 * bta[0],
+            "bta": bta[0],
             "c1rho": 0.01389,
             "zpivot": 0.62,
             "power_mode": self.power_mode,
-            "ct": 2.0 * self.velocity_shear,
+            "ct": params.get(survey + "_CT_1", 0.0),
             "fb": 0.0,
             "feedback_amplitude": float(self.external_baryon_response),
         }
@@ -1293,11 +1273,11 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             ell=self.xi_ell,
             bins=self.xi_rows.bins[:, :2],
         )
-        if 0.0 != self.velocity_shear:
+        if 0.0 != self.ia["ct"]:
             even = even + ci.velocity_shear_power_rows(
                 ell=self.xi_ell,
                 bins=self.xi_rows.bins[:, :2],
-                ct=self.velocity_shear,
+                ct=self.ia["ct"],
             )
         result[self.xi_indices] = ci.production.xi_from_power(
             ell=self.xi_ell,
