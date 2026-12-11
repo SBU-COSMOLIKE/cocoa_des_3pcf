@@ -14,8 +14,7 @@ own IA record, returns the tree-level IA bispectra that Gomes et al.
 derive from the same expansion (their Eqs. 51, 52, 56 and 62 to 64), and
 that the xi rows receive the same DES_CT_1.
 
-Equation numbers are those of the manuscript revision of 9 December
-2026, in which Eq. 62 reads
+Their Eq. 62 reads
 B^VS_ddE = -(4/7) C_t (1 - (k1hat.k2hat)^2) P_L(k1) P_L(k2).
 
 The formulas below are typed from the paper; nothing in them comes from

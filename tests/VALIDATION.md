@@ -479,9 +479,8 @@ that the likelihood always runs with $`C_t=0`$ predates `DES_CT_1`.
 
 The sampled TATT amplitudes now mean the same in the $`\xi_\pm`$ rows
 and in the Map3 rows: the convention of Blazek et al. (arXiv:1708.09247)
-and of Gomes et al. (arXiv:2601.09133). Equation and figure numbers
-below are those of the manuscript revision of 9 December 2026, and the
-values quoted from its figures were read off the plotted curves by eye.
+and of Gomes et al. (arXiv:2601.09133). The values quoted from its
+figures were read off the plotted curves by eye.
 Sandbox, build and thread settings are those of the
 [velocity-shear record](#velocity_shear).
 

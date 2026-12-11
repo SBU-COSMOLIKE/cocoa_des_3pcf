@@ -639,8 +639,7 @@ which equals $`\Sigma_+/3`$).
 model's bispectra, at the likelihood's record, with the paper's Eqs. 51,
 52, 56 and 62 to 64, and the
 [validation record](tests/VALIDATION.md#ia_convention) holds the
-comparison with the paper's figures. Equation numbers are those of the
-manuscript revision of 9 December 2026.
+comparison with the paper's figures.
 
 > [!Warning]
 > The Map3 rows need a cosmolike core whose `ia_coefficients` builds the
