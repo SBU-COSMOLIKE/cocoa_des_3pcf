@@ -28,7 +28,7 @@ import numpy as np
 import pytest
 from scipy.stats import multivariate_t
 from cobaya.likelihoods.des_3pcf.compression import (
-    LinearCompression, fit_compression, load_compression,
+    LinearCompression, fit_compression, labels_match, load_compression,
 )
 from likelihood_example import make_likelihood
 from cobaya.likelihoods.des_3pcf.survey import SurveyRows
@@ -246,6 +246,52 @@ def test_owned_matrix_serialization_and_row_identity(tmp_path):
             "a",
             "c",
         ])
+
+
+def test_labels_match_across_machines():
+    """A compression trained on another machine must load on this one.
+
+    np.geomspace gives the xi bin edges, and its last bits depend on the
+    machine: the Linux edges differ from those stored in
+    data/des_y3_moped_compression.npz by up to 6e-16 of their value. The
+    hexadecimal strings below are one such pair. A different source bin,
+    a different kind, a different angle or a different order is another
+    row and must be refused.
+    """
+    stored = np.array([
+        "xip:0:0:0x1.7d45e2dc37c4cp-11:0x1.dffe87cb2668bp-11",
+        "xip:0:0:0x1.dffe87cb2668bp-11:0x1.2e2373c7f1ed3p-10",
+        "map3:3:3:3:0x1.0ae41ecd5a3cfp-9",
+    ])
+    rebuilt = np.array([
+        "xip:0:0:0x1.7d45e2dc37c4cp-11:0x1.dffe87cb2668ep-11",
+        "xip:0:0:0x1.dffe87cb2668ep-11:0x1.2e2373c7f1ed5p-10",
+        "map3:3:3:3:0x1.0ae41ecd5a3cfp-9",
+    ])
+    assert labels_match(
+        first=stored,
+        second=rebuilt,
+    )
+    for index, label in (
+        (0, "xip:0:1:0x1.7d45e2dc37c4cp-11:0x1.dffe87cb2668ep-11"),
+        (0, "xim:0:0:0x1.7d45e2dc37c4cp-11:0x1.dffe87cb2668ep-11"),
+        (1, "xip:0:0:0x1.dffe87cb2668ep-11:0x1.2e2373c8f1ed5p-10"),
+        (2, "map3:3:3:3"),
+    ):
+        changed = rebuilt.copy()
+        changed[index] = label
+        assert not labels_match(
+            first=stored,
+            second=changed,
+        )
+    assert not labels_match(
+        first=stored,
+        second=rebuilt[::-1],
+    )
+    assert not labels_match(
+        first=stored,
+        second=rebuilt[:2],
+    )
 
 
 @pytest.mark.parametrize("scale", [1.0e-200, 1.0e200])
