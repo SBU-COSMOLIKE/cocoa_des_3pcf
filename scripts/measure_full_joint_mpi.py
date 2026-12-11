@@ -32,8 +32,8 @@ as soon as it is ready, and is the only rank that writes files.
 
 Measurement IDs. The global ID of a vector (0 to 39999) names a map of
 the comparison or validation group of the ensemble, in the fixed layout
-of the project README's table, so results stay valid when the ensemble
-grows:
+of the table in notes/covariance_from_simulations/MAPS_README.md, so
+results stay valid when the ensemble grows:
 
   - IDs 0-9999 = comparison maps 0-9999;
   - IDs 10000-14999 = validation maps 0-4999;
@@ -46,9 +46,9 @@ stopped) fills the main full_joint_480/ vectors from the shards and
 refuses conflicting finite values. MEASUREMENT_REVISION names the
 estimator; vectors measured under another revision are refused.
 
-The project README (section "Running the TreeCorr measurement") gives the
-Slurm commands; scripts/EXAMPLE_GPTG_TREECORR_UOFA.sbatch is the
-submission file.
+notes/covariance_from_simulations/MAPS_README.md (section "Running the
+TreeCorr measurement") gives the Slurm commands;
+scripts/EXAMPLE_GPTG_TREECORR_UOFA.sbatch is the submission file.
 """
 import os
 for name in (

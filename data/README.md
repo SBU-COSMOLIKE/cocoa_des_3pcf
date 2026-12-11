@@ -123,11 +123,11 @@ vectors are model predictions, written by
 | `des_y3_nla_synthetic.datavector` | `index value` | This project's fixed synthetic NLA fiducial mean |
 | `des_y3_tatt_synthetic.datavector` | `index value` | The matching synthetic TATT fiducial mean |
 | `des_y3_joint.cov` | `i j value` (upper triangle) | The 796-simulation joint covariance |
-| `des_y3_xi_scale_cut.mask` | `index value` (0 or 1) | The DES Y3 cosmic-shear scale cuts: 227 of 400 $`\xi`$ rows and all 80 Map3 rows kept; read by `des_y3_joint1.dataset` |
+| `des_y3_xi_scale_cut.mask` | `index value` (0 or 1) | The DES Y3 cosmic-shear scale cuts: 227 of 400 $`\xi`$ rows and all 80 Map3 rows kept; read by `des_y3_joint1.dataset` and `des_y3_joint6.dataset` |
 | `des_y3_xi_only.mask` | `index value` (0 or 1) | All 400 $`\xi`$ rows kept and every Map3 row cut, for power-only feedback |
 | `des_y3_source.nz` | `z n1 n2 n3 n4` | The processed source distributions; each line is one histogram cell of width `nz_source_bin_width = 0.01` centred on `z` |
 
-The case 1 compression is not an ASCII table: `des_y3_moped_compression.npz`
+The compression of cases 1 and 6 is not an ASCII table: `des_y3_moped_compression.npz`
 (the format of `likelihood/compression.py`, as for case 5) holds the matrix,
 the row labels the likelihood checks and the provenance. The script builds it
 from the published MOPED file

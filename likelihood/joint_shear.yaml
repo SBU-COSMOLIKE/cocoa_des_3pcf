@@ -203,4 +203,17 @@ xi_theta_count: 32
 # times D(z)^2, 1 = the z = 0 nonlinear P times D(z)^2, 2 = the nonlinear P(k, z)
 power_mode: 2
 
+# velocity_shear_nk, velocity_shear_nq, velocity_shear_nmu: node counts of the
+# one-loop velocity-shear spectra added to the xi rows when DES_CT_1 is nonzero
+# (with DES_CT_1 = 0 nothing is computed). nk = output wavenumbers, log-spaced
+# from 1e-4 to 300 h/Mpc; nq = loop wavenumbers, log-spaced over the linear
+# P(k) table plus a factor 30 of extrapolation at each end; nmu = Gauss-Legendre
+# angles of the loop integral. More nodes = more accurate, slower at each new
+# cosmology. Allowed: nk from 16, nq from 32, nmu from 8, each up to 65536
+velocity_shear_nk: 128
+
+velocity_shear_nq: 384
+
+velocity_shear_nmu: 48
+
 params: !defaults [params_source]

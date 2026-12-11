@@ -66,6 +66,13 @@ def test_pinned_matter_and_all_alignment_components(physical_model):
     The 2e-4 matter tolerance includes the upstream nonlinear-radius
     bisection's relative 1e-5 stopping error. IA does not use that root
     and should agree near double precision, including signed B entries.
+
+    fastnc's tensor path, at the commit of the saved values, gives the
+    tidal-torquing, density-weighting and velocity-shear vertices half
+    the weight of the TATT convention this code follows (ia_coefficients
+    in physics_3pcf.c). The saved values are therefore reproduced with
+    half of the saved a2, bta and ct; a1 and the redshift slopes are
+    those of the record.
     """
     record = json.loads(REFERENCE.read_text())
     sides = np.asarray(record["sides"], dtype=np.float64)
@@ -94,7 +101,13 @@ def test_pinned_matter_and_all_alignment_components(physical_model):
         # hard-coded in fastnc's ia_bispectra.py, passed here only so
         # the saved fastnc reference is reproduced in its own
         # convention.
-        parameters = dict(record["parameters"], c1rho=0.0134)
+        saved = dict(record["parameters"], c1rho=0.0134)
+        parameters = dict(
+            saved,
+            a2=0.5 * saved["a2"],
+            bta=0.5 * saved["bta"],
+            ct=0.5 * saved["ct"],
+        )
         parameters["power_mode"] = mode
         actual = physical_model.ia(
             sides=sides,
@@ -130,14 +143,15 @@ def test_pinned_matter_and_all_alignment_components(physical_model):
             mode=mode,
         )
         ratio = 1.0 / (1.0 + parameters["zpivot"])
-        # C_1 and C_2 at z = 0 in fastnc's convention: c1rho = 0.0134,
-        # Omega_m = 0.3 of the toy inputs, and the factor 5 is the
-        # TATT C_2 normalization.
-        c1 = -parameters["a1"] * ratio ** parameters["eta1"] * 0.0134 * 0.3
-        c2 = parameters["a2"] * ratio ** parameters["eta2"] * 5 * 0.0134 * 0.3
-        vertex = power[0] * power[1] * (c2 / 3 + parameters["bta"] * c1)
+        # C_1 and C_2 at z = 0 in fastnc's convention, from the saved
+        # amplitudes: c1rho = 0.0134, Omega_m = 0.3 of the toy inputs,
+        # and the factor 5 is the TATT C_2 normalization. Its
+        # helicity-1 vertex weight is C_2/3 + b_TA C_1.
+        c1 = -saved["a1"] * ratio ** saved["eta1"] * 0.0134 * 0.3
+        c2 = saved["a2"] * ratio ** saved["eta2"] * 5 * 0.0134 * 0.3
+        vertex = power[0] * power[1] * (c2 / 3 + saved["bta"] * c1)
         vertex_scale = power[0] * power[1]
-        vertex_scale *= abs(c2) / 3 + abs(parameters["bta"] * c1)
+        vertex_scale *= abs(c2) / 3 + abs(saved["bta"] * c1)
         # These sides have order-one ratios, so 64 machine epsilons of
         # the unsubtracted vertex cover its short sequence of products,
         # divisions and angular subtractions. This is an absolute bound
@@ -1593,8 +1607,8 @@ def test_equilateral_operators(
     """The equilateral limit of the TATT density-density-E bispectrum.
 
     For an equilateral triangle the B_ddE expression of the
-    TATT/velocity-shear paper (eq. 51 of arXiv:2601.09133, the relation
-    fastnc implements) reduces to B_ddE / P^2 = -C_2/6 - C_1delta/2.
+    TATT/velocity-shear paper (Eq. 51 of arXiv:2601.09133) reduces to
+    B_ddE / P^2 = -C_2/3 - C_1delta.
     Selecting one operator component at a time isolates each term:
     operator 2 must give the C_1delta part and operator 3 the C_2 part.
     """
@@ -1624,7 +1638,7 @@ def test_equilateral_operators(
     # inputs' Omega_m, and 5 is the TATT C_2 normalization.
     c1 = -0.7 * 0.01389 * 0.3
     c2 = 0.8 * 5.0 * 0.01389 * 0.3
-    expected = {2: -0.4 * c1 / 2.0, 3: -c2 / 6.0}
+    expected = {2: -0.4 * c1, 3: -c2 / 3.0}
     evaluate = model.ia
     if "notebook" == adapter:
         evaluate = model.ia_notebook
@@ -2063,10 +2077,13 @@ def decimal_alignment(
             kernels,
             tree,
         ) = decimal_triangle(sides=sides, power=power)
+        # The vertex weights of Gomes et al. (arXiv:2601.09133,
+        # Eq. 49 and the text above Eq. 62): 2 C_1, 2 C_2,
+        # 2 b_TA C_1 - 4 C_2/3 and -4 C_t/5.
         alignment = Decimal.from_float(float(c1))
-        quadratic = Decimal.from_float(float(c2))
-        velocity = -2 * Decimal.from_float(float(ct)) / 5
-        density = Decimal.from_float(float(bta)) * alignment
+        quadratic = 2 * Decimal.from_float(float(c2))
+        velocity = -4 * Decimal.from_float(float(ct)) / 5
+        density = 2 * Decimal.from_float(float(bta)) * alignment
         density -= 2 * quadratic / 3
         linear = 2 * alignment
         root_two_thirds = (Decimal(2) / 3).sqrt()

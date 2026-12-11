@@ -263,8 +263,8 @@ either: for $n_p$ parameters the marginalized variances come out on
 average $(N_s-n_d+n_p-1)/(N_s-n_d-2)$ times the true ones, which is 1.046
 for the two-point and 1.057 for the joint vector with $n_p=17$.
 
-The finite-simulation likelihood of numbered examples 1 and
-5~\cite{percival} adds a second effect: the noisy covariance also scatters
+The finite-simulation likelihood of numbered examples 1, 5 and
+6~\cite{percival} adds a second effect: the noisy covariance also scatters
 the best fit, which widens the posterior. For $n_p$ free parameters its
 variance factor is
 \begin{equation}
@@ -278,8 +278,8 @@ Fisher forecast mimics) it stays close to the Hartlap correction alone,
 and the widening appears on real data. The notebook prints the factor but
 does not apply it. It is a cost of estimating the covariance, not
 information in the data, it changes with every parameter list, and
-compressing the vector removes most of it (numbered example 1 keeps 96
-rows). The forecasts below therefore describe the information under the
+compressing the vector removes most of it (numbered examples 1 and 6
+keep 96 rows). The forecasts below therefore describe the information under the
 true covariance. The published analysis quotes its constraints from
 finite-simulation chains on compressed vectors and makes no Fisher
 forecast, so this choice is the note's own; the project README lists it as
@@ -387,23 +387,21 @@ in the same order.
 \paragraph{The executed forecasts.}
 Every number below includes the Hartlap factors of
 Section~4. For the finite comparison of Section 2, the opposing NLA means
-differ by $\Delta\chi^2=5.87$ jointly, splitting into 3.83 from the
-two-point rows and 2.04 from the additional three-point information; the
-opposing TATT means give 2.92, splitting into 2.50 and 0.41. Halving every
-derivative step changes the NLA derivative columns by at most 0.13\% (the
-Hubble-constant column). The signed response cosines between the
-alignment-amplitude and sampled-amplitude columns are $-0.75$ (two-point)
-and $-0.80$ (joint) for NLA, and 0.74 and 0.80 for TATT. The joint-to-two-point
-marginalized error ratios are 1.00 for $A_1$ and 0.69 for $\eta_1$ in NLA,
-and 0.97, 0.65, 0.77, 0.96 and 0.85 for $A_1,\eta_1,A_2,\eta_2,b_{\rm TA}$
-in TATT. The NLA ratio for $A_1$ is in fact 1.0014: in that direction the
-aperture rows add less raw information than the larger Hartlap penalty of
-the longer vector removes, so the debiased joint error comes out slightly
-larger than the two-point one. With free dark energy, $\sigma(S_8)$
-improves from 0.156 to 0.096 (NLA) and from 0.168 to 0.129 (TATT), and the
-$(\Omega_m,S_8)$ figure of merit from 77 to 181 and from 56 to 137. With
-$w_0,w_a$ fixed, the figures of merit become 488 to 849 (NLA) and 343 to
-783 (TATT). These are local Fisher statements under this note's
+differ by $\Delta\chi^2=5.67$ jointly, splitting into 3.66 from the
+two-point rows and 2.01 from the additional three-point information; the
+opposing TATT means give 2.80, splitting into 2.36 and 0.45. Halving every
+derivative step changes the NLA derivative columns by at most 0.17\% (the
+Hubble-constant column). For NLA the signed response cosines between
+the $A_1$ column and the sampled-amplitude column are $-0.75$ (two-point)
+and $-0.80$ (joint). For TATT the notebook compares the $A_1$ column with
+the $A_2$ column instead and finds 0.74 and 0.80. The joint-to-two-point
+marginalized error ratios are 0.91 for $A_1$ and 0.80 for $\eta_1$ in NLA,
+and 0.89, 0.76, 0.78, 0.95 and 0.68 for $A_1,\eta_1,A_2,\eta_2,b_{\rm TA}$
+in TATT. With free dark energy, $\sigma(S_8)$
+improves from 0.295 to 0.265 (NLA) and from 0.222 to 0.195 (TATT), and the
+$(\Omega_m,S_8)$ figure of merit from 20 to 60 and from 28 to 77. With
+$w_0,w_a$ fixed, the figures of merit become 446 to 849 (NLA) and 314 to
+791 (TATT). These are local Fisher statements under this note's
 covariance and parameter spaces, not reproductions of either paper's
 posterior; on real data an uncompressed finite-simulation posterior would
 be wider still, by the variance factors 1.97 (two-point) and 2.48 (joint)

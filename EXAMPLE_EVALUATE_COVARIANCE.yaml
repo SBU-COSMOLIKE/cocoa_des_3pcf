@@ -200,6 +200,8 @@ params:
   DES_A2_1: 0.0
   DES_A2_2: 0.0
   DES_BTA_1: 0.0
+  # Velocity shear (C_t = DES_CT_1 * C_1) is off at the covariance fiducial.
+  DES_CT_1: 0.0
   # Shear calibration parameters
   DES_M1:
     prior:

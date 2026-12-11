@@ -405,8 +405,8 @@ interrupted before its save reruns and saved work survives any
 interruption. Generation and measurement are
 separate submissions; neither starts the other.
 
-Each generation worker runs its spherical transforms with the few native
-threads set by the script's `--threads` option. Each TreeCorr measurement
+Each generation worker runs its spherical transforms with the number of
+native threads given by `--threads` (one in the worked example). Each TreeCorr measurement
 worker uses one CPU, even though TreeCorr is built with OpenMP. BLAS stays
 at one thread in every rank.
 
@@ -417,7 +417,7 @@ at one thread in every rank.
 | `--time` | The wall-time limit | Site policy; resume by resubmitting |
 | `--nodes` | Node count | With the two rows below, tasks per node times CPUs per task must fit the allocated physical cores |
 | `--ntasks-per-node` | MPI ranks per node | The total rank count includes the coordinator |
-| `--cpus-per-task` | CPUs per rank | Four for generation (`--threads`), one for measurement |
+| `--cpus-per-task` | CPUs per rank | One in both worked examples; generation passes it to `--threads` (script default four) |
 | `--export=ALL` | The job's environment | The job inherits the activated Cocoa paths and the `GPTG_*` keys |
 
 The measurement script also accepts Slurm array indices. With its range
