@@ -3,7 +3,9 @@
 # Ns = 796 independent Gaussian mocks is an explicit approximation; no Hartlap or PME correction.
 # Source n(z): the recorded demonstration processing of the released nz_source table (0.04 per cent of the bin-1 area clipped).
 # Priors differ from the published analysis by design: 10^9 A_s sampled uniformly (sigma8 derived), mnu = 0.06 fixed.
-# scripts/convert_desy3_fits.py writes every data/ input named here from the released FITS files.
+# scripts/make_synthetic_datavectors.py writes the synthetic data vector from the model;
+# scripts/convert_desy3_fits.py writes the other data/ inputs named here from the released FITS files.
+# Rerun that notebook after any change of the model: a matrix trained before the change holds the old derivatives.
 
 data_file = des_y3_tatt_synthetic.datavector
 mask_file =

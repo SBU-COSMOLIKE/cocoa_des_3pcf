@@ -254,7 +254,10 @@ Each YAML writes to its own `chains/` prefix.
 **Step :two:**: Choose one of the four operations below. Each labelled
 command is one alternative; copy only the chosen block.
 
-- **Check the fiducial without sampling**:
+- **Check the pipeline without sampling** (one seeded draw from the
+  reference distributions of the MCMC YAML, not the fiducial; add
+  `--fiducial ./projects/des_3pcf/EXAMPLE_EVALUATE3.yaml` to evaluate the
+  fiducial point of the case):
 
       python ./projects/des_3pcf/mcmc/EXAMPLE_EMUL2_NAUTILUS3.py --check
 
@@ -509,8 +512,8 @@ response alone does not determine the bispectrum response.
 **Step :one:**: in [EXAMPLE_EVALUATE3.yaml](EXAMPLE_EVALUATE3.yaml),
 uncomment the `bacco_bispectrum` theory block.
 
-**Step :two:**: uncomment `external_baryon_response: true` in the
-likelihood block and the five commented `*_baccoemu` parameters.
+**Step :two:**: set `external_baryon_response: true` in the likelihood
+block and uncomment the five `*_baccoemu` parameters.
 
 > [!Warning]
 > The supplied fiducial point is inside the emulator's trained domain;
@@ -547,7 +550,9 @@ compares the installed power-only scenarios of
 
 The $`\xi_\pm`$ rows and the Map3 rows read their alignment model from the
 same `DES_` parameters, so a change of model is a change of the `params`
-block of the YAML and of nothing else:
+block of the YAML (and, in the Percival cases 1, 5 and 6, of
+`parameter_count` in the `.dataset`, which must equal the number of
+sampled parameters; [Percival FAQ](#percival)):
 
 | Model | Parameter block | Where |
 |---|---|---|
@@ -582,7 +587,11 @@ launchers read the MCMC YAML, so they follow.
 **Step :two:**: in `EXAMPLE_EVALUATE<n>.yaml`, uncomment the `DES_CT_1`
 line of `sampler.evaluate.override`; it is the fiducial value.
 
-**Step :three:** (Fisher): add `"DES_CT_1"` with an absolute step to the
+**Step :three:** (cases 1, 5 and 6): raise `parameter_count` in
+`data/des_y3_joint<n>.dataset` by one, to 16, 19 and 18; it counts the
+sampled parameters ([Percival FAQ](#percival)).
+
+**Step :four:** (Fisher): add `"DES_CT_1"` with an absolute step to the
 notebook's `steps` dictionary ([running Fisher](#fisher)). The fiducial is
 0, so the step cannot be a fraction of it.
 
@@ -635,20 +644,11 @@ manuscript revision of 9 December 2026.
 
 > [!Warning]
 > The Map3 rows need a cosmolike core whose `ia_coefficients` builds the
-> weights above: branch `lowrank_fftlog` from commit `9fde248`. A core
-> that builds $`C_2`$, $`C_{1\delta}-\tfrac23C_2`$ and
-> $`-\tfrac25C_t`$ instead gives every second-order Map3 term at half
-> its size, with no error message; `test_ia_convention.py` fails there.
-> The operator split of `nw.map3_components`
-> ([EXAMPLE_IA_COMPONENTS.ipynb](EXAMPLE_IA_COMPONENTS.ipynb)) also
-> needs these weights in the `operator_component` branch of that
-> function. Where that branch builds the half weights, the three
-> second-order operators come out at half size and no longer sum to
-> the total, and `test_equilateral_operators`,
-> `test_components_close_after_interpolation_transform_and_aperture`
-> and `test_native_aperture_decomposition_closure_and_restoration` of
-> [test_physics_model.py](tests/data_vector/test_physics_model.py)
-> fail.
+> weights above, for the total and for the operator diagnostics: branch
+> `lowrank_fftlog` from commit `ace4f57`. An older core builds $`C_2`$,
+> $`C_{1\delta}-\tfrac23C_2`$ and $`-\tfrac25C_t`$ and gives every
+> second-order Map3 term at half its size, with no error message;
+> `test_ia_convention.py` fails there.
 
 Five limits of the current implementation:
 
@@ -667,17 +667,15 @@ Five limits of the current implementation:
   with the paper's figures needs the paper's bins; the
   [validation record](tests/VALIDATION.md#ia_convention) gives the
   sizes with both choices.
-- The [aperture-mass note](notes/aperture_mass_statistic/aperture_mass_statistic.pdf)
-  writes the second-order Map3 vertices with half the weights the code
-  uses: its dictionary reads $`c^g_{2,2}=C_2`$ and
-  $`c^g_{2,3}=C_{1\delta}-\tfrac23C_2`$, and its velocity-shear vertex
-  $`-\tfrac25C_t`$. The note's numbers and figures at the TATT point of
-  case 4, the stored outputs of its notebook, and the TATT Fisher
-  numbers of the
-  [intrinsic-alignment note](notes/intrinsic_alignments/intrinsic_alignments.pdf)
-  were computed with those half weights. The note compares its
-  velocity-shear vertex with a different printed form of the paper's
-  equation than the one cited above.
+- Some stored results predate the vertex weights above and the
+  HMCode-2020 choice of the numbered examples; they change on a rerun,
+  the joint numbers at a TATT point most. They are the forecast numbers
+  of the [baryonic-feedback note](notes/baryonic_feedback/baryonic_feedback.pdf)
+  with the stored outputs of its notebook, and the stored outputs of
+  `EXAMPLE_FISHER_ACCURACY.ipynb` and `EXAMPLE_COMPRESSION.ipynb`. The
+  [aperture-mass note](notes/aperture_mass_statistic/aperture_mass_statistic.pdf),
+  the [intrinsic-alignment note](notes/intrinsic_alignments/intrinsic_alignments.pdf)
+  and their notebooks use the current weights.
 - The one-loop spectra are built from the gravity-only linear power at
   $`z=0`$ and scaled with $`D^4`$, as the TATT spectra of the two-point
   core are; they receive no baryonic response. The projection assumes a
@@ -888,7 +886,7 @@ is biased high (the Hartlap correction), and the noise also scatters the
 inferred parameters (the Dodelson-Schneider effect). Both are defined in
 the [covariance-factors FAQ](#covariance_factors).
 
-**Percival** (cases 1 and 5) is the likelihood of
+**Percival** (cases 1, 5 and 6) is the likelihood of
 [Percival et al. 2022](https://arxiv.org/abs/2108.10402), which the
 published DES Y3 analysis used. It replaces the Gaussian by a
 t-distribution that accounts for the finite number of simulations:
