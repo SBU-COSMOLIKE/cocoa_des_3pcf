@@ -57,11 +57,8 @@ paper's Figures 5–6 still requires matching its estimator and numerical
 inputs: with the paper's side bins the
 [validation record](../VALIDATION.md#ia_convention) compares the four
 operators of triplet 111 with Figure 5. The second-order vertices, the
-velocity shear included, equal Eqs. 51, 52, 56 and 62 to 64 of the
-manuscript revision of 9 December 2026
-([test_ia_convention.py](../test_ia_convention.py)); the first arXiv
-version numbers and prints its velocity-shear equations differently, and
-no comparison with that version is made. The $`\xi_\pm`$ rows carry
+velocity shear included, equal the paper's Eqs. 51, 52, 56 and 62 to 64
+([test_ia_convention.py](../test_ia_convention.py)). The $`\xi_\pm`$ rows carry
 the velocity shear through the same `DES_CT_1`.
 
 ## Fisher comparisons built on these targets <a name="fisher"></a>

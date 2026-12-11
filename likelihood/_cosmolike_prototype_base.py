@@ -78,6 +78,9 @@ sys.path.insert(0, str(CORE))
 # state. ci.production is its Python production layer (the Map3 transform
 # plan and physics model built on the same compiled kernels).
 import cosmolike_des_3pcf_interface as ci
+# labels_match compares the row labels stored with a compression with the
+# rows of this likelihood (likelihood/compression.py).
+from .compression import labels_match
 # The row geometry and the readers of the ASCII data vector, covariance
 # and source n(z) come from likelihood/survey.py, imported relative to
 # this package. (The name survey below is unrelated: it holds the
@@ -277,9 +280,9 @@ class _cosmolike_prototype_base(DataSetLikelihood):
                 file=ini.relativeFileName("compression_file"),
                 allow_pickle=False,
             ) as saved:
-                if not np.array_equal(
-                    a1=saved["input_labels"],
-                    a2=self.rows.labels[indices],
+                if not labels_match(
+                    first=saved["input_labels"],
+                    second=self.rows.labels[indices],
                 ):
                     raise ValueError(
                         "Compression input labels differ from selected rows.",

@@ -479,9 +479,8 @@ that the likelihood always runs with $`C_t=0`$ predates `DES_CT_1`.
 
 The sampled TATT amplitudes now mean the same in the $`\xi_\pm`$ rows
 and in the Map3 rows: the convention of Blazek et al. (arXiv:1708.09247)
-and of Gomes et al. (arXiv:2601.09133). Equation and figure numbers
-below are those of the manuscript revision of 9 December 2026, and the
-values quoted from its figures were read off the plotted curves by eye.
+and of Gomes et al. (arXiv:2601.09133). The values quoted from its
+figures were read off the plotted curves by eye.
 Sandbox, build and thread settings are those of the
 [velocity-shear record](#velocity_shear).
 
@@ -658,17 +657,50 @@ six pass. The stored outputs of
 that local modification; on `92b2494` its two closure checks were not
 run.
 
+**On core commit `45fc8a4`.** The `operator_component` branch selects
+the weights of the total (from commit `ace4f57`).
+`test_ia_convention.py`, `data_vector/test_physics_model.py`,
+`test_synthetic_datavectors.py`, `test_notebook_wrappers.py` and
+`test_velocity_shear.py`: 55 passed and 2 failed, the two cases of
+`test_radial_projection_and_multipole_definition` that are among the 35
+above. `EXAMPLE_EVALUATE3.yaml` and `EXAMPLE_EVALUATE4.yaml` give the
+log likelihoods 7124.056851105746 and 7124.056851105559, and the Map3
+rows of case 4 equal those of `data/des_y3_tatt_synthetic.datavector`
+bit for bit. The aperture-mass notebook was re-executed there and its
+note rebuilt: at the TATT point of case 4 the density-weighting and
+tidal-torquing operators reach 0.23 and 1.32 percent of the gravity
+term of the lowest-redshift triplet (0.12 and 0.70 in the earlier run,
+which also used the Takahashi power spectrum), and the derived
+$`\sigma_8`$ of case 3 is 0.7848146. `EXAMPLE_FISHER_IA.ipynb` was
+re-executed there as well (80 minutes on four cores). Its numbers with
+$`w_0,w_a`$ fixed move little: the joint $`(\Omega_m,S_8)`$ figures of
+merit are 849 (NLA) and 791 (TATT), against 849 and 783 in the run of
+27 November. With free dark energy they move much more, for NLA too:
+the two-point $`\sigma(S_8)`$ of NLA is 0.295 against 0.156. The half
+weights cannot change an NLA number; which of the changes of the YAML
+since that run (HMCode-2020, the explicit CAMB settings) causes this
+was not isolated.
+
+On that Linux machine `np.geomspace` gives xi bin edges that differ
+from those in the labels of `data/des_y3_moped_compression.npz` by up
+to $`6\times10^{-16}`$ of their value, in 18 of the 21 edges, and
+cases 1 and 6 stopped with "Compression input labels differ from
+selected rows." With `labels_match` of `likelihood/compression.py`,
+which accepts a difference of $`10^{-12}`$ in an angle and nothing
+else, `EXAMPLE_EVALUATE1.yaml` and `EXAMPLE_EVALUATE6.yaml` give the
+log likelihoods 1702.5679469332406 and 1702.577419083066.
+
 **Not established here.** On a core older than `9fde248` every
 second-order Map3 term is half its size, and `test_ia_convention.py`
 and three tests of `data_vector/test_physics_model.py` fail there.
 Which code and inputs
 produced the paper's figures was not examined. The following were not
 re-executed or rebuilt and hold results computed with the half weights:
-the aperture-mass note and its notebook (TATT-point tables, figures and
-their `plots/` data; the note's vertex dictionary), the
-intrinsic-alignment note and `EXAMPLE_FISHER_IA.ipynb` (TATT Fisher
-numbers), `EXAMPLE_FISHER_ACCURACY.ipynb` and `EXAMPLE_COMPRESSION.ipynb`
-(case-4 and case-5 outputs). The pilot compression of case 5 in
+the baryonic-feedback note and `EXAMPLE_FISHER_BACCO.ipynb`
+(joint numbers at the TATT point), `EXAMPLE_FISHER_ACCURACY.ipynb` and
+`EXAMPLE_COMPRESSION.ipynb` (case-4 and case-5 outputs). The case-4 and case-5 rows of the
+[EMUL2 route table](#emul2_mead2020) were measured with the half
+weights and were not rerun. The pilot compression of case 5 in
 `chains/` must be retrained before case 5 is run. Other projects that
 use the core's Map3 model were not checked. No run in a Cocoa
 installation, no EMUL2 route and no chain.

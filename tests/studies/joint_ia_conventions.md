@@ -106,8 +106,7 @@ for the linear, tidal-torquing, density-shaped and velocity-shear
 vertices. These are the weights of
 the TATT paper's Eq. 49 ($`c^g_1=2C_1`$, $`c^g_{2,1}+c^g_{2,2}=2C_2`$,
 $`c^g_{2,3}=2C_{1\delta}-\tfrac43C_2`$, and
-$`c^g_{2,1}=-\tfrac45C_t`$ above its Eq. 62; manuscript revision of
-9 December 2026), which follow from the expansion the two-point code
+$`c^g_{2,1}=-\tfrac45C_t`$ above its Eq. 62), which follow from the expansion the two-point code
 uses, so the amplitudes weigh the same in both calculations.
 [test_ia_convention.py](../test_ia_convention.py) compares the resulting
 bispectra with the paper's equations. fastnc's tensor path, at the

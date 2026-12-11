@@ -43,9 +43,12 @@ TATT example, enables the additional BACCO theory block, and calls Cobaya
 for every prediction. It then uses the shared Fisher functions and plots
 the means, derivative responses and parameter errors. The original
 absolute-bispectrum provider remains in the YAML. Expensive cells run real
-models; the committed notebook is executed on the current inputs, including
-the finite side-bin aperture data vector, and every forecast number quoted
-in this note is printed by one of its cells. Generated results belong in
+models; every forecast number quoted in this note is printed by one of
+the committed notebook's cells, with the finite side-bin aperture data
+vector. That run predates two changes of the model: the second-order
+alignment weights of the aperture rows are now twice those of the run, and
+the numbered examples now use HMCode-2020. The joint numbers at the TATT
+point change on a rerun. Generated results belong in
 \texttt{chains/fisher\us bacco/}, not among the scientific input files.
 
 \section{Why the joint calculation needs two response functions}

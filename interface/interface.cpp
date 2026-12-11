@@ -88,7 +88,7 @@ namespace py = pybind11;
 // along x the E mode of a shape tensor T is T_xx - T_yy, so the linear term
 // is C_1 delta and the tree-level density-density-E bispectrum of this term
 // is 2 C_t (G_2 - F_2) P P = -(4/7) C_t (1 - c^2) P P, which is Eq. 62 of
-// Gomes et al. (arXiv:2601.09133, manuscript revision of 9 December 2026).
+// Gomes et al. (arXiv:2601.09133).
 // The Map3 model builds its vertices with the same weights (ia_coefficients
 // in the core's physics_3pcf.c: -4 C_t/5 for this term), so ct here and in
 // the Map3 model's record is the sampled DES_CT_1.

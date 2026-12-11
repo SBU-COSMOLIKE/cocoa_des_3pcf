@@ -100,10 +100,10 @@ density, which assumes:
 - any compression trained independently of that covariance.
 
 The supplied footprint mocks do not by themselves establish all of
-those assumptions. Case 1 uses this density with the published mock
+those assumptions. Cases 1 and 6 use this density with the published mock
 count; case 5 adds a separately prepared pilot compression and is a
 methodological demonstration
-([the five cases](../README.md#examples)).
+([the six cases](../README.md#examples)).
 
 `compression.py` constructs optional fixed linear transformations for
 the compression study. The production likelihood reads its saved

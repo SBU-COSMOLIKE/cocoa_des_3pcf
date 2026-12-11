@@ -1607,8 +1607,7 @@ def test_equilateral_operators(
     """The equilateral limit of the TATT density-density-E bispectrum.
 
     For an equilateral triangle the B_ddE expression of the
-    TATT/velocity-shear paper (Eq. 51 of arXiv:2601.09133, manuscript
-    revision of 9 December 2026) reduces to
+    TATT/velocity-shear paper (Eq. 51 of arXiv:2601.09133) reduces to
     B_ddE / P^2 = -C_2/3 - C_1delta.
     Selecting one operator component at a time isolates each term:
     operator 2 must give the C_1delta part and operator 3 the C_2 part.
@@ -2079,9 +2078,8 @@ def decimal_alignment(
             tree,
         ) = decimal_triangle(sides=sides, power=power)
         # The vertex weights of Gomes et al. (arXiv:2601.09133,
-        # Eq. 49 and the text above Eq. 62 of the manuscript revision
-        # of 9 December 2026): 2 C_1, 2 C_2, 2 b_TA C_1 - 4 C_2/3 and
-        # -4 C_t/5.
+        # Eq. 49 and the text above Eq. 62): 2 C_1, 2 C_2,
+        # 2 b_TA C_1 - 4 C_2/3 and -4 C_t/5.
         alignment = Decimal.from_float(float(c1))
         quadratic = 2 * Decimal.from_float(float(c2))
         velocity = -4 * Decimal.from_float(float(ct)) / 5
