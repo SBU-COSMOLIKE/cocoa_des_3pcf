@@ -27,7 +27,7 @@ The tests are organized by the quantity being checked.
   at the examples' physics, and
   [FoM convergence](data_vector/README.md#fom-convergence), which gives
   the candidate Fisher setting from a `--ladder` run and a quick screen:
-  the example settings as an MCMC runs them, then four settings,
+  four settings with the non-Limber early exit disabled during derivatives,
   passing when each of the three estimated Fisher figures of merit
   changes by less than 1% between the last two.
 

@@ -519,17 +519,14 @@ to turn off.
 The ladder gives three FoM targets from one Fisher matrix:
 $`(w_0,w_a)`$; $`(10^9 A_s,\Omega_m)`$ with $`w_0,w_a`$ marginalized;
 and $`(10^9 A_s,\Omega_m)`$ in ΛCDM, with $`w_0=-1`$, $`w_a=0`$ fixed.
-The column "MCMC settings as run → Fisher setting" compares the full
-Fisher matrix at the MCMC settings exactly as an MCMC uses them with the
-Fisher setting: it is the test of whether the MCMC settings are enough
-for Fisher. The last step, between the two highest rungs, decides the
+The last step, between the two highest rungs, decides the
 pass (below 1%).
 
-| Probe | FoM pair | MCMC settings as run → Fisher setting | Examples → Fisher setting | Fisher setting → next rung | Last step |
-| --- | --- | ---: | ---: | ---: | ---: |
-| shear + Map3 | $`(w_0,w_a)`$ | | | | |
-| shear + Map3 | $`(10^9 A_s,\Omega_m)`$, $`w_0,w_a`$ free | | | | |
-| shear + Map3 | $`(10^9 A_s,\Omega_m)`$, ΛCDM | | | | |
+| Probe | FoM pair | Examples → Fisher setting | Fisher setting → next rung | Last step |
+| --- | --- | ---: | ---: | ---: |
+| shear + Map3 | $`(w_0,w_a)`$ | | | |
+| shear + Map3 | $`(10^9 A_s,\Omega_m)`$, $`w_0,w_a`$ free | | | |
+| shear + Map3 | $`(10^9 A_s,\Omega_m)`$, ΛCDM | | | |
 
 > [!NOTE]
 > Every value cell of this table awaits the ladder run on the HMCode2020
@@ -637,10 +634,10 @@ shared screen. The screen passes when the estimated FoM change between
 the last two settings (Highest → Highest+1) is below 1% for each of the
 three targets of the Result block.
 
-Right after Default, the screen (and every `--ladder` run) reports
-"MCMC (as run)": the full Fisher matrix at the example settings as an
-MCMC runs them. This interface has no non-Limber early exit, so the row
-is the Default calculation, not recomputed, and the row says so.
+All Fisher derivatives run with both non-Limber early-exit tolerances
+set to zero when the interface supports them. This keeps a small
+parameter shift from changing where a projection stops. Ordinary
+emulator and CAMB comparison vectors use the benchmark tolerances.
 
 | Control | Default | Higher | Highest | Highest+1 |
 | --- | ---: | ---: | ---: | ---: |
