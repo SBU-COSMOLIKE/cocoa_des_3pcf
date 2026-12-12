@@ -105,6 +105,12 @@
       scale: 0.15
     proposal: 0.1
     latex: b_\mathrm{TA-IA,DES}
+  # Velocity-shear amplitude in units of the tidal-alignment coefficient,
+  # C_t = DES_CT_1 * C_1, in the xi and the Map3 rows. Fixed to 0 (TATT) by
+  # default; an example yaml samples it by replacing this entry with a prior.
+  DES_CT_1:
+    value: 0.0
+    latex: c_\mathrm{t-IA,DES}
   # Shear calibration parameters
   DES_M1:
     prior:

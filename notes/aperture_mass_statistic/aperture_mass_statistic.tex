@@ -216,7 +216,7 @@ the rms linear density contrast in spheres of $8\,h^{-1}$Mpc, with
 $h = H_0/(100\ {\rm km/s/Mpc})$ -- is a derived parameter of the
 yaml, computed by CAMB from $A_{\rm s}$ and the other parameters, not
 a sampled one.  At the fiducial point the derived value is
-$\sigma_8 = 0.7865548$; the companion notebook computes it from the
+$\sigma_8 = 0.7848146$; the companion notebook computes it from the
 yaml by one model evaluation (its Section~4).
 
 \paragraph{The nuisance parameters.}
@@ -242,11 +242,12 @@ the yaml key that carries it.
     $H_0$ & \texttt{H0} & Hubble constant [km/s/Mpc] & $72.2$ \\
     $n_{\rm s}$ & \texttt{ns} & scalar spectral index & $0.959$ \\
     $10^9 A_{\rm s}$ & \texttt{As\us 1e9} & primordial amplitude & $1.8520356$ \\
-    $\sigma_8$ & -- & derived, not sampled & $0.7865548$ \\
+    $\sigma_8$ & -- & derived, not sampled & $0.7848146$ \\
     $A_1$ & \texttt{DES\us A1\us 1} & linear IA amplitude & $-0.33$ \\
     $\eta_1$ & \texttt{DES\us A1\us 2} & its redshift slope & $2.81$ \\
     $A_2,\ \eta_2$ & \texttt{DES\us A2\us 1}, \texttt{DES\us A2\us 2} & tidal torquing & $0$ \\
     $b_{\rm TA}$ & \texttt{DES\us BTA\us 1} & density weighting & $0$ \\
+    $C_t/C_1$ & \texttt{DES\us CT\us 1} & velocity shear (fixed) & $0$ \\
     $m_1,\ldots,m_4$ & \texttt{DES\us M1}--\texttt{M4} & shear calibrations & $-0.0063,\,-0.0198,\,-0.0241,\,-0.0369$ \\
     $\Delta z_1,\ldots,\Delta z_4$ & \texttt{DES\us DZ\us S1}--\texttt{S4} & source photo-z shifts & $0$ \\
     $w,\ w_a$ & \texttt{w}, \texttt{wa} & dark energy (fixed) & $-1$, $0$ \\
@@ -3276,7 +3277,7 @@ caps $20$, $50$ and $100$ (its Section~6): the largest relative
 change of any row between $20$ and $100$ is $2.1\times 10^{-10}$,
 worth $6\times 10^{-18}$ units of $\chi^2$ with the joint
 covariance, and between $50$ and $100$ it is
-$1.4\times 10^{-14}$.  The smooth E-mode prediction converges at
+$1.5\times 10^{-14}$.  The smooth E-mode prediction converges at
 far fewer harmonics than the noisy estimator needs to carry.
 
 \paragraph{The covariance's simulation count.}
@@ -3759,21 +3760,23 @@ projection below):
 \end{itemize}
 The source papers organize the same three structures in a general
 catalogue of quadratic shape responses, with one bookkeeping
-coefficient per structure; for TATT those coefficients read
+coefficient per structure; for TATT without velocity shear those
+coefficients read~\cite{GomesTATT}
 \begin{equation}
   c^g_1 \;=\; 2\,C_1, \qquad
-  c^g_{2,2} \;=\; C_2, \qquad
-  c^g_{2,3} \;=\; C_{1\delta} - \tfrac{2}{3}\,C_2 ,
+  c^g_{2,2} \;=\; 2\,C_2, \qquad
+  c^g_{2,3} \;=\; 2\,C_{1\delta} - \tfrac{4}{3}\,C_2 .
   \label{eq:dictionary}
 \end{equation}
-which is exactly the slot assignment derived above -- $C_2$ feeds
-the mixed slot alone, while the single-leg slot collects
-$C_{1\delta}$ together with the torque's $-\tfrac23 C_2$ -- up to
-the per-slot normalization conventions of that catalogue, which this
-note does not rederive.  Equation~\eqref{eq:dictionary} is the map
-the project code applies literally: its alignment-coefficient
-routine sets \texttt{linear} $= 2C_1$, \texttt{quadratic} $= C_2$
-and \texttt{density} $= b_{\rm TA}C_1 - 2C_2/3$
+This is the slot assignment derived above -- $C_2$ feeds the mixed
+slot alone, while the single-leg slot collects $C_{1\delta}$
+together with the torque's $-\tfrac23 C_2$ -- with every weight
+doubled.  The factor of two and the remaining per-slot constants
+belong to the normalization conventions of that catalogue, which
+this note does not rederive.  Equation~\eqref{eq:dictionary} is the
+map the project code applies literally: its alignment-coefficient routine sets \texttt{linear}
+$= 2C_1$, \texttt{quadratic} $= 2C_2$ and \texttt{density}
+$= 2b_{\rm TA}C_1 - 4C_2/3$
 (\texttt{cosmolike\us core/cosmolike/3pcf/physics\us 3pcf.c}).  The
 physical content -- which operator feeds which structure -- is the
 derivation just given; the note anchors all absolute
@@ -3792,14 +3795,20 @@ define E and B. These are two separate operations: choosing the sky plane
 and choosing axes within that plane.
 
 \paragraph{From a tensor to a complex shear.}
-A symmetric sky-plane tensor $T_{ij}$ distorts images exactly like
-the lensing distortion of Eq.~\eqref{eq:potential}, so it is packed
-into a complex shear the same way:
+A symmetric sky-plane tensor $T_{ij}$ distorts images like the
+lensing distortion of Eq.~\eqref{eq:potential}.  The alignment
+coefficients of Eq.~\eqref{eq:tattdef} follow the tidal-alignment
+convention, in which the tensor $\gamma^{\rm I}_{ij}$ packs into a
+complex shear as
 \begin{equation}
   \gamma[T] \;=\;
-  \tfrac12\bigl(T_{xx} - T_{yy}\bigr) + i\,T_{xy} .
+  \bigl(T_{xx} - T_{yy}\bigr) + 2i\,T_{xy} ,
   \label{eq:packing}
 \end{equation}
+with no factor $\tfrac12$: the tensor plays the role that
+$\hat k_i\hat k_j\,\tilde\kappa$ plays for lensing, not the role of
+the Hessian of $\psi$, and a linear alignment has the shear
+$C_1(\hat k_x^2 - \hat k_y^2 + 2i\,\hat k_x\hat k_y)\tilde\delta$.
 (The three-dimensional tensors of Eq.~\eqref{eq:tattdef} enter with
 their sky-plane components; under the Limber projection of
 Section~\ref{sec:iatotal} the relevant wavevectors are transverse,
@@ -3818,9 +3827,9 @@ formulas below follow the source convention of evaluating each
 bispectrum with its \emph{third} wavevector rotated onto the $x$
 axis, so that for that leg $\phi_{\bk} = 0$ and simply
 \begin{equation}
-  E \;=\; \tfrac12\bigl(T_{xx} - T_{yy}\bigr),
+  E \;=\; T_{xx} - T_{yy},
   \qquad
-  B \;=\; T_{xy}
+  B \;=\; 2\,T_{xy}
   \qquad (\hat\bk \parallel \hat x) :
   \label{eq:ebatx}
 \end{equation}
@@ -3841,15 +3850,13 @@ precisely along its own wavevector, a pure plus-pattern with no
 $45^\circ$ component.  This small result powers the counting theorem
 of Section~\ref{sec:onebleg}.
 
-For the linear term the model absorbs the projection constant into
-the amplitude, defining $C_1$ so that the intrinsic E amplitude is
-$C_1\tilde\delta$ per mode -- the normalization under which
+With Eq.~\eqref{eq:ebatx} the intrinsic E amplitude of the linear
+term is $C_1\tilde\delta$ per mode -- the normalization under which
 $C_1 = f_{\rm IA}$ and the NLA kernel
 replacement~\eqref{eq:nlakernel} is exact.  The quadratic terms
-below are projected with Eq.~\eqref{eq:ebatx}; their overall
-normalization is part of the model definition inherited from the
-source papers and fixes what the sampled $A_2$ and $b_{\rm TA}$
-mean.
+below are projected with the same Eq.~\eqref{eq:ebatx}, so one
+convention fixes what the sampled $A_1$, $A_2$ and $b_{\rm TA}$
+mean, in the aperture moment and in the two-point functions alike.
 
 \begin{figure}[tbp]
   \centering
@@ -3927,7 +3934,7 @@ structure~\eqref{eq:k2den}; the Kronecker-delta piece drops
 ($\delta_{xx} - \delta_{yy} = 0$):
 \begin{equation}
   E\bigl[K^{(2)}_{C_{1\delta}}\bigr]
-  \;=\; \frac{C_{1\delta}}{4}\,
+  \;=\; \frac{C_{1\delta}}{2}\,
   \Sigma_+ ,
   \qquad
   \Sigma_+ \;\equiv\;
@@ -3940,7 +3947,7 @@ the two input wavevectors point along the output axis.  With the
 Wick factor $2$,
 \begin{equation}
   B_{\delta\delta E}\Bigr|_{C_{1\delta}}
-  \;=\; \frac{C_{1\delta}}{2}\, \Sigma_+\;
+  \;=\; C_{1\delta}\, \Sigma_+\;
   P_{\rm L}(k_1)\, P_{\rm L}(k_2) .
   \label{eq:bddeden}
 \end{equation}
@@ -3950,7 +3957,7 @@ The same projection of Eq.~\eqref{eq:k2torque} brings in a second
 scalar,
 \begin{equation}
   E\bigl[K^{(2)}_{C_2}\bigr]
-  \;=\; \frac{C_2}{2}
+  \;=\; C_2
   \left[\mathcal{A} - \frac{\Sigma_+}{3}\right],
   \qquad
   \mathcal{A} \;\equiv\;
@@ -4010,12 +4017,11 @@ the torque contribution. Substituting it into
 Eq.~\eqref{eq:projtorque} gives
 \begin{equation}
  E[K^{(2)}_{C_2}]
- =\frac{C_2}{2}\left(\frac{\Sigma_+}{2}-\frac{\Sigma_+}{3}\right)
- =\frac{C_2}{2}\frac{\Sigma_+}{6}
- =\frac{C_2\Sigma_+}{12}.
+ =C_2\left(\frac{\Sigma_+}{2}-\frac{\Sigma_+}{3}\right)
+ =\frac{C_2\Sigma_+}{6}.
 \end{equation}
 Wick's two cross-pairings multiply this projection by two. The density
-term already carries the factor $C_{1\delta}\Sigma_+/2$ from
+term already carries the factor $C_{1\delta}\Sigma_+$ from
 Eq.~\eqref{eq:bddeden}; adding both to the linear-response contribution
 gives the complete expression in the source normalization:
 \begin{equation}
@@ -4024,14 +4030,14 @@ gives the complete expression in the source normalization:
   C_1\, B^{\rm tree}_{\delta}
   \;+\;
   \left[
-  \frac{C_2}{6} + \frac{C_{1\delta}}{2}
+  \frac{C_2}{3} + C_{1\delta}
   \right]
   \Sigma_+\;
   P_{\rm L}(k_1)\, P_{\rm L}(k_2) .
   \label{eq:bdde}
 \end{equation}
-The printed form of the source paper keeps
-$\tfrac12\mathcal{A} - \tfrac{1}{12}\Sigma_+$ for the torque line
+The printed form of the source paper (its Eq.~51) keeps
+$\mathcal{A} - \tfrac{1}{6}\Sigma_+$ for the torque line
 instead of using the identity; the two agree on every closed
 triangle, as the notebook also checks term by term.
 
@@ -4044,7 +4050,7 @@ $\Sigma_+ = 2\,(\tfrac14 - \tfrac34) = -1$ and the residual
 \begin{equation}
   B^{\rm res}_{\delta\delta E}\Bigr|_{\rm equilateral}
   \;=\;
-  -\left(\frac{C_2}{6} + \frac{C_{1\delta}}{2}\right) P_{\rm L}^2 .
+  -\left(\frac{C_2}{3} + C_{1\delta}\right) P_{\rm L}^2 .
   \label{eq:equilateral}
 \end{equation}
 This is the identity the project's unit tests pin the implementation
@@ -4091,18 +4097,21 @@ $\Sigma_+$,
 and a closure identity analogous to
 Eq.~\eqref{eq:closureidentity} (proved the same way, and checked in
 the notebook's Section~8) collapses the mixed structure onto it.
-The resulting single-B bispectrum of the source paper is
+The resulting single-B bispectrum of the source paper (its Eqs.~58
+and~59) is
 \begin{equation}
   B_{\delta\delta B}(\bk_1,\bk_2,\bk_3)
-  \;=\; \frac{1}{2}\bigl(C_2 + 3\,C_{1\delta}\bigr)\,
+  \;=\; 2\left(\frac{C_2}{3} + C_{1\delta}\right)
   \Sigma_\times\;
   P(k_1)\, P(k_2) ,
   \label{eq:bddb}
 \end{equation}
 together with
-$B_{\delta E B} = \tfrac{C_1}{4}(C_2 + 3C_{1\delta})\,
-\Sigma_\times\, P(k_1)P(k_2)$; the normalization of these B-mode
-components follows the projection conventions of the source papers.
+$B_{\delta E B} = 2C_1(\tfrac13 C_2 + C_{1\delta})\,
+\Sigma_\times\, P(k_1)P(k_2)$: twice the coefficient of
+Eq.~\eqref{eq:bdde}, because the mixed structure collapses onto
+$\Sigma_\times$ where its E counterpart collapses onto
+$\tfrac12\Sigma_+$.
 Both vanish at the equilateral point, where
 $\Sigma_\times = 2\cdot(-\tfrac12)(\pm\tfrac{\sqrt3}{2})$ sums to
 zero -- the mirror symmetry of the equilateral triangle leaves no
@@ -4136,14 +4145,14 @@ With density on leg 1 and E modes on legs 2 and 3
 \begin{split}
   B_{\delta EE}(\bk_1,\bk_2,\bk_3)
   \;=\;& C_1^2\, B^{\rm tree}_{\delta}(\bk_1,\bk_2,\bk_3) \\
-  &+ \tfrac{1}{3}\,C_1 C_2\;
+  &+ \tfrac{4}{3}\,C_1 C_2\;
     U(\bk_1,\bk_2,\bk_3)\, P_{\rm L}(k_1) P_{\rm L}(k_2) \\
-  &+ C_1 C_{1\delta}\;
+  &+ 4\,C_1 C_{1\delta}\;
     U(\bk_1,\bk_2,\bk_3)\, P_{\rm L}(k_1) P_{\rm L}(k_2) \\
-  &+ C_1 C_2 \left(V(\bk_1,\bk_2,\bk_3)
-    - \tfrac{2}{3} W(\bk_1,\bk_2,\bk_3)\right)
+  &+ 4\,C_1 C_2 \left(V(\bk_1,\bk_2,\bk_3)
+    + \tfrac{2}{3} W(\bk_1,\bk_2,\bk_3)\right)
     P_{\rm L}(k_1) P_{\rm L}(k_3) \\
-  &+ C_1 C_{1\delta}\;
+  &- 4\,C_1 C_{1\delta}\;
     W(\bk_1,\bk_2,\bk_3)\, P_{\rm L}(k_1) P_{\rm L}(k_3) .
 \end{split}
   \label{eq:bdee}
@@ -4154,8 +4163,12 @@ lines place the quadratic kernel (torque, then density weighting) on
 one shape leg with the power spectra of legs 1 and 2; the last two
 lines place it on the other shape leg, which changes the power
 spectra to legs 1 and 3 and the geometry from $U$ to $V$ and $W$.
-The $-\tfrac23 W$ accompanying $V$ is the torque's single-leg piece,
-the same $-\tfrac23 C_2$ as in Eq.~\eqref{eq:dictionary}.
+The $\tfrac23 W$ accompanying $V$ is the torque's single-leg piece:
+$W$ enters the density-weighting line with weight $-4C_{1\delta}$,
+and the single-leg slot of Eq.~\eqref{eq:dictionary} replaces
+$C_{1\delta}$ by $C_{1\delta} - \tfrac23 C_2$.  On every closed
+triangle $U = \tfrac14\Sigma_+$, so the two $U$ lines are $C_1$
+times the residual of Eq.~\eqref{eq:bdde}.
 
 \paragraph{The three auxiliary functions.}
 \begin{equation}
@@ -4201,19 +4214,19 @@ With E modes on all three legs~\cite{GomesTATT},
 \begin{split}
   B_{EEE}(\bk_1,\bk_2,\bk_3)
   \;=\;& C_1^3\, B^{\rm tree}_{\delta}(\bk_1,\bk_2,\bk_3) \\
-  &+ \tfrac{1}{6}\,C_1^2 C_2\; U(\bk_1,\bk_2,\bk_3)\,
+  &+ \tfrac{4}{3}\,C_1^2 C_2\; U(\bk_1,\bk_2,\bk_3)\,
     P_{\rm L}(k_1) P_{\rm L}(k_2) \\
-  &+ \tfrac{1}{2}\,C_1^2 C_{1\delta}\; U(\bk_1,\bk_2,\bk_3)\,
+  &+ 4\,C_1^2 C_{1\delta}\; U(\bk_1,\bk_2,\bk_3)\,
     P_{\rm L}(k_1) P_{\rm L}(k_2) \\
-  &+ C_1^2 C_2 \left(T(\bk_1,\bk_2,\bk_3)
+  &+ 8\,C_1^2 C_2 \left(T(\bk_1,\bk_2,\bk_3)
     + \tfrac{1}{3} W(\bk_1,\bk_2,\bk_3)\right)
     P_{\rm L}(k_1) P_{\rm L}(k_3) \\
-  &- \tfrac{1}{2}\,C_1^2 C_{1\delta}\; W(\bk_1,\bk_2,\bk_3)\,
+  &- 4\,C_1^2 C_{1\delta}\; W(\bk_1,\bk_2,\bk_3)\,
     P_{\rm L}(k_1) P_{\rm L}(k_3) \\
-  &+ C_1^2 C_2 \left(T(\bk_2,\bk_1,\bk_3)
-    + \tfrac{1}{3} W(\bk_1,\bk_2,\bk_3)\right)
+  &+ 8\,C_1^2 C_2 \left(T(\bk_2,\bk_1,\bk_3)
+    + \tfrac{1}{3} W(\bk_2,\bk_1,\bk_3)\right)
     P_{\rm L}(k_2) P_{\rm L}(k_3) \\
-  &- \tfrac{1}{2}\,C_1^2 C_{1\delta}\; W(\bk_2,\bk_1,\bk_3)\,
+  &- 4\,C_1^2 C_{1\delta}\; W(\bk_2,\bk_1,\bk_3)\,
     P_{\rm L}(k_2) P_{\rm L}(k_3) ,
 \end{split}
   \label{eq:beee}
@@ -4358,8 +4371,8 @@ the sum checked against the ordinary total.
 The split follows the coefficient structure of
 Eq.~\eqref{eq:dictionary}.  One subtlety is inherited from the slot
 assignment: a torque-only selection must keep both the $C_2$ mixed
-slot and the $-\tfrac{2}{3}C_2$ piece of the single-leg slot, while
-a density-weighting selection keeps only $C_{1\delta}$
+slot and the $-\tfrac{4}{3}C_2$ piece of the single-leg slot, while
+a density-weighting selection keeps only $2C_{1\delta}$
 (\texttt{cosmolike\us core/cosmolike/3pcf/README.md}).  Splitting by
 slots instead of operators would assign part of the torque to the
 wrong curve.
@@ -4371,12 +4384,12 @@ alignment terms are largest; the companion notebook computes it
 through the project likelihood (its Section~7) and prints the
 extreme values quoted here.
 
-At this point the linear alignment adds between $+8.5$ and $+10.9$
+At this point the linear alignment adds between $+8.6$ and $+10.9$
 percent to the gravity-only rows of the lowest-redshift triplet (the
 fiducial $A_1 = -0.33$ raises the signal, because the alignment
 coefficient of Eq.~\eqref{eq:fia} carries a minus sign).  The
-density-weighting term reaches $0.12$ percent of the gravity term at
-its largest, and the tidal-torquing term $0.70$ percent, both at
+density-weighting term reaches $0.23$ percent of the gravity term at
+its largest, and the tidal-torquing term $1.32$ percent, both at
 $R = 14$ arcmin, and both change sign at the largest radius.  The
 notebook also checks that the $5 \times 8$ pieces add back to the
 ordinary prediction to machine precision.
@@ -4389,7 +4402,8 @@ ordinary prediction to machine precision.
     lowest-redshift source triplet: each curve is one physical
     operator's contribution, summed over its galaxy placements and
     divided by the gravity-only term, against the filter radius.
-    The velocity-shear amplitude is zero, as in the likelihood.
+    The velocity-shear amplitude is zero, as in the numbered
+    examples.
     Computed by the companion notebook
     (plots/map3\us operators).}
   \label{fig:operators}
@@ -4434,8 +4448,10 @@ Eqs.~\eqref{eq:bdde} and~\eqref{eq:bdee} make that plausible: the
 residual terms carry explicit shape factors ($\Sigma_+$, $U$, $V$,
 $W$, $T$) that the NLA kernel replacement does not have.
 
-Second, the source study reports differences around ten percent between
-NLA and TATT aperture predictions for the parameter choices it examines.
+Second, the source study reports differences of around five percent of
+the total aperture moment between NLA and TATT predictions for
+$A_1 = 1$, $A_2 = -1$, $b_{\rm TA} = 1$, and of around three percent for
+the DES-like point of its residual figure.
 This is a comparison of complete models at specified points, not a
 universal fractional size for each quadratic operator. The smaller
 operator contributions quoted above belong to this note's particular
@@ -4478,48 +4494,44 @@ response, degenerate with nothing else in the model.
 \paragraph{Its bispectrum term.}
 Being quadratic, the velocity shear enters exactly like the other
 quadratic operators: one more additive piece of the second-order
-kernel, hence one more tree-level term in each bispectrum.  The
-printed density--density--E contribution of the source
-paper~\cite{GomesTATT} is
+kernel, hence one more tree-level term in each bispectrum.  In the
+catalogue of Eq.~\eqref{eq:dictionary} it has its own coefficient,
+$c^g_{2,1} = -\tfrac45 C_t$, with $c^g_{2,1} + c^g_{2,2} = 2C_2$
+unchanged.  The density--density--E contribution of the source
+paper (its Eq.~62) is~\cite{GomesTATT}
 \begin{equation}
-\begin{split}
   B^{\rm VS}_{\delta\delta E}(\bk_1,\bk_2,\bk_3)
-  \;=\; -\,C_t\, P_{\rm L}(k_1) P_{\rm L}(k_2)
-  \Bigl[\;
-  &\tfrac{2}{7}\bigl(1 - \hat\bk_1\!\cdot\!\hat\bk_2\bigr)^2
-  + \tfrac{1}{10}\,\Sigma_+ \\
-  +\;&\tfrac{1}{5}\,
-  \bigl(\hat\bk_1\!\cdot\!\hat\bk_2\bigr)
-  \bigl(\hat k_{1x}\hat k_{2x} - \hat k_{1y}\hat k_{2y}\bigr)
-  \;\Bigr] ,
-\end{split}
+  \;=\; -\,\frac{4}{7}\, C_t\,
+  \Bigl[1 - \bigl(\hat\bk_1\!\cdot\!\hat\bk_2\bigr)^2\Bigr]\,
+  P_{\rm L}(k_1)\, P_{\rm L}(k_2) ,
   \label{eq:bvsdde}
 \end{equation}
-with the same aligned-stretch sum $\Sigma_+$ as
-Eq.~\eqref{eq:projden}; the two- and three-shape-leg terms involve
-two further auxiliary shape functions in the pattern of
-Section~\ref{sec:bdeetrans}.
+a pure function of the opening angle of the input pair: the term
+vanishes for parallel wavevectors and has no dependence on the
+stretch sums $\Sigma_+$ and $\mathcal{A}$.  With two or three shape
+legs the same expression repeats on each pair of power spectra that
+can carry the second-order kernel, with one factor of $C_1$ per
+further shape leg (the source paper's Eqs.~63 and~64).
 
-\paragraph{A recorded convention difference.}
-The project implements the velocity-shear vertex that the upstream
-code evaluates; in the equilateral configuration it gives
+\paragraph{The equilateral value.}
+The project code implements this vertex: its coefficient routine
+sets \texttt{velocity} $= -4C_t/5$, and the vertex multiplies it by
+$\tfrac57[1 - (\hat\bk_1\!\cdot\!\hat\bk_2)^2]$.  In the equilateral
+configuration $\hat\bk_1\!\cdot\!\hat\bk_2 = -\tfrac12$, so
 \begin{equation}
   B^{\rm VS}_{\delta\delta E}\Bigr|_{\rm equilateral}
-  \;=\; -\,\frac{3\, C_t}{14}\, P^2
-  \;\approx\; -\,0.214\; C_t\, P^2 .
+  \;=\; -\,\frac{3\, C_t}{7}\, P^2
+  \;\approx\; -\,0.429\; C_t\, P^2 ,
   \label{eq:vscode}
 \end{equation}
-The corresponding printed equations of the source
-paper~\cite{GomesTATT} evaluate, at the same configuration, to
-$-\tfrac{31}{70}\, C_t P^2 \approx -0.443\, C_t P^2$ (the notebook
-performs both evaluations, its Section~8).  The convention
-difference between manuscript and code is recorded as unresolved in
-the core README, so the velocity-shear curves must not be read as an
-independently validated reproduction.
+which the notebook evaluates (its Section~8); the project's unit
+tests compare the code with Eq.~\eqref{eq:bvsdde} on scalene
+triangles.
 
-The likelihood itself always runs with $C_t = 0$; the diagnostic
-wrapper accepts a nonzero value for studies, with $C_t$ expressed in
-units of the linear coefficient $C_1$.
+The amplitude is the yaml parameter \texttt{DES\us CT\us 1}, with
+$C_t = \texttt{DES\us CT\us 1}\times C_1$.  The numbered examples
+fix it at zero, where no velocity-shear term is computed; a nonzero
+value adds the term to the aperture rows and to $\xi_\pm$ alike.
 
 \subsection{B modes and the finite grid}
 \label{sec:iabmodes}
@@ -4544,16 +4556,16 @@ README records this as an open control.
     quadratic operators that create tree-level bispectrum terms via
     Wick's rule.
   \item The second-order shape kernel has three tensor structures;
-    projecting them with $E = \tfrac12(T_{xx} - T_{yy})$ at
+    projecting them with $E = T_{xx} - T_{yy}$ at
     $\hat\bk \parallel \hat x$, and using the closure identity
     $\mathcal{A} = \Sigma_+/2$, yields
-    $B_{\delta\delta E} = C_1 B^{\rm tree} + (\tfrac{C_2}{6} +
-    \tfrac{C_{1\delta}}{2})\,\Sigma_+ P P$, with the equilateral
-    value $-(C_2/6 + C_{1\delta}/2)P^2$ pinned by unit tests.
+    $B_{\delta\delta E} = C_1 B^{\rm tree} + (\tfrac{C_2}{3} +
+    C_{1\delta})\,\Sigma_+ P P$, with the equilateral
+    value $-(C_2/3 + C_{1\delta})P^2$ pinned by unit tests.
   \item A B leg needs a second-order kernel, and each tree term has
     only one: at most one B leg, with
-    $B_{\delta\delta B} \propto (C_2 + 3C_{1\delta})
-    \Sigma_\times$, unused by the E-only likelihood mean.
+    $B_{\delta\delta B} = 2(\tfrac13 C_2 + C_{1\delta})
+    \Sigma_\times P P$, unused by the E-only likelihood mean.
   \item With more shape legs the same terms repeat with extra
     factors of $C_1$ and the shape functions $U$, $V$, $W$, $T$;
     permuting legs means rotating the triangle back onto the $x$
@@ -4561,7 +4573,7 @@ README records this as an open control.
   \item The code projects each placement with lensing or source
     kernels per leg, splits the result into five operators times
     eight placements, and checks closure against the total; at the
-    TATT point the residual operators stay below one percent of
+    TATT point the residual operators stay below $1.4$ percent of
     gravity while the linear alignment reaches ten percent.
 \end{itemize}
 
@@ -4592,7 +4604,7 @@ leg itself.
 At the TATT point, $b_{\rm TA} = 0.91$ makes
 $C_{1\delta} = 0.91\, C_1$ comparable to the linear coefficient
 itself -- yet the density-weighting operator contributes only about
-a tenth of a percent of the gravity term
+two tenths of a percent of the gravity term
 (Section~\ref{sec:operatorsplit}), while the linear alignment
 contributes ten percent.  The resolution is that the two operators
 enter at different orders of the signal.  The linear alignment

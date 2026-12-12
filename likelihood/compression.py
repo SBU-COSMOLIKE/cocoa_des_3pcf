@@ -55,6 +55,52 @@ from scipy.linalg import solve_triangular
 from cosmolike_notebook_utils.fisher import hartlap_factor, symmetric_matrix
 
 
+def labels_match(
+    first,  # row labels, e.g. the input labels stored with a compression
+    second,  # row labels to compare with them, in the same order
+):
+    """Tell whether two label arrays name the same rows in the same order.
+
+    A survey label is "kind:bins:angles" with every angle written by
+    float.hex() (survey_rows of likelihood/survey.py). The xi bin edges
+    come from np.geomspace, whose last bits depend on the math library of
+    the machine, so the same .dataset keys give labels that differ in the
+    last hexadecimal digits from one machine to another. A compression
+    trained on one machine must load on another: the text fields of two
+    labels must be equal, and an angle may differ by 1e-12 of its value,
+    which is far below the width of any bin.
+
+    Arguments:
+      first = [nrow] text labels.
+      second = [nrow] text labels to compare with them.
+
+    Returns:
+      True when every pair of labels names the same row, else False.
+    """
+    first = np.asarray(first, dtype=str)
+    second = np.asarray(second, dtype=str)
+    if first.shape != second.shape:
+        return False
+    for one, two in zip(first.ravel(), second.ravel()):
+        if one == two:
+            continue
+        left = one.split(":")
+        right = two.split(":")
+        if len(left) != len(right):
+            return False
+        for field, other in zip(left, right):
+            if field == other:
+                continue
+            # Only two float.hex() angles may differ, and only in their
+            # last bits; a different kind or source bin is another row.
+            if not (field.startswith("0x") and other.startswith("0x")):
+                return False
+            angle = float.fromhex(field)
+            if not 1.0e-12 * abs(angle) >= abs(angle - float.fromhex(other)):
+                return False
+    return True
+
+
 class CompressedRows:
     """Labels the compressed modes of a data vector.
 
@@ -198,9 +244,12 @@ class LinearCompression:
 
         Raises:
           ValueError when the labels differ from the stored input labels in
-          content or order.
+          content or order (labels_match states what counts as equal).
         """
-        if not np.array_equal(np.asarray(labels, dtype=str), self.input_labels):
+        if not labels_match(
+            first=self.input_labels,
+            second=labels,
+        ):
             raise ValueError("Compression input labels differ; select the training rows.")
 
     def apply(self, values):

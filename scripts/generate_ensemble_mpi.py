@@ -50,9 +50,9 @@ power.
 Independent pixel noise is rescaled to preserve its angular power. Use a
 separate output folder for each resolution.
 
-The project README (section "Generating and measuring the covariance
-maps") gives the Slurm commands; scripts/EXAMPLE_GPTG_GENERATE_UOFA.sbatch
-is the submission file.
+notes/covariance_from_simulations/MAPS_README.md (section "Running map
+generation") gives the Slurm commands;
+scripts/EXAMPLE_GPTG_GENERATE_UOFA.sbatch is the submission file.
 """
 import os
 # One thread in every BLAS library: parallelism belongs to the MPI ranks

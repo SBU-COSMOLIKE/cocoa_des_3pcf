@@ -139,7 +139,8 @@ post:
     likelihood:
       des_3pcf.joint_shear:
         # every option not listed here takes the value of likelihood/joint_shear.yaml (see its comments)
-        {}
+        # data_file: the .dataset file naming the data vector, covariance, n(z) files and mask
+        data_file: des_y3_joint3_sim.dataset
     params:
       tau:
         value: 0.0697186

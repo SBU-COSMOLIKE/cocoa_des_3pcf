@@ -12,13 +12,14 @@
     1. [Slurm submission file](#hpc_slurm)
 7. [Rerunning the published DES Y3 analysis](#published_rerun)
 8. [Baryonic feedback](#feedback)
-9. [Running Fisher](#fisher)
-10. [Unit tests](#unit_tests)
-11. [Computing covariances](#computing_covariances)
-12. [Generating and measuring the covariance maps](#covariance_maps)
-13. [Exploring notebooks](#notebooks)
-14. [Acknowledgements](#acknowledgements)
-15. [Appendix](#appendix)
+9. [Intrinsic alignments: NLA, TATT and velocity shear](#intrinsic_alignments)
+10. [Running Fisher](#fisher)
+11. [Unit tests](#unit_tests)
+12. [Computing covariances](#computing_covariances)
+13. [Generating and measuring the covariance maps](#covariance_maps)
+14. [Exploring notebooks](#notebooks)
+15. [Acknowledgements](#acknowledgements)
+16. [Appendix](#appendix)
     1. [FAQ: Where are the input and output files?](#files)
     2. [FAQ: What do "fixed Gaussian" and "Percival" mean?](#percival)
     3. [FAQ: What does optional compression change?](#compression)
@@ -254,7 +255,10 @@ Each YAML writes to its own `chains/` prefix.
 **Step :two:**: Choose one of the four operations below. Each labelled
 command is one alternative; copy only the chosen block.
 
-- **Check the fiducial without sampling**:
+- **Check the pipeline without sampling** (one seeded draw from the
+  reference distributions of the MCMC YAML, not the fiducial; add
+  `--fiducial ./projects/des_3pcf/EXAMPLE_EVALUATE3.yaml` to evaluate the
+  fiducial point of the case):
 
       python ./projects/des_3pcf/mcmc/EXAMPLE_EMUL2_NAUTILUS3.py --check
 
@@ -509,8 +513,8 @@ response alone does not determine the bispectrum response.
 **Step :one:**: in [EXAMPLE_EVALUATE3.yaml](EXAMPLE_EVALUATE3.yaml),
 uncomment the `bacco_bispectrum` theory block.
 
-**Step :two:**: uncomment `external_baryon_response: true` in the
-likelihood block and the five commented `*_baccoemu` parameters.
+**Step :two:**: set `external_baryon_response: true` in the likelihood
+block and uncomment the five `*_baccoemu` parameters.
 
 > [!Warning]
 > The supplied fiducial point is inside the emulator's trained domain;
@@ -542,6 +546,151 @@ BACCO response on the joint mean, and
 [EXAMPLE_FEEDBACK_SCENARIOS.ipynb](EXAMPLE_FEEDBACK_SCENARIOS.ipynb)
 compares the installed power-only scenarios of
 [configs/feedback_scenarios.yaml](configs/feedback_scenarios.yaml).
+
+# Intrinsic alignments: NLA, TATT and velocity shear <a name="intrinsic_alignments"></a>
+
+The $`\xi_\pm`$ rows and the Map3 rows read their alignment model from the
+same `DES_` parameters, so a change of model is a change of the `params`
+block of the YAML (and, in the Percival cases 1, 5 and 6, of
+`parameter_count` in the `.dataset`, which must equal the number of
+sampled parameters; [Percival FAQ](#percival)):
+
+| Model | Parameter block | Where |
+|---|---|---|
+| NLA | `DES_A1_1`, `DES_A1_2` sampled (amplitude $`a_1`$ and redshift slope $`\eta_1`$ of the tidal alignment); `DES_A2_1`, `DES_A2_2`, `DES_BTA_1` and `DES_CT_1` fixed to 0 | cases 1, 2, 3 and 6 |
+| TATT | also samples `DES_A2_1`, `DES_A2_2` (tidal torquing, $`a_2`$ and $`\eta_2`$) and `DES_BTA_1` (density weighting, $`b_{\rm TA}`$); `DES_CT_1` fixed to 0 | cases 4 and 5 |
+| TATT + velocity shear | also samples `DES_CT_1` | the commented `DES_CT_1` block of every numbered YAML |
+
+The native calculation is always the TATT one; NLA is TATT with the
+quadratic amplitudes at zero.
+
+The velocity shear is the remaining second-order operator of the
+expansion,
+
+```math
+t_{ij}=\left(\frac{\partial_i\partial_j}{\nabla^2}-\frac{\delta_{ij}}{3}\right)(\theta-\delta),
+\qquad C_t(z)=\texttt{DES\_CT\_1}\times C_1(z),
+```
+
+with $`\theta`$ the velocity divergence normalized to $`\delta`$ at
+linear order ([TATT/velocity-shear paper](https://arxiv.org/abs/2601.09133)).
+It vanishes at linear order. The Map3 rows receive its tree-level vertex
+and the $`\xi_\pm`$ rows its one-loop terms (density-shape and E-mode
+shape-shape; it has no B mode), both from the one value of `DES_CT_1`.
+With `DES_CT_1: 0.0` no velocity-shear term is computed and both
+statistics are the TATT ones.
+
+**Step :one:**: in `EXAMPLE_EVALUATE<n>.yaml` and in
+`mcmc/EXAMPLE_EMUL2_MCMC<n>.yaml`, replace the line `DES_CT_1: 0.0` with
+the commented prior block below it. The Nautilus, minimizer and profile
+launchers read the MCMC YAML, so they follow.
+
+**Step :two:**: in `EXAMPLE_EVALUATE<n>.yaml`, uncomment the `DES_CT_1`
+line of `sampler.evaluate.override`; it is the fiducial value.
+
+**Step :three:** (cases 1, 5 and 6): raise `parameter_count` in
+`data/des_y3_joint<n>.dataset` by one, to 16, 19 and 18; it counts the
+sampled parameters ([Percival FAQ](#percival)).
+
+**Step :four:** (Fisher): add `"DES_CT_1"` with an absolute step to the
+notebook's `steps` dictionary ([running Fisher](#fisher)). The fiducial is
+0, so the step cannot be a fraction of it.
+
+> [!Warning]
+> The flat prior of the commented block, from -10 to 10, is a starting
+> choice and not a published one; set it before a production run.
+> $`C_t`$ is in units of $`C_1`$, so every velocity-shear term carries
+> $`a_1`$: where the posterior allows $`a_1 = 0`$ the data do not bound
+> `DES_CT_1` and its prior does. In the TATT case the forecast of the
+> [validation record](tests/VALIDATION.md#velocity_shear) finds
+> `DES_CT_1` strongly degenerate with `DES_BTA_1` and `DES_A2_1`.
+
+**One convention for both statistics.** The sampled amplitudes are those
+of [Blazek et al. 2019](https://arxiv.org/abs/1708.09247) and of the
+[TATT/velocity-shear paper](https://arxiv.org/abs/2601.09133): the
+intrinsic shape is
+
+```math
+\gamma^I_{ij}=C_1s_{ij}+C_{1\delta}\,\delta s_{ij}
++C_2\left(s_{ik}s_{kj}-\tfrac13\delta_{ij}s^2\right)+C_t\,t_{ij},
+```
+
+with $`C_1=-a_1[(1+z)/1.62]^{\eta_1}\,0.01389\,\Omega_m/D(z)`$,
+$`C_2=5a_2[(1+z)/1.62]^{\eta_2}\,0.01389\,\Omega_m/D(z)^2`$,
+$`C_{1\delta}=b_{\rm TA}C_1`$ and $`C_t=\texttt{DES\_CT\_1}\times C_1`$.
+The two-point core and the velocity-shear spectra use these
+coefficients directly. The Map3 model builds its vertices from the
+same coefficients with the paper's weights: $`2C_1`$, $`2C_2`$ and
+$`2C_{1\delta}-\tfrac43C_2`$ (its Eq. 49), and $`-\tfrac45C_t`$ for the
+velocity shear (above its Eq. 62). They are set in `ia_coefficients` of
+the core's `cosmolike/3pcf/physics_3pcf.c`, and the likelihood passes
+the sampled amplitudes to both calculations unchanged. For the
+density-density-E bispectrum this gives
+$`C_{1\delta}\Sigma_+P_{\rm L}P_{\rm L}`$ for the density weighting,
+$`\tfrac13C_2\Sigma_+P_{\rm L}P_{\rm L}`$ for the tidal torquing and
+$`-\tfrac47C_t\sin^2\!\vartheta\,P_{\rm L}P_{\rm L}`$ for the velocity
+shear, the paper's Eqs. 51 and 62 ($`\vartheta`$ is the angle between
+the two density wavevectors and
+$`\Sigma_+=\hat k_{1x}^2-\hat k_{1y}^2+\hat k_{2x}^2-\hat k_{2y}^2`$
+with the third wavevector along $`x`$; Eq. 51 writes the tidal-torquing
+factor as
+$`(\hat k_1\cdot\hat k_2)(\hat k_{1x}\hat k_{2x}-\hat k_{1y}\hat k_{2y})-\Sigma_+/6`$,
+which equals $`\Sigma_+/3`$).
+[test_ia_convention.py](tests/test_ia_convention.py) compares the Map3
+model's bispectra, at the likelihood's record, with the paper's Eqs. 51,
+52, 56 and 62 to 64, and the
+[validation record](tests/VALIDATION.md#ia_convention) holds the
+comparison with the paper's figures.
+
+> [!Warning]
+> The Map3 rows need a cosmolike core whose `ia_coefficients` builds the
+> weights above, for the total and for the operator diagnostics: branch
+> `lowrank_fftlog` from commit `ace4f57`. An older core builds $`C_2`$,
+> $`C_{1\delta}-\tfrac23C_2`$ and $`-\tfrac25C_t`$ and gives every
+> second-order Map3 term at half its size, with no error message;
+> `test_ia_convention.py` fails there.
+
+Five limits of the current implementation:
+
+- A compression keeps the information of the parameters it was trained
+  for. Before sampling `DES_CT_1` in case 5, retrain its pilot
+  compression with `DES_CT_1` in the `steps` dictionary of
+  [EXAMPLE_COMPRESSION.ipynb](EXAMPLE_COMPRESSION.ipynb)
+  ([compression FAQ](#compression)); the published compression of
+  cases 1 and 6 was built without it.
+- The Map3 rows of the shipped likelihood use the side bins of the DES
+  Y3 measurement (`sas_theta_min_arcmin: 0.5`,
+  `sas_theta_max_arcmin: 80.0`, `sas_ntheta: 20`,
+  `sas_theta_lower_cut_arcmin: 8.0`). The paper's figures integrate
+  the three-point function from 0.5 to 200 arcmin in 25 bins. The
+  second-order alignment terms depend on that range, so a comparison
+  with the paper's figures needs the paper's bins; the
+  [validation record](tests/VALIDATION.md#ia_convention) gives the
+  sizes with both choices.
+- Some stored results predate the vertex weights above and the
+  HMCode-2020 choice of the numbered examples; they change on a rerun,
+  the joint numbers at a TATT point most. They are the forecast numbers
+  of the [baryonic-feedback note](notes/baryonic_feedback/baryonic_feedback.pdf)
+  with the stored outputs of its notebook, and the stored outputs of
+  `EXAMPLE_FISHER_ACCURACY.ipynb` and `EXAMPLE_COMPRESSION.ipynb`. The
+  [aperture-mass note](notes/aperture_mass_statistic/aperture_mass_statistic.pdf),
+  the [intrinsic-alignment note](notes/intrinsic_alignments/intrinsic_alignments.pdf)
+  and their notebooks use the current weights.
+- The one-loop spectra are built from the gravity-only linear power at
+  $`z=0`$ and scaled with $`D^4`$, as the TATT spectra of the two-point
+  core are; they receive no baryonic response. The projection assumes a
+  flat universe, as the core's shear integrals do.
+- The analytic covariance models gravitational lensing only
+  ([covariance guide](covariance/README.md)), so it has no velocity-shear
+  term; `EXAMPLE_EVALUATE_COVARIANCE.yaml` keeps `DES_CT_1: 0.0`.
+
+The node counts of the one-loop integrals are the `velocity_shear_nk`,
+`velocity_shear_nq` and `velocity_shear_nmu` keys of
+[joint_shear.yaml](likelihood/joint_shear.yaml), and the line-of-sight
+rule is the `integration_accuracy` one of the other shear terms. The
+[validation record](tests/VALIDATION.md#velocity_shear) holds the
+measured agreement with FAST-PT and with an independent projection, the
+convergence of these settings, the run time and a Fisher forecast.
 
 # Running Fisher <a name="fisher"></a>
 
@@ -737,7 +886,7 @@ is biased high (the Hartlap correction), and the noise also scatters the
 inferred parameters (the Dodelson-Schneider effect). Both are defined in
 the [covariance-factors FAQ](#covariance_factors).
 
-**Percival** (cases 1 and 5) is the likelihood of
+**Percival** (cases 1, 5 and 6) is the likelihood of
 [Percival et al. 2022](https://arxiv.org/abs/2108.10402), which the
 published DES Y3 analysis used. It replaces the Gaussian by a
 t-distribution that accounts for the finite number of simulations:

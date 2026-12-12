@@ -384,7 +384,9 @@ def survey_rows(
                         np.sqrt(low * high),
                     ))
                     # float.hex() writes the edge exactly (no decimal
-                    # rounding), so a label equality test is exact.
+                    # rounding). The last bits of an edge differ between
+                    # machines, so compare labels with labels_match of
+                    # likelihood/compression.py, not with ==.
                     labels.append(f"{kind}:{pair[0]}:{pair[1]}:{low.hex()}:{high.hex()}")
     # The same construct for the source triplets: every unordered triple
     # i <= j <= k, each once. With equal radii on the three legs, Map3 is
