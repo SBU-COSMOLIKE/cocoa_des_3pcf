@@ -1,0 +1,333 @@
+#!/bin/bash
+# Run the DES 3PCF data-vector checks from the Cocoa/ directory after
+# source start_cocoa.sh and the thread exports in tests/data_vector/README.md:
+#   source projects/des_3pcf/tests/data_vector/run_end_to_end.sh
+#   source projects/des_3pcf/tests/data_vector/run_end_to_end.sh --case 5
+#   source projects/des_3pcf/tests/data_vector/run_end_to_end.sh --resume DIR
+#
+# Each case uses one output folder. draw saves its points there; scan and
+# nmodels read those same points. Case 5 needs external compression chains
+# and is therefore selected explicitly. --with-fisher adds the separate
+# w0wa FoM ladder after the data-vector checks. --with-regression adds the
+# existing physical data-vector pytest sector, excluding the optional E5.
+
+if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
+  printf '%s\n' 'SOURCE this script from Cocoa/; do not run it with bash.' >&2
+  exit 1
+fi
+
+# A subshell keeps every variable and helper below out of the caller's
+# environment, including on an early return after a failed step.
+(
+if [ -z "${ROOTDIR:-}" ]; then
+  source start_cocoa.sh || return 1
+fi
+( source "${ROOTDIR:?}/installation_scripts/flags_check.sh" ) || return 1
+
+unset_env_vars () {
+  unset -v PROJECT_DIR CORE_DIR TESTS_DIR DATA_VECTOR_DIR SCRIPT PYTHON MPIRUN
+  unset -v RESUME CASES CASE CASE_REQUESTED WITH_FISHER WITH_REGRESSION RUN_NAME
+  unset -v OUTPUT_ROOT RUN_DIR
+  unset -v PROGRESS SUMMARY SAVED_CASES RANKS THREADS ITEM START STATUS
+  unset -v STEP_NAME LOG END_STATUS LAUNCHER CHECKED PASSED FAILED
+  unset -v PROJECT_COMMIT CORE_COMMIT
+}
+
+unset_env_funcs () {
+  unset -f error step_done run_step display_run_path
+  unset -f unset_env_vars unset_env_funcs
+}
+
+unset_all () {
+  local RESULT="${1:-0}"
+  unset_env_vars
+  unset_env_funcs
+  unset -f unset_all
+  return "${RESULT}"
+}
+
+error () {
+  fail_script_msg "$(basename "${BASH_SOURCE[0]}")" "${1}"
+  unset_all 1
+}
+
+display_run_path () {
+  case "${1:?}" in
+    "${ROOTDIR%/}/"*)
+      printf '${ROOTDIR}/%s' "${1#"${ROOTDIR%/}/"}" ;;
+    *) printf '%s' "${1}" ;;
+  esac
+}
+
+# The last progress line for a step is its state. A stopped step leaves 0;
+# a finished step leaves 1. For example, "case1_draw 0" followed by
+# "case1_draw 1" makes --resume skip that draw.
+step_done () {
+  local NAME STATE LAST
+  LAST=0
+  while IFS=' ' read -r NAME STATE; do
+    if [ "${NAME}" = "${1:?}" ]; then
+      LAST="${STATE}"
+    fi
+  done < "${PROGRESS:?}"
+  [ "${LAST}" = 1 ]
+}
+
+# Save the complete output of each command while printing one short status.
+# A failed step remains at 0 in progress.txt, so --resume retries it.
+run_step () {
+  local NAME="${1:?}"
+  local LOG="${RUN_DIR:?}/logs/${1:?}.log"
+  local START STATUS STEP_SECONDS LINE
+  local -a RESULTS
+  shift
+  if step_done "${NAME}"; then
+    printf 'SKIP %s (finished)\n' "${NAME}"
+    return 0
+  fi
+  printf 'RUN  %s\n' "${NAME}"
+  printf '%s 0\n' "${NAME}" >> "${PROGRESS:?}" || return 1
+  {
+    printf 'Command:'
+    printf ' %q' "$@"
+    printf '\n'
+  } > "${LOG:?}" || return 1
+  START="$(date +%s)"
+  # The first command is the test. For example, 1 0 0 means the test
+  # failed while tee saved its output and the screen filter succeeded.
+  if (
+    export OMP_NUM_THREADS="${THREADS:?}"
+    export OMP_THREAD_LIMIT="${THREADS:?}"
+    export OMP_DYNAMIC=FALSE
+    export COCOA_TEST_OMP_THREADS="${THREADS:?}"
+    export OPENBLAS_NUM_THREADS=1
+    export OPENBLAS_DEFAULT_NUM_THREADS=1
+    export MKL_NUM_THREADS=1
+    export VECLIB_MAXIMUM_THREADS=1
+    export NUMEXPR_NUM_THREADS=1
+    export COBAYA_NOMPI=1
+    export PYTHONDONTWRITEBYTECODE=1
+    "$@"
+  ) 2>&1 | tee -a "${LOG:?}" | while IFS= read -r LINE; do
+    case "${LINE}" in
+      *Progress*|*progress*|*checked*|*passed*|*failed*|*FAIL*|*Error*|*ERROR*|*Traceback*)
+        printf '%s\n' "${LINE}" ;;
+    esac
+  done; then
+    RESULTS=("${PIPESTATUS[@]}")
+  else
+    RESULTS=("${PIPESTATUS[@]}")
+  fi
+  STATUS="${RESULTS[0]}"
+  if [ "${RESULTS[1]}" != 0 ] || [ "${RESULTS[2]}" != 0 ]; then
+    STATUS=1
+  fi
+  STEP_SECONDS=$(($(date +%s) - START))
+  printf '%s\t%s\t%s\n' "${NAME}" "${STATUS}" "${STEP_SECONDS}" \
+    >> "${SUMMARY:?}" || return 1
+  CHECKED=$((CHECKED + 1))
+  if [ "${STATUS}" = 0 ]; then
+    printf '%s 1\n' "${NAME}" >> "${PROGRESS:?}" || return 1
+    PASSED=$((PASSED + 1))
+    printf 'DONE %s (%s s)\n' "${NAME}" "${STEP_SECONDS}"
+  else
+    FAILED=$((FAILED + 1))
+    printf 'FAIL %s (%s s); log: %s\n' "${NAME}" "${STEP_SECONDS}" \
+      "$(display_run_path "${LOG}")" >&2
+    tail -n 8 "${LOG:?}" >&2
+  fi
+  printf 'PROGRESS: %s checked, %s passed, %s failed\n' \
+    "${CHECKED}" "${PASSED}" "${FAILED}"
+  return "${STATUS}"
+}
+
+RESUME=""
+CASES='1 2 3 4 6'
+CASE_REQUESTED=0
+WITH_FISHER=0
+WITH_REGRESSION=0
+while [ "${#}" -gt 0 ]; do
+  case "${1}" in
+    --case)
+      if [ -z "${2:-}" ]; then
+        error '--case needs a number from 1 to 6'; return 1
+      fi
+      case "${2}" in
+        1|2|3|4|5|6) CASES="${2}"; CASE_REQUESTED=1 ;;
+        *) error '--case needs a number from 1 to 6'; return 1 ;;
+      esac
+      shift 2
+      ;;
+    --resume)
+      if [ -z "${2:-}" ]; then error '--resume needs a run folder'; return 1; fi
+      RESUME="${2}"
+      shift 2
+      ;;
+    --with-fisher)
+      WITH_FISHER=1
+      shift
+      ;;
+    --with-regression)
+      WITH_REGRESSION=1
+      shift
+      ;;
+    *) error "unknown option: ${1}"; return 1 ;;
+  esac
+done
+
+PROJECT_DIR="${ROOTDIR%/}/projects/des_3pcf"
+CORE_DIR="${ROOTDIR%/}/external_modules/code/cosmolike_core"
+TESTS_DIR="${PROJECT_DIR:?}/tests"
+DATA_VECTOR_DIR="${TESTS_DIR:?}/data_vector"
+SCRIPT="${DATA_VECTOR_DIR:?}/check_accuracy.py"
+PYTHON="${ROOTDIR%/}/.local/bin/python"
+MPIRUN="${CONDA_PREFIX:-}/bin/mpirun"
+RANKS="${COCOA_RANKS:-1}"
+THREADS="${OMP_NUM_THREADS:-}"
+if [ "${PWD%/}" != "${ROOTDIR%/}" ]; then
+  error 'source this script from the Cocoa/ folder'; return 1
+fi
+if [ ! -x "${PYTHON:?}" ] || [ ! -x "${MPIRUN:?}" ]; then
+  error 'activate Cocoa so .local Python and conda mpirun exist'; return 1
+fi
+case "${RANKS}" in
+  ''|0|*[!0-9]*) error 'COCOA_RANKS must be a positive integer'; return 1 ;;
+esac
+case "${THREADS}" in
+  ''|0|*[!0-9]*) error 'OMP_NUM_THREADS must be a positive integer'; return 1 ;;
+esac
+if [ ! -f "${SCRIPT:?}" ]; then
+  error "missing ${SCRIPT}"; return 1
+fi
+
+# The launcher follows Cocoa's macOS and Linux MPI examples. Each rank
+# receives the same OpenMP and single-worker BLAS environment.
+declare -a LAUNCHER=("${MPIRUN:?}" -n "${RANKS:?}" --oversubscribe)
+case "${OSTYPE:-}" in
+  linux*)
+    LAUNCHER+=(--mca pml ob1 --mca btl vader,tcp,self)
+    LAUNCHER+=(--mca btl_tcp_if_exclude lo,docker0,virbr0,ib0)
+    for ITEM in PATH LD_LIBRARY_PATH PYTHONPATH CONDA_PREFIX ROOTDIR \
+      OMP_NUM_THREADS OMP_THREAD_LIMIT OMP_DYNAMIC OMP_PROC_BIND OMP_PLACES \
+      COCOA_TEST_OMP_THREADS \
+      OPENBLAS_NUM_THREADS OPENBLAS_DEFAULT_NUM_THREADS MKL_NUM_THREADS \
+      VECLIB_MAXIMUM_THREADS NUMEXPR_NUM_THREADS COBAYA_NOMPI \
+      PYTHONDONTWRITEBYTECODE; do
+      LAUNCHER+=(-x "${ITEM}")
+    done
+    LAUNCHER+=(--bind-to core:overload-allowed --rank-by slot)
+    LAUNCHER+=(--map-by "numa:pe=${THREADS:?}")
+    ;;
+  darwin*) ;;
+  *) error "unsupported OSTYPE: ${OSTYPE:-unset}"; return 1 ;;
+esac
+
+OUTPUT_ROOT="${PROJECT_DIR:?}/chains/data_vector_tests"
+mkdir -p "${OUTPUT_ROOT:?}" || { error "cannot create ${OUTPUT_ROOT}"; return 1; }
+if [ -n "${RESUME:-}" ]; then
+  RUN_DIR="$(cd "${RESUME:?}" && pwd -P)" \
+    || { error "run folder does not exist: ${RESUME}"; return 1; }
+  case "${RUN_DIR}" in
+    "${OUTPUT_ROOT}/"*) ;;
+    *) error "--resume must name a folder below ${OUTPUT_ROOT}"; return 1 ;;
+  esac
+  if [ ! -f "${RUN_DIR:?}/cases.txt" ] || [ ! -f "${RUN_DIR:?}/progress.txt" ]; then
+    error "not a data-vector run folder: ${RUN_DIR}"; return 1
+  fi
+  IFS= read -r SAVED_CASES < "${RUN_DIR:?}/cases.txt"
+  case "${SAVED_CASES}" in
+    '1 2 3 4 6'|1|2|3|4|5|6) ;;
+    *) error 'cases.txt has no supported case selection'; return 1 ;;
+  esac
+  if [ "${CASE_REQUESTED}" = 0 ]; then
+    CASES="${SAVED_CASES}"
+  fi
+  if [ "${SAVED_CASES}" != "${CASES}" ]; then
+    error "--resume cases are ${SAVED_CASES}; select the same --case"
+    return 1
+  fi
+else
+  RUN_NAME="${COCOA_RUN_NAME:-${SLURM_JOB_ID:-$(date +%m%d-%H%M%S)}}"
+  case "${RUN_NAME}" in
+    ''|.|..|*[!A-Za-z0-9._-]*)
+      error 'COCOA_RUN_NAME must use letters, digits, dot, underscore or hyphen'
+      return 1 ;;
+  esac
+  RUN_DIR="${OUTPUT_ROOT:?}/${RUN_NAME:?}"
+  if [ -z "${COCOA_RUN_NAME:-}" ]; then
+    ITEM=1
+    while [ -e "${RUN_DIR:?}" ]; do
+      ITEM=$((ITEM + 1))
+      RUN_DIR="${OUTPUT_ROOT:?}/${RUN_NAME:?}-${ITEM}"
+    done
+  elif [ -e "${RUN_DIR:?}" ]; then
+    error "run folder exists; use --resume: ${RUN_DIR}"; return 1
+  fi
+  mkdir -p "${RUN_DIR:?}/logs" || { error "cannot create ${RUN_DIR}"; return 1; }
+  printf '%s\n' "${CASES}" > "${RUN_DIR:?}/cases.txt" \
+    || { error 'cannot save case selection'; return 1; }
+  : > "${RUN_DIR:?}/progress.txt" || { error 'cannot create progress.txt'; return 1; }
+fi
+mkdir -p "${RUN_DIR:?}/logs" || { error 'cannot create logs/'; return 1; }
+PROGRESS="${RUN_DIR:?}/progress.txt"
+SUMMARY="${RUN_DIR:?}/summary.txt"
+if [ ! -f "${SUMMARY:?}" ]; then
+  printf 'step\tstatus\tseconds\n' > "${SUMMARY:?}" \
+    || { error 'cannot create summary.txt'; return 1; }
+fi
+PROJECT_COMMIT="$(git -C "${PROJECT_DIR:?}" rev-parse HEAD)" \
+  || { error 'cannot read DES 3PCF commit'; return 1; }
+CORE_COMMIT="$(git -C "${CORE_DIR:?}" rev-parse HEAD)" \
+  || { error 'cannot read CosmoLike commit'; return 1; }
+printf '# %s project %s core %s ranks %s threads %s\n' \
+  "$(date +%Y-%m-%dT%H:%M:%S)" "${PROJECT_COMMIT}" "${CORE_COMMIT}" \
+  "${RANKS:?}" "${THREADS:?}" >> "${SUMMARY:?}" \
+  || { error 'cannot save run provenance'; return 1; }
+CHECKED=0
+PASSED=0
+FAILED=0
+printf 'RUN FOLDER: %s\n' "$(display_run_path "${RUN_DIR:?}")"
+
+# Check every selected configuration before any model is built. Case 5 is
+# available with --case 5 after its external compression chains are present.
+for CASE in ${CASES:?}; do
+  mkdir -p "${RUN_DIR:?}/case${CASE}" || { error 'cannot create case folder'; return 1; }
+  run_step "case${CASE}_check" "${PYTHON:?}" -u "${SCRIPT:?}" check \
+    --case "${CASE}" --output "${RUN_DIR:?}/case${CASE}" \
+    || { error "settings check failed for case ${CASE}"; return 1; }
+done
+
+# The focused controls are cheap. The rest of the data-vector regression
+# sector includes physical calculations and runs only on explicit request.
+run_step pytest_controls "${PYTHON:?}" -u -m pytest -o addopts= -q \
+  -p no:cacheprovider "${DATA_VECTOR_DIR:?}/test_joint_accuracy.py" \
+  "${TESTS_DIR:?}/test_accuracy_controls.py" \
+  || { error 'accuracy controls pytest failed'; return 1; }
+if [ "${WITH_REGRESSION:-0}" = 1 ]; then
+  run_step pytest_regression "${PYTHON:?}" -u -m pytest -o addopts= -q \
+    -p no:cacheprovider "${DATA_VECTOR_DIR:?}" -k 'not e5' \
+    || { error 'data-vector regression pytest failed'; return 1; }
+fi
+
+for CASE in ${CASES:?}; do
+  run_step "case${CASE}_draw" "${LAUNCHER[@]}" "${PYTHON:?}" -u -m mpi4py \
+    "${SCRIPT:?}" draw --case "${CASE}" --output "${RUN_DIR:?}/case${CASE}" --mpi \
+    || { error "draw failed for case ${CASE}"; return 1; }
+  run_step "case${CASE}_scan" "${LAUNCHER[@]}" "${PYTHON:?}" -u -m mpi4py \
+    "${SCRIPT:?}" scan --case "${CASE}" --output "${RUN_DIR:?}/case${CASE}" --mpi \
+    || { error "scan failed for case ${CASE}"; return 1; }
+  run_step "case${CASE}_nmodels" "${LAUNCHER[@]}" "${PYTHON:?}" -u -m mpi4py \
+    "${SCRIPT:?}" nmodels --case "${CASE}" --output "${RUN_DIR:?}/case${CASE}" --mpi \
+    || { error "nmodels failed for case ${CASE}"; return 1; }
+done
+
+if [ "${WITH_FISHER}" = 1 ]; then
+  run_step fisher "${LAUNCHER[@]}" "${PYTHON:?}" -u -m mpi4py \
+    "${TESTS_DIR:?}/check_fom_convergence.py" --mpi --ladder joint \
+    --output "${RUN_DIR:?}/fisher" \
+    || { error 'FoM convergence failed'; return 1; }
+fi
+
+printf 'SUMMARY: %s\n' "$(display_run_path "${SUMMARY:?}")"
+unset_all 0
+)

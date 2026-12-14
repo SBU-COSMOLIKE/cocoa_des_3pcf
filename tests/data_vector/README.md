@@ -10,9 +10,12 @@ Numerical accuracy is measured by the prediction difference
 
 Here $`\delta d`$ is the tested prediction minus the reference
 prediction, and $`C`$ is the measurement covariance. Numerical settings
-pass when $`\Delta\chi^2 < 0.2`$ at every tested point. The
-hybrid-emulator comparison is advisory: it reports distances without a
-pass limit; every other check asserts its stated condition.
+pass when $`\Delta\chi^2 < 0.2`$ at every focused point against both the
+combined reference and the finer setting, and the combined reference
+agrees with the finer setting at every point. Broad ordinary misses are
+reported for postprocessing decisions. The hybrid-emulator comparison is advisory:
+it reports distances without a pass limit; the other checks assert their
+stated conditions.
 
 1. [Running the checks](#running)
 2. [What the references measure](#measures)
@@ -21,19 +24,23 @@ pass limit; every other check asserts its stated condition.
 5. [The test files](#files)
 6. [Photo-z convention checks](#photoz-conventions)
 7. [Comparison with the original codes](#code_comparison)
-8. [Matter-spectrum emulator accuracy test](#matter-spectrum-emulator-accuracy-test)
+8. [Numerical accuracy of the joint mean](#joint-numerical-accuracy)
+    1. [Controls and coverage](#joint-accuracy-controls)
+    2. [Focused, broad and held points](#joint-accuracy-points)
+    3. [Running the joint accuracy check](#joint-accuracy-running)
+9. [Matter-spectrum emulator accuracy test](#matter-spectrum-emulator-accuracy-test)
     1. [Analysis and emulator bounds](#emulator_training_range)
     2. [Saved comparison figures](#emulator_figures)
     3. [Benchmarks and the physics guard](#emulator_benchmarks)
     4. [Running the comparison](#emulator_running)
     5. [Regenerating the saved reference](#fisher_reference_regeneration)
-9. [FoM convergence](#fom-convergence)
+10. [FoM convergence](#fom-convergence)
     1. [Measured FoM changes along the ladder](#fom_ladder_results)
     2. [What the FoM measures](#fom_definition)
     3. [Why one full Fisher calculation is enough for this estimate](#fom_noise_model)
     4. [Quick screen](#fom_quick_screen)
     5. [Running the FoM checks](#fom_running)
-10. [Appendix](#appendix)
+11. [Appendix](#appendix)
     1. [FAQ: How do the setting-sequence tests compare a notebook with a fresh process?](#state)
     2. [FAQ: Why do grouped SIMD outputs keep identical bits?](#simd)
     3. [FAQ: How are invalid inputs tested?](#refusals)
@@ -57,6 +64,19 @@ file.
 ```bash
 python -m pytest -q projects/des_3pcf/tests/data_vector
 ```
+
+For the quick accuracy preflight, including the numbered settings,
+collection and focused algebra tests, source its launcher:
+
+```bash
+source projects/des_3pcf/tests/data_vector/check_end_to_end.sh
+```
+
+The appendix's setting-sequence, SIMD and invalid-input checks run as
+part of the pytest command above. The preflight prints a pass/fail
+summary and writes individual logs under the printed
+`chains/data_vector_tests/check-*/` folder; it does not run the
+75-point numerical scan.
 
 Pytest lists passed, failed and skipped checks at the end. A skipped
 comparison has not been validated. Do not regenerate a reference to
@@ -184,6 +204,8 @@ explains which controls must be refined independently.
 | `test_bihalofit_python.py` | The Python BiHalofit equation against the C code on saved copies of every input, plus quadrature, special-function tails, the explicit background input, block-table layout and cache ownership. |
 | `test_bihalofit_python.py` | Very squeezed triangles with a nonzero gap: an 80-digit reconstruction of F2 from each route's own power values bounds the rounding the tree terms amplify. |
 | `test_bihalofit_joint.py` | A supplied bispectrum B in a small fixed joint two- and three-point covariance metric: on a finer B table the $`\Delta\chi^2`$ against the archived full vector must fall, and stay below $`5\times10^{-5}`$, while the two-point rows stay bit for bit unchanged. |
+| [test_joint_accuracy.py](test_joint_accuracy.py) | Cheap checks of joint point coordinates, isolated controls, the retained-basis metric and its shear–Map3 cross term, MPI row order, all three accuracy gates and stale-scan refusal. |
+| [check_accuracy.py](check_accuracy.py) | The slower numbered-example check: fixed joint draws, isolated native refinements, a combined reference and 75-point scoring. Run it through [run_end_to_end.sh](run_end_to_end.sh). |
 | `test_piecewise_physics.py` | Power interpolation at the joins of the redshift grid pieces, on an analytic spectrum, with the Python and native piecewise growth preparation compared. |
 | [test_emul2.py](test_emul2.py) | The pytest entry point of the [matter-spectrum emulator accuracy test](#matter-spectrum-emulator-accuracy-test), plus its joint-metric checks on a toy covariance. |
 
@@ -298,6 +320,176 @@ The fastnc implementations are credited to Sunao Sugiyama and Rafael
 Heringer Gomes. The `fast_map3.py` in 3pcf_integrator credits Mike
 Jarvis and TreeCorr and carries its redistribution notice. The project
 distributes no modified copies of those files.
+
+## Numerical accuracy of the joint mean <a name="joint-numerical-accuracy"></a>
+
+The [joint accuracy driver](check_accuracy.py) compares the six numbered
+`EXAMPLE_EVALUATE` configurations at fixed cosmology and nuisance draws.
+Cases 1–5 fix $`w=-1`$ and $`w_a=0`$; case 6 varies dark energy. The driver
+requires each example's CAMB block to use HMCode2020, $`N_\mathrm{eff}=3.046`$,
+$`m_\nu=0.06`$ eV, `AccuracyBoost: 1.0`, `k_per_logint: 0` and `kmax: 5.0`.
+It keeps the example's BiHalofit producer, dataset, likelihood, priors,
+mask, compression and covariance. It writes diagnostics under `chains/`;
+no production YAML is changed.
+
+The test evaluates the full native prediction, then applies
+`ci.select_joint_data_vector` to each route. Its $`C^{-1}`$ is the inverse
+of the *retained joint covariance* returned by the same likelihood. The
+driver also retains the shear contribution after applying that same
+linear map. It reports the shear, Map3 and signed cross contributions;
+only their full joint sum sets the limit. A mixed compression can put
+shear and Map3 in the same retained mode, so subtracting two log
+likelihoods or separating the covariance into probe blocks would give a
+different test.
+
+### Controls and coverage <a name="joint-accuracy-controls"></a>
+
+The native `init_3pcf_accuracy` resolver recognizes **33 keys**, all with
+default multiplier one. The table accounts for every key, grouped by
+where it enters. The [core control guide](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/README.md#accuracy-controls)
+gives the count formulas and the meaning of each stage.
+
+| Role in this check | Native `threepcf_accuracy` keys |
+| --- | --- |
+| Varied one at a time (10) | The ten controls in the next table |
+| Global multipliers, held at example values (2) | `accuracy_boost`, `integration_accuracy_boost` |
+| Supplied B and physical-model preparation, held (6) | `bispectrum_boost`, `fit_z_boost`, `variance_mass_boost`, `variance_a_boost`, `variance_radius_boost`, `variance_inverse_boost` |
+| Optional paired baryon response, off in these examples (5) | `feedback_table_boost`, `feedback_z_boost`, `feedback_k_boost`, `feedback_u_boost`, `feedback_v_boost` |
+| Direct full-filter aperture route, outside this prepared route (2) | `aperture_ell_boost`, `aperture_phi_boost` |
+| Halo profiles and covariance calculation, outside the fixed-mean score (8) | `profile_boost`, `profile_upsample_boost`, `covariance_ell_boost`, `covariance_window_boost`, `covariance_phi_boost`, `covariance_radius_boost`, `covariance_k_boost`, `covariance_mass_boost` |
+
+Each isolated trial multiplies one resolved factor and leaves the other
+32 alone. The combined reference uses every multiplier in the middle
+column; the finer setting uses every multiplier in the next column.
+Together with ordinary, these make 13 settings per case. A multiplier
+changes its listed numerical quantity, with the global factors held at
+the example's values. These are trial refinements, not measured
+recommendations.
+
+| Native key | Reference / isolated multiplier | Finer multiplier | Quantity refined |
+| --- | ---: | ---: | --- |
+| `xi_ell_boost` | 2 | 3 | Shear Fourier quadrature |
+| `xi_theta_boost` | 2 | 3 | Shear within-bin angular quadrature |
+| `chi_boost` | 2 | 4 | Line-of-sight intervals, retaining ordinary nodes |
+| `kernel_boost` | 2 | 3 | Source-window redshift grid |
+| `source_boost` | 2 | 3 | Independent uniform source-density grid, when declared |
+| `power_table_boost` | 1.5 | 2 | Dense physical-table interpolation ratio |
+| `triangle_boost` | 1.25 | 1.5 | Coarse projected triangle coordinates |
+| `multipole_boost` | 1.25 | 1.5 | Coarse projected multipole coordinates |
+| `angular_boost` | 1.25 | 1.5 | Bispectrum angular quadrature |
+| `fft_boost` | 1.25 | 1.5 | Minimum FFT length before angular alignment |
+
+The remaining keys are not covered by the ten trials. `fit_z_boost`
+resolves the model's fitted-redshift nodes, while the BiHalofit example
+has its own `baseline_boost`, four coarse B axes, `fit_nz`, `table_boost`,
+`variance_nodes`, `slope_nodes` and `radius_rtol`. The example uses
+`variance_source: local`, so the four native shared-variance multipliers
+do not refine that producer. The driver does not pass `bispectrum_boost`
+to the separate BiHalofit theory block; the supplied B table needs its
+own producer-axis test. The feedback multipliers need the optional BACCO
+route. The profile and covariance multipliers concern a newly computed
+covariance, whereas this comparison fixes the dataset covariance.
+
+Other resolutions sit outside `threepcf_accuracy`: the likelihood's
+`integration_accuracy_ss`, `ell_internal`, `fpt_internal_boost`,
+`power_nz`, `power_nk`, `source_nz`, `los_nz`, `kernel_nz`, `fit_nz`,
+`table_boost`, `xi_ell.count` and `xi_theta_count`; the projection's
+`nr`, `nu`, `nv`, `np`, `npu_log`, `npu_linear`, `nshape`, `nell`,
+`npsi_log`, `npsi_linear`, `npsi`, `nmu_log` and `nmu_linear`; and the
+BiHalofit/CAMB settings above. The scan holds their baseline values
+fixed. Their resolved node counts can still rise when a scanned
+multiplier applies. `projection_settings` also contains physical ranges,
+interpolation choices and mode switches; changing those tests a
+different calculation. The current examples fix `DES_CT_1=0`, so the
+`velocity_shear_nk`, `velocity_shear_nq` and `velocity_shear_nmu` loop
+counts are inactive here.
+
+Suggested follow-up checks are an isolated scan of the active fixed
+counts (especially `integration_accuracy_ss`, `power_nz`, `power_nk`,
+`xi_ell.count`, the projection axes and BiHalofit's four B axes), then
+the producer's variance and slope quadratures. The optional BACCO,
+shared-variance and nonzero velocity-shear routes need separate point
+sets and models before their keys can be judged. No such scan or
+selection is recorded in this guide.
+
+### Focused, broad and held points <a name="joint-accuracy-points"></a>
+
+`draw` saves **25 focused and 50 broad** distinct joint draws with seed
+10137 and CAMB $`0.6\le\sigma_8\le1`$. The first 25 broad points join
+the focused points in `scan`; the other 25 are held for `nmodels`.
+The focused points use the bounded Fisher proposal in
+[`tests/fisher_reference/w0wa/`](../fisher_reference/w0wa/): 13 inside its
+joint 68% region and 12 in the 68%–95% shell. The five ΛCDM cases
+condition its $`w`$ and $`w_0+w_a`$ coordinates rather than sampling
+new dark-energy parameters. Every point follows the case's active
+Cobaya priors. For cases 4 and 5, `DES_A2_1`, `DES_A2_2` and `DES_BTA_1`
+come from those priors because the shared Fisher proposal lacks them.
+This common proposal is a sampling device, not a case-specific posterior
+or a case-specific Fisher convergence result.
+
+Each case uses one saved `points.npz` across all settings and both stages.
+The scan compares ordinary and each isolated trial with the combined
+reference, then compares ordinary and the reference directly with finer.
+Its $`\Delta\chi^2<0.2`$ gate covers every focused ordinary-versus-reference
+and ordinary-versus-finer point, and every focused and broad
+reference-versus-finer point. The direct ordinary-versus-finer check
+matters because two aligned shifts below 0.2 can sum to a shift above
+0.2. Isolated-trial errors and broad ordinary misses are advisory;
+the driver does **not** select new MCMC or postprocessing settings.
+The `nmodels` stage extends all three comparison reports to 75 points, including
+the held 25 broad draws. A broad miss alone does not change an MCMC
+default. `scan_rank_seconds.txt` and `nmodels_rank_seconds.txt` describe
+elapsed work by MPI rank; these timings do not choose settings.
+
+The run stores `settings.yaml`, `points.npz`, prediction and score NPZ
+files, and `scan.tsv`/`nmodels.tsv` for point counts, medians, maxima,
+misses, worst-row indices, required/advisory flags and pass/fail status.
+The score NPZ files hold the four per-point contributions for each
+comparison. `settings.yaml` records configured controls before numerical
+predictions; its creation is not an accuracy pass. The example, data files,
+native extension and sources, BiHalofit theory, metric harness, test code
+and Fisher proposal contribute to the input fingerprint. The saved scan
+also carries that fingerprint and the exact point-file hash; `nmodels`
+refuses stale scan predictions before appending its held rows. Each
+executed stage refuses a changed fingerprint; the launcher also refuses
+a different case selection on resume. There are
+no committed scan outcomes to quote here.
+
+### Running the joint accuracy check <a name="joint-accuracy-running"></a>
+
+From activated `Cocoa/`, set a positive OpenMP count and an MPI rank
+count. The sourced launcher sets BLAS to one worker on each rank and
+runs `check`, `draw`, `scan` and `nmodels` in order. It defaults to cases
+1, 2, 3, 4 and 6. Case 5 requires the external compression chains named
+by its example, so request it explicitly.
+
+```bash
+export OMP_NUM_THREADS=4
+export COCOA_RANKS=2
+source projects/des_3pcf/tests/data_vector/run_end_to_end.sh
+```
+
+To run only case 5 after its compression input is available:
+
+```bash
+source projects/des_3pcf/tests/data_vector/run_end_to_end.sh --case 5
+```
+
+The launcher prints the run folder under `projects/des_3pcf/chains/data_vector_tests/`.
+Resume that folder with the same case selection:
+
+```bash
+source projects/des_3pcf/tests/data_vector/run_end_to_end.sh \
+  --resume projects/des_3pcf/chains/data_vector_tests/RUN_NAME
+```
+
+`--with-regression` also runs the data-vector pytest sector;
+`--with-fisher` adds the separate
+w0wa FoM ladder. Neither option changes the 75-point accuracy protocol.
+The [cheap control and metric checks](test_joint_accuracy.py) also run
+with the routine pytest command above; they do not measure survey
+accuracy. A full scan will require substantially more time than those
+checks, and no numerical scan was run to write this guide.
 
 ## Matter-spectrum emulator accuracy test <a name="matter-spectrum-emulator-accuracy-test"></a>
 
