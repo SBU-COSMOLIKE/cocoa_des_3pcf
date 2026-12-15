@@ -28,9 +28,16 @@ cd "${SLURM_SUBMIT_DIR:?Submit from the Cocoa directory}" || exit 1
 # Initialize Cocoa once before submitting array jobs. Simultaneous calls to
 # start_cocoa.sh rebuild shared links in the same checkout.
 if [ -z "${ROOTDIR:-}" ]; then
-    source "$(conda info --base)/etc/profile.d/conda.sh" || exit 1
+  sleep "$((5 + ${SLURM_ARRAY_TASK_ID:-0} * 25))" || exit 1
+  source "$(conda info --base)/etc/profile.d/conda.sh" || exit 1
+  if [ -z "${ROOTDIR:-}" ]; then
     conda activate cocoa || exit 1
-    source start_cocoa.sh || exit 1
+  fi
+fi
+if [ -n "${ROOTDIR:-}" ]; then
+  source "${ROOTDIR:?}/installation_scripts/flags_derived.sh" --functions-only || exit 1
+else
+  source start_cocoa.sh || exit 1
 fi
 : "${ROOTDIR:?Cocoa activation must define ROOTDIR}"
 : "${CONDA_PREFIX:?Activate the HPC MPI environment}"

@@ -25,9 +25,16 @@ echo "Slurm job ID is ${SLURM_JOB_ID}"
 echo "MPI ranks: ${SLURM_NTASKS}; CPUs per rank: ${SLURM_CPUS_PER_TASK}"
 cd "${SLURM_SUBMIT_DIR:?Submit from the Cocoa directory}" || exit 1
 if [ -z "${ROOTDIR:-}" ]; then
-    source "$(conda info --base)/etc/profile.d/conda.sh" || exit 1
+  sleep "$((5 + ${SLURM_ARRAY_TASK_ID:-0} * 25))" || exit 1
+  source "$(conda info --base)/etc/profile.d/conda.sh" || exit 1
+  if [ -z "${ROOTDIR:-}" ]; then
     conda activate cocoa || exit 1
-    source start_cocoa.sh || exit 1
+  fi
+fi
+if [ -n "${ROOTDIR:-}" ]; then
+  source "${ROOTDIR:?}/installation_scripts/flags_derived.sh" --functions-only || exit 1
+else
+  source start_cocoa.sh || exit 1
 fi
 
 # The calibration folder contains calibration.yaml, calibration.npz and
