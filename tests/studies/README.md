@@ -10,8 +10,12 @@ and saved records under [`results/`](results).
 
 How the saved records work:
 
-- [`results/MANIFEST.json`](results/MANIFEST.json) pins every record with
-  its SHA-256 hash, the study it belongs to, and what it holds.
+- [`results/MANIFEST.json`](results/MANIFEST.json) lists the main study
+  records, their SHA-256 hashes and the measurements in each file.
+- [Native 3PCF checks](native_3pcf_validation.md) describes the bridge,
+  supplied bispectrum, FFT and variance tests. The
+  [native record index](results/native_3pcf/provenance.json) identifies
+  each archived file and its original bytes.
 - The BACCO records carry their own hashes in
   [results/bacco/execution.json](results/bacco/execution.json).
 - Two execution records live beside the study records: the
