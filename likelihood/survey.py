@@ -36,8 +36,8 @@ class SurveyRows:
     """Hold the explicit observable definition and optional measured values.
 
     Arguments:
-      kind = [nrow] strings 'xip', 'xim', or 'map3'.
-      bins = [nrow,3] zero-based source bins; third entry is -1 for xi.
+      kind   = [nrow] strings 'xip', 'xim', or 'map3'.
+      bins   = [nrow,3] zero-based source bins; third entry is -1 for xi.
       angles = [nrow,3] radians: xi lower/upper/center, or three aperture radii.
       values = [nrow] observed dimensionless shear correlations/moments.
       labels = unique strings identifying rows independently of their values.
@@ -231,8 +231,8 @@ def read_sources(
     hidden renormalization.
 
     Arguments:
-      path = ASCII n(z) file.
-      nbin = number of source bins (columns after z).
+      path      = ASCII n(z) file.
+      nbin      = number of source bins (columns after z).
       bin_width = redshift width of every cell (dataset key nz_source_bin_width).
     Returns:
       z[nz], sources[nbin, nz], low[nz] and high[nz] (the cell edges).
@@ -309,12 +309,12 @@ def survey_rows(
     data_file.
 
     Arguments:
-      nbin = number of source bins, a positive integer (the .dataset key
-             source_ntomo).
-      aperture_radii = aperture filter radii in radians: distinct,
-             positive and finite. An empty array builds no Map3 rows.
-      xi_edges = angular bin edges in radians, positive, finite and
-             strictly increasing; None builds no xi rows.
+      nbin           = number of source bins, a positive integer (the .dataset key
+                       source_ntomo).
+      aperture_radii = aperture filter radii in radians: distinct, positive and
+                       finite. An empty array builds no Map3 rows.
+      xi_edges       = angular bin edges in radians, positive, finite and strictly
+                       increasing; None builds no xi rows.
     Returns:
       SurveyRows with explicit labels and zero values.
     Raises:
@@ -501,9 +501,9 @@ def shifted_sources(
     matters for a derivative. The original arrays are never changed.
 
     Arguments:
-      z = increasing 1D redshift grid.
+      z       = increasing 1D redshift grid.
       sources = nonnegative [nbin,nz] densities per unit redshift.
-      shifts = finite [nbin] redshift biases.
+      shifts  = finite [nbin] redshift biases.
     Returns:
       C-contiguous float64 [nbin,nz] densities with unit trapezoidal integrals.
     Raises:
@@ -631,15 +631,17 @@ def reconstructed_sources(
     checks are recorded in tests/studies/source_policy_validation.md.
 
     Arguments:
-      native_z = original increasing midpoint coordinates [nnative].
+      native_z       = original increasing midpoint coordinates [nnative].
       native_sources = original nonnegative densities [nbin,nnative].
-      source_z = fixed uniform grid [nsource], starting at the observer zero.
-      shifts = absolute photo-z shifts [nbin]; positive moves sources upward.
+      source_z       = fixed uniform grid [nsource], starting at the observer zero.
+      shifts         = absolute photo-z shifts [nbin]; positive moves sources
+                       upward.
       reconstruction = linear_midpoint or explicitly selected pchip_midpoint.
-      padding = zero_outside_native for linear, or the explicit PCHIP policy
-                zero_at_observer_and_background_edge or zero_at_measured_edges.
-      native_low, native_high = original Z_LOW/Z_HIGH [nnative], required
-                for measured-edge padding; never inferred from midpoints.
+      padding        = zero_outside_native for linear, or the explicit PCHIP policy
+                       zero_at_observer_and_background_edge or
+                       zero_at_measured_edges.
+      native_low, native_high = original Z_LOW/Z_HIGH [nnative], required for
+          measured-edge padding; never inferred from midpoints.
     Returns:
       normalized sources [nbin,nsource] and a source preparation record
       (the reconstruction, padding, grid size, shifts, norms and the

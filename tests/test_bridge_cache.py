@@ -86,7 +86,7 @@ def projected(
     Keeping the source order fixed avoids averaging away an IA response.
 
     Arguments:
-        model = immutable owner of matter, distance and source tables.
+        model      = immutable owner of matter, distance and source tables.
         parameters = query's intrinsic-alignment and feedback dictionary.
     Returns:
         Array of length one containing the projected angular bispectrum.
@@ -136,7 +136,7 @@ def test_alignment_changes_reuse_model(
     Arguments:
         compiled = extension selected by the test session.
         supplied = select constant supplied B or the internal matter fit.
-        changed = one IA coefficient to vary while the other inputs stay fixed.
+        changed  = one IA coefficient to vary while the other inputs stay fixed.
     """
     core = u.install_state(compiled=compiled, supplied=supplied)
     first = core.model_from_core()
@@ -178,7 +178,7 @@ def test_query_prescriptions_reuse_model(
 
     Arguments:
         compiled = extension selected by the test session.
-        changed = power_mode, ct_mode or suppress_only selector.
+        changed  = power_mode, ct_mode or suppress_only selector.
     """
     core = u.install_state(compiled=compiled, supplied=True)
     first = core.model_from_core()
@@ -294,7 +294,7 @@ def test_physical_scalars_still_rebuild(
 
     Arguments:
         compiled = extension selected by the test session.
-        changed = ns, sigma8, w0, wa or omega_m scalar.
+        changed  = ns, sigma8, w0, wa or omega_m scalar.
     """
     core = u.install_state(compiled=compiled)
     first = core.model_from_core()
@@ -378,7 +378,7 @@ def test_feedback_table_changes_still_rebuild(
 
     Arguments:
         compiled = extension selected by the test session.
-        changed = response array name, boost or clamp control.
+        changed  = response array name, boost or clamp control.
     """
     core = u.install_state(compiled=compiled, supplied=True)
     response = dict(u.paired_input().native)
@@ -522,7 +522,8 @@ def alias_helper(
     to read an unrelated memory field through a guessed ctypes definition.
 
     Arguments:
-        compiled = selected extension whose exported C functions are linked.
+        compiled         = selected extension whose exported C functions are
+                           linked.
         tmp_path_factory = pytest helper creating a temporary build directory.
     Returns:
         ctypes library owner with three explicitly declared call signatures.
@@ -603,7 +604,7 @@ def test_native_feedback_view_survives_new_boost(
     replacement even when every table value is unchanged.
 
     Arguments:
-        compiled = extension selected by the test session.
+        compiled     = extension selected by the test session.
         alias_helper = compiled C caller that reads the public input structure.
     """
     core = u.install_state(compiled=compiled, supplied=True)
@@ -661,7 +662,7 @@ def test_native_source_axis_survives_density_replacement(
     incoming arrays must be copied before either old allocation is released.
 
     Arguments:
-        compiled = extension selected by the test session.
+        compiled     = extension selected by the test session.
         alias_helper = compiled C caller that reads the public input structure.
     """
     core = u.install_state(compiled=compiled)
@@ -695,9 +696,10 @@ def test_native_shorter_prefix_survives_replacement(
     borrowed view of the previous allocation until the setter copies it.
 
     Arguments:
-        compiled = extension selected by the test session.
+        compiled     = extension selected by the test session.
         alias_helper = compiled C caller that reads the public input structure.
-        field = los for integration nodes, or window for the pixel window.
+        field        = los for integration nodes, or window for the pixel
+                       window.
     """
     core = u.install_state(compiled=compiled)
     if "los" == field:

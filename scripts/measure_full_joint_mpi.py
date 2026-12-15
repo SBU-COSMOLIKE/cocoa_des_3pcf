@@ -151,9 +151,9 @@ def check_measurement_revision(
     """Refuse measurements of another revision before writing metadata or merging rows.
 
     Arguments:
-      output = a measurement folder (full_joint_480/ or a shard folder).
-      smoke_pixels = the run's --smoke-pixels value, or None to accept the
-        recorded one.
+      output       = a measurement folder (full_joint_480/ or a shard folder).
+      smoke_pixels = the run's --smoke-pixels value, or None to accept the recorded
+                     one.
     Returns:
       the smoke_pixels value recorded in output/measurement.txt, or None
       when that file does not exist yet.
@@ -221,11 +221,11 @@ def polarized_map3(
     fields (a + b, a - b, a + b + c, ...), as the comments below derive.
 
     Arguments:
-      catalogs = the four TreeCorr catalogues of one map (source bins 0-3).
-      triple = (first, second, third) zero-based source bins, sorted.
-      radii = aperture radii in arcmin.
+      catalogs      = the four TreeCorr catalogues of one map (source bins 0-3).
+      triple        = (first, second, third) zero-based source bins, sorted.
+      radii         = aperture radii in arcmin.
       configuration = keyword arguments of treecorr.GGGCorrelation.
-      cache = dictionary {coefficient tuple: Map3 values} for this map.
+      cache         = dictionary {coefficient tuple: Map3 values} for this map.
     Returns:
       float array [len(radii)], Map3 of the triple at each radius.
     """
@@ -366,7 +366,7 @@ def merge_shards(
 
     Arguments:
       maps_dir = the ensemble folder holding full_joint_480_shards/.
-      printer = the function that reports the number of updated vectors.
+      printer  = the function that reports the number of updated vectors.
     Raises:
       ValueError for a shard of another revision or smoke_pixels value, a
       map ID outside its shard's range, a wrong vector shape, or two
@@ -451,7 +451,7 @@ def unfinished_tasks(
     saved map_<ID>.txt (a missing file counts as all NaN).
 
     Arguments:
-      output = the measurement folder holding the map_<ID>.txt vectors.
+      output      = the measurement folder holding the map_<ID>.txt vectors.
       start, stop = the global map ID range of this job, stop exclusive.
     Returns:
       (pending, vectors): pending = [(map ID, [task numbers])] for every
@@ -496,13 +496,15 @@ def run_coordinator(
     """Hand whole maps to the workers and save every returned task.
 
     Arguments:
-      comm = the MPI communicator (send, recv, Iprobe, Get_size).
-      args = the parsed options (count, start, stop, wait_for_ready,
-        smoke_pixels).
-      folder = the ensemble folder; output = the measurement folder.
-      clock = function returning seconds; sleep = function waiting seconds.
+      comm       = the MPI communicator (send, recv, Iprobe, Get_size).
+      args       = the parsed options (count, start, stop, wait_for_ready,
+                   smoke_pixels).
+      folder     = the ensemble folder.
+      output     = the measurement folder.
+      clock      = function returning seconds.
+      sleep      = function waiting seconds.
       new_status = function returning an MPI status object.
-      printer = the function printing the progress lines.
+      printer    = the function printing the progress lines.
     Raises:
       ValueError for a folder of another revision or smoke_pixels value,
       or a saved vector of the wrong shape, before any work is sent.
@@ -629,10 +631,10 @@ def load_catalogs(
     """Return the four source-bin TreeCorr catalogues of one saved map.
 
     Arguments:
-      path = the saved map file, float32 of shape (4, 2, npixel).
-      ra, dec = the footprint pixel positions (astropy angles).
-      pixel_count = number of pixels used; a smoke run reads fewer than
-        the file holds, so the map is sliced to the first pixel_count.
+      path        = the saved map file, float32 of shape (4, 2, npixel).
+      ra, dec     = the footprint pixel positions (astropy angles).
+      pixel_count = number of pixels used; a smoke run reads fewer than the file holds,
+                    so the map is sliced to the first pixel_count.
     Returns:
       a list of four treecorr.Catalog objects, source bins 0..3, with
       equal pixel weights and float64 shear copies of the float32 map.
@@ -664,8 +666,8 @@ def measure_task(
     """Measure one task of one map: 40 xi rows (job < 10) or 4 Map3 rows.
 
     Arguments:
-      job = the task number, 0..29 (see task_rows for the row layout).
-      catalogs = load_catalogs' four source-bin catalogues of the map.
+      job        = the task number, 0..29 (see task_rows for the row layout).
+      catalogs   = load_catalogs' four source-bin catalogues of the map.
       map3_cache = the per-map cache polarized_map3 fills and reads.
     Returns:
       float array: the 20 xi_+ then 20 xi_- values of one source pair,
@@ -722,8 +724,8 @@ def run_worker(
     """Measure the tasks of every map this rank receives, until None arrives.
 
     Arguments:
-      comm = the MPI communicator (recv from and send to rank zero).
-      args = the parsed options (smoke_pixels).
+      comm   = the MPI communicator (recv from and send to rank zero).
+      args   = the parsed options (smoke_pixels).
       folder = the ensemble folder holding indices_512.npy and the maps.
       clock, sleep, printer = as in run_coordinator.
     Raises:

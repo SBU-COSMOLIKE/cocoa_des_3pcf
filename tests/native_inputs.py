@@ -73,22 +73,25 @@ def two_point_spectra(
     are calculated in Python.
 
     Arguments:
-      parameters = scalar cosmology values; h and omega_b are read here,
-          and mnu > 0 requires metadata to record omega_nu_h2.
-      tables = theory tables (k, z, p_linear[z,k], p_nonlinear, growth,
-          chi, sources, and p_linear_cb for massive neutrinos); copied
-          by owned_tables before C sees them.
-      metadata = recorded table facts: omega_nu_h2 and the
-          paired_feedback_amplitude the nonlinear table was built with.
-      ia = intrinsic-alignment amplitudes (a1, eta1, a2, eta2, bta) and
-          feedback_amplitude; missing names default to zero.
-      ell = multipoles at which the spectra are read.
-      bins = (i, j) source-bin pairs, one row per requested spectrum.
+      parameters = scalar cosmology values; h and omega_b are read here, and
+                   mnu > 0 requires metadata to record omega_nu_h2.
+      tables     = theory tables (k, z, p_linear[z,k], p_nonlinear, growth,
+                   chi, sources, and p_linear_cb for massive neutrinos); copied
+                   by owned_tables before C sees them.
+      metadata   = recorded table facts: omega_nu_h2 and the
+                   paired_feedback_amplitude the nonlinear table was built
+                   with.
+      ia         = intrinsic-alignment amplitudes (a1, eta1, a2, eta2, bta) and
+                   feedback_amplitude; missing names default to zero.
+      ell        = multipoles at which the spectra are read.
+      bins       = (i, j) source-bin pairs, one row per requested spectrum.
       core, nbin = the ordinary-core binding and its source-bin count.
-      threads = OpenMP workers for the core calculation.
+
       interpolation_type, accuracy_boost, integration_accuracy,
       fpt_internal_boost, ell_internal = the numerical controls of
           init_two_point, passed through unchanged.
+
+      threads    = OpenMP workers for the core calculation.
     Returns:
       the (E, B) spectrum rows of core_power_rows, one row per bin pair.
     Raises:
@@ -291,7 +294,8 @@ def core_power_rows(
 
     Arguments:
       core = configured project extension exposing C_ss_tomo_limber(l=...).
-      ell = positive 1D multipoles, identical to the XiEngine integration grid.
+      ell  = positive 1D multipoles, identical to the XiEngine integration
+             grid.
       bins = zero-based [nrow,2] source pairs in the requested row order.
     Returns:
       owned C-contiguous E and B signal powers [nrow,nell].

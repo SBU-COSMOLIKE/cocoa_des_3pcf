@@ -57,7 +57,7 @@ def run_cell(
     """Execute one identified teaching cell with explicitly supplied arrays.
 
     Arguments:
-      identity = persistent cell ID in the notebook.
+      identity  = persistent cell ID in the notebook.
       namespace = test inputs and prior cell results.
     Returns:
       nothing; results remain in namespace as in a notebook kernel.

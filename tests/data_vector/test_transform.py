@@ -60,15 +60,16 @@ def numpy_two_bessel(
     """Evaluate the documented finite FFTLog operator with NumPy/SciPy.
 
     Arguments:
-        ell = positive logarithmic Fourier grid, [n].
-        integrand = real dln(ell1)dln(ell2) integrand, [n,n].
+        ell            = positive logarithmic Fourier grid, [n].
+        integrand      = real dln(ell1)dln(ell2) integrand, [n,n].
+
         order1, order2 = nonnegative cylindrical Bessel orders.
-        nu1, nu2 = real Mellin biases.
-        xy = theta*reversed(ell), fixing the output-grid phase.
-        dlnt = radial-bin logarithmic width; zero means point values.
-        padding = zero cells added at each Fourier endpoint.
-        window = enable the corrected Fourier coefficient taper.
-        window_width = fraction of positive frequencies tapered.
+        nu1, nu2       = real Mellin biases.
+        xy             = theta*reversed(ell), fixing the output-grid phase.
+        dlnt           = radial-bin logarithmic width; zero means point values.
+        padding        = zero cells added at each Fourier endpoint.
+        window         = enable the corrected Fourier coefficient taper.
+        window_width   = fraction of positive frequencies tapered.
 
     Returns:
         values = real transform [n,n] at theta=xy/ell[::-1].
@@ -788,8 +789,8 @@ def gaussian_multipoles(
     """Project the analytic B onto the documented minus-cosine Legendre basis.
 
     Arguments:
-        ell = positive Fourier radii, [n].
-        lmax = highest Legendre degree.
+        ell   = positive Fourier radii, [n].
+        lmax  = highest Legendre degree.
         scale = a in exp[-a sum(ell_i^2)], positive squared-angle units.
         extra_first_leg_power = multiply B by ell1^2 to break leg symmetry.
 
@@ -876,7 +877,7 @@ def gaussian_centroid_components(
 
     Arguments:
         theta = two side lengths, [n], in a common angular unit.
-        phi = counterclockwise opening angles, [nphi], radians.
+        phi   = counterclockwise opening angles, [nphi], radians.
         scale = the Gaussian squared-angle scale a.
         extra_first_leg_power = apply ell2^2 at physical vertex r2.
 

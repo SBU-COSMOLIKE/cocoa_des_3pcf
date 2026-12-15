@@ -60,10 +60,10 @@ def prepared_physics_model(
 
     Arguments:
       compiled = this project's imported extension module.
-      tables = power, background and source arrays in h-based units,
-        for example toy_inputs.toy_tables()[0].
+      tables   = power, background and source arrays in h-based units, for example
+                 toy_inputs.toy_tables()[0].
       settings = keyword arguments of physics_model (accuracy, kernel_nz,
-        table_boost, fit_nz, source_readers, adapter, ...).
+                 table_boost, fit_nz, source_readers, adapter, ...).
     Returns:
       the constructed physics model, as physics_model returns it.
     """
@@ -118,26 +118,30 @@ def physics_model(
     """Construct the owned C model after validating its physical input arrays.
 
     Arguments:
-      compiled = this project's imported extension module.
-      tables = power, background and source arrays in h-based units.
-      kernel_nz = source-window interpolation node count used by fastnc's baseline.
+      compiled       = this project's imported extension module.
+      tables         = power, background and source arrays in h-based units.
+      feedback       = optional immutable FeedbackPair with paired total-matter
+                       responses; the IA dictionary selects its common amplitude.
+      pixel_window   = optional W(ell) at consecutive integers starting at zero.
+                       Three-point angular observables use one W per leg. Raw
+                       projected bispectra and ordinary xi retain their declared
+                       unsmoothed convention.
+      baseline       = required dictionary of bispectrum arrays and interpolation
+                       settings. It also needs tables['omega_m_z'] from the same
+                       background provider. This factory does not regenerate B when C
+                       sampling changes; use the theory producer to refine theory and
+                       projection together.
+      variance       = accepted and unused; smoothing inputs belong to the theory
+                       producer and are not passed into the projection model.
+
+      kernel_nz      = source-window interpolation node count used by fastnc's
+                       baseline.
       source_readers = explicit upstream spline readers for reference comparisons.
-      table_boost = dense uniform-table refinement for production linear readers.
-      fit_nz = native keyword passed through accuracy_model_settings; the
-          fit sampling itself belongs to the theory producer.
-      accuracy = dictionary of global and stage-specific multipliers.
-      adapter = production or notebook; both own the resolved input copies.
-      feedback = optional immutable FeedbackPair with paired total-matter
-          responses; the IA dictionary selects its common amplitude.
-      pixel_window = optional W(ell) at consecutive integers starting at zero.
-          Three-point angular observables use one W per leg. Raw projected
-          bispectra and ordinary xi retain their declared unsmoothed convention.
-      baseline = required dictionary of bispectrum arrays and interpolation settings.
-          It also needs tables['omega_m_z'] from the same background provider.
-          This factory does not regenerate B when C sampling changes; use the
-          theory producer to refine theory and projection together.
-      variance = accepted and unused; smoothing inputs belong to the
-          theory producer and are not passed into the projection model.
+      table_boost    = dense uniform-table refinement for production linear readers.
+      fit_nz         = native keyword passed through accuracy_model_settings; the fit
+                       sampling itself belongs to the theory producer.
+      accuracy       = dictionary of global and stage-specific multipliers.
+      adapter        = production or notebook; both own the resolved input copies.
     Returns:
       production.PhysicsModel, owning copies of its prepared physical state.
     Raises:

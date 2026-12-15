@@ -82,8 +82,9 @@ def configuration(neutrino_model="massless"):
 
     Arguments:
         neutrino_model = "massless" (refuses a positive neutrino mass) or
-            "single_fluid_effective_growth" (accepts it, treating massive
-            neutrinos as part of one clustering matter fluid).
+                         "single_fluid_effective_growth" (accepts it,
+                         treating massive neutrinos as part of one
+                         clustering matter fluid).
     Returns:
         dict of resolved settings; the comments below give units.
     Raises:
@@ -258,9 +259,10 @@ def check_point(
     runs before CAMB or the likelihood starts.
 
     Arguments:
-        settings = mapping returned by configuration().
+        settings   = mapping returned by configuration().
         parameters = dict {name: value} of the resolved input parameters.
-        nbin = number of source bins; DES_M1 to DES_M<nbin> are checked.
+        nbin       = number of source bins; DES_M1 to DES_M<nbin> are
+                     checked.
     Returns:
         nothing when the point is accepted.
     Raises:
@@ -311,8 +313,8 @@ def check_theory(
 
     Arguments:
         settings = mapping returned by configuration().
-        theory = the theory components of the Cobaya model, a mapping
-            {name: component} (model.theory).
+        theory   = the theory components of the Cobaya model, a mapping
+                   {name: component} (model.theory).
     Returns:
         nothing when the route is accepted.
     Raises:
@@ -372,13 +374,13 @@ def compute(
     production.physical_covariance runs the C terms.
 
     Arguments:
-        interface = the compiled cosmolike_des_3pcf_interface module, built
-            with covariance support.
+        interface  = the compiled cosmolike_des_3pcf_interface module,
+                     built with covariance support.
         likelihood = the des_3pcf.joint_shear likelihood object after one
-            evaluation (model.likelihood[name] of a Cobaya model).
-        settings = mapping returned by configuration().
-        indices = None for every row, or an integer array selecting rows
-            of likelihood.rows (in that order).
+                     evaluation (model.likelihood[name] of a Cobaya model).
+        settings   = mapping returned by configuration().
+        indices    = None for every row, or an integer array selecting rows
+                     of likelihood.rows (in that order).
     Returns:
         dict with "covariance" [nrow, nrow] (sum of the terms), "terms"
         [6, nrow, nrow], "term_names" (TERM_NAMES), "mean" [nrow] (the
@@ -508,12 +510,13 @@ def save(
     reads back with numpy.load(path, allow_pickle=False).
 
     Arguments:
-        path = output .npz file.
-        result = mapping returned by compute().
-        settings = mapping returned by configuration().
+        path        = output .npz file.
+        result      = mapping returned by compute().
+        settings    = mapping returned by configuration().
         input_files = dict {name relative to the project: Path}.
-        save_terms = True also stores terms [6, nrow, nrow] and term_names.
-        overwrite = True permits replacing an existing file.
+        save_terms  = True also stores terms [6, nrow, nrow] and
+                      term_names.
+        overwrite   = True permits replacing an existing file.
     Returns:
         the Path written.
     Raises:

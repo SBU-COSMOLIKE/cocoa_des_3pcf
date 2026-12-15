@@ -51,10 +51,10 @@ def init(
     """Install one small joint dataset with every row selected.
 
     Arguments:
-      compiled = the project extension;
+      compiled         = the project extension;
       data, covariance = the measurement and its covariance;
-      compression = optional [nmode, nrow] linear compression matrix;
-        None installs the uncompressed dataset.
+      compression      = optional [nmode, nrow] linear compression matrix; None
+                         installs the uncompressed dataset.
     """
     compiled.init_joint_data(
         data=np.ascontiguousarray(data, dtype=np.float64),
@@ -207,9 +207,10 @@ def dataset_copy(
     """Write case 5's dataset with absolute input paths into directory.
 
     Arguments:
-      directory = pytest tmp_path.
+      directory        = pytest tmp_path.
       compression_file = absolute path or "" for no compression.
-      mock_count = finite-simulation count; 0 selects the Gaussian likelihood.
+      mock_count       = finite-simulation count; 0 selects the Gaussian
+                         likelihood.
     Returns:
       the file name of the written dataset.
     """
@@ -472,8 +473,8 @@ def row_factors(
     """Return the product of (1 + m_i) over the shear legs of each row.
 
     Arguments:
-      bins = [nrow, 3] zero-based source bins; xi rows hold -1 in the
-          third column.
+      bins  = [nrow, 3] zero-based source bins; xi rows hold -1 in the third
+              column.
       point = parameter dictionary with DES_M1..DES_M4.
     Returns:
       one factor per row.

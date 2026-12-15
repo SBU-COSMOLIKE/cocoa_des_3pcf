@@ -119,20 +119,20 @@ def configure(
     or the dataset changes (it replaces the previous model).
 
     Arguments:
-      yaml = a numbered example yaml of this project (EXAMPLE_EVALUATE3 is
-        NLA, EXAMPLE_EVALUATE4 TATT; see the README for the others).
-      likelihood = keys that replace the yaml's des_3pcf.joint_shear
-        settings, for example {"data_file": "des_y3_xi3_sim.dataset",
-        "external_baryon_suppression": True}.
-      theory = theory blocks to add or replace, {name: options}; None as
-        options removes a block (for example {"bfmt": {...}} for baryonic
-        feedback on the two-point rows).
-      params = parameter entries to add or replace, in yaml form (a fixed
-        number, or a dict with a prior), for example the parameters of an
-        added theory block.
-      threads = OpenMP workers of the compiled projection (the
-        likelihood's omp_threads yaml key); the BLAS worker count is
-        separate and belongs to the notebook's setup cell.
+      yaml       = a numbered example yaml of this project (EXAMPLE_EVALUATE3 is NLA,
+                   EXAMPLE_EVALUATE4 TATT; see the README for the others).
+      likelihood = keys that replace the yaml's des_3pcf.joint_shear settings, for
+                   example {"data_file": "des_y3_xi3_sim.dataset",
+                   "external_baryon_suppression": True}.
+      theory     = theory blocks to add or replace, {name: options}; None as options
+                   removes a block (for example {"bfmt": {...}} for baryonic feedback on
+                   the two-point rows).
+      params     = parameter entries to add or replace, in yaml form (a fixed number, or
+                   a dict with a prior), for example the parameters of an added theory
+                   block.
+      threads    = OpenMP workers of the compiled projection (the likelihood's
+                   omp_threads yaml key); the BLAS worker count is separate and belongs
+                   to the notebook's setup cell.
     Side effects:
       closes the previous model and builds the new one (CAMB and the
       theory blocks initialize; no point is evaluated yet).
@@ -322,10 +322,10 @@ def datavector(
     grids.
 
     Arguments:
-      omegam, omegab, H0, ns, As_1e9 = cosmology (As_1e9 = 10^9 A_s); A1, A2, BTA = TATT
-        amplitudes (module docstring); shear_photoz_bias, M = the four
-        source photo-z shifts and shear calibrations; extra = parameters
-        of added theory blocks (configure(params=...)).
+      omegam, omegab, H0, ns, As_1e9 = cosmology (As_1e9 = 10^9 A_s).
+      A1, A2, BTA          = TATT amplitudes (module docstring).
+      shear_photoz_bias, M = the four source photo-z shifts and shear calibrations.
+      extra                = parameters of added theory blocks (configure(params=...)).
     Returns:
       (labels, values): labels = [ndata] row names built by the survey
         reader from each row's identity: the kind (xip, xim or map3),
@@ -586,12 +586,12 @@ def map3_components(
     in the full plan, which "prediction" lets the caller check.
 
     Arguments:
-      triplets = [ntriplet, 3] zero-based source bins; [0, 2, 3] is the
-        triplet labelled 134.
-      velocity_shear = the velocity-shear amplitude C_t in units of the
-        linear tidal-alignment coefficient C_1, for this decomposition
-        only; None takes the configured model's own DES_CT_1 (0 in the
-        numbered examples as shipped); the rest as in datavector.
+      triplets       = [ntriplet, 3] zero-based source bins; [0, 2, 3] is the triplet
+                       labelled 134.
+      velocity_shear = the velocity-shear amplitude C_t in units of the linear
+                       tidal-alignment coefficient C_1, for this decomposition only;
+                       None takes the configured model's own DES_CT_1 (0 in the numbered
+                       examples as shipped); the rest as in datavector.
     Returns:
       dictionary with
         components = "operators" (5 names), "placements" (8 names),

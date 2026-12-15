@@ -164,9 +164,9 @@ class MetalScalarSHT:
         """Prepare the ring geometry, Legendre seeds and FFT plans once.
 
         Arguments:
-          geometry = ducc0 HEALPix ring description (theta, phi0, nphi,
-            ringstart), as returned by Healpix_Base.sht_info().
-          lmax = harmonic cutoff of the coefficients.
+          geometry = ducc0 HEALPix ring description (theta, phi0, nphi, ringstart),
+                     as returned by Healpix_Base.sht_info().
+          lmax     = harmonic cutoff of the coefficients.
         Side effects:
           stores the recurrence constants and chirps as MLX arrays on the
           GPU; nothing here depends on a random realization.
@@ -519,12 +519,12 @@ class MetalScalarSHT:
         shown.
 
         Arguments:
-          values = the pixel map to fit (MLX float32 array over the
-            full-sky grid pixels, as synthesis returns).
-          tolerance = relative normal residual at which the iteration
-            stops; the independently measured final residual must stay
-            below three times this value.
-          maxiter = largest number of conjugate-gradient iterations.
+          values    = the pixel map to fit (MLX float32 array over the full-sky grid
+                      pixels, as synthesis returns).
+          tolerance = relative normal residual at which the iteration stops; the
+                      independently measured final residual must stay below three
+                      times this value.
+          maxiter   = largest number of conjugate-gradient iterations.
         Returns:
           (solution, diagnostics): the packed harmonic coefficients and
           {'iterations': count, 'normal_residual': measured value}.

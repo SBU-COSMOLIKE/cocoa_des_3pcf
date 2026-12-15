@@ -125,18 +125,22 @@ def generate_one(
     No physics, transform settings or random draw ordering depends on MPI.
 
     Arguments:
-      path = output .npy file of this map; seed = its random seed.
-      record, data = the calibration.yaml record and calibration.npz arrays
-        (target spectra, point-transform parameters, pixel noise sigma).
-      indices, geometry, ell, factor, nodes, weights = the footprint pixels
-        and transform tables returned by generate_maps.setup.
-      roots, variance = per-ell square roots of the Gaussian spectral
-        matrices and the target convergence variances (gaussian_spectra).
-      first, second = aperture weights applied to the two shear components.
-      workers = native transform threads.
-      precision, point_device, point_batch, gpu_sht, gpu_pipeline = the
-        arithmetic and device choices of main's command options.
-      diagnostics = optional list that receives per-bin stage timings.
+      record, data    = the calibration.yaml record and calibration.npz arrays (target
+                        spectra, point-transform parameters, pixel noise sigma).
+      indices, geometry, ell, factor, nodes, weights = the footprint pixels and
+          transform tables returned by generate_maps.setup.
+      roots, variance = per-ell square roots of the Gaussian spectral matrices and the
+                        target convergence variances (gaussian_spectra).
+      first, second   = aperture weights applied to the two shear components.
+
+      precision, point_device, point_batch, gpu_sht, gpu_pipeline = the arithmetic and
+          device choices of main's command options.
+
+      seed            = its random seed.
+      workers         = native transform threads.
+
+      path            = output .npy file of this map.
+      diagnostics     = optional list that receives per-bin stage timings.
     Returns:
       (generation seconds, measurement seconds, values[16]): values are
       the second and third aperture moments of 4 bins x 2 components,
@@ -410,10 +414,9 @@ def arithmetic_label(
     numerical-mode change mid-ensemble stays traceable to exact map IDs.
 
     Arguments:
-      path = the map's output file; an existing file is kept, not remade.
-      args = the parsed command options (precision, devices, batching).
-      gpu_sht = the Metal transform object of this rank, or None on a
-        CPU-only rank.
+      path    = the map's output file; an existing file is kept, not remade.
+      args    = the parsed command options (precision, devices, batching).
+      gpu_sht = the Metal transform object of this rank, or None on a CPU-only rank.
     Returns:
       one short string, e.g. 'recovered', 'metal_sht_float32_pipeline' or
       'cpu_float64_batch1'.
@@ -574,7 +577,8 @@ def prepare_output(
     for that copy. One process and many follow the same preparation.
 
     Arguments:
-      comm = the MPI communicator (Barrier); args = the parsed options.
+      comm = the MPI communicator (Barrier).
+      args = the parsed options.
       rank = this process's MPI rank.
     Returns:
       a namespace with folder, record (calibration.yaml), calibration_nside,
@@ -675,7 +679,8 @@ def prepare_generator(
     """Load the calibration arrays and bind them into one map generator.
 
     Arguments:
-      args = the parsed options; ensemble = prepare_output's namespace.
+      args       = the parsed options.
+      ensemble   = prepare_output's namespace.
       rank, size = this process's MPI rank and the number of ranks.
     Returns:
       (generate, gpu_sht): generate(path=..., seed=...) calls generate_one
@@ -757,9 +762,9 @@ def replay_journal(
     silently paper over it.
 
     Arguments:
-      folder = the ensemble output folder.
-      group = 'comparison' or 'validation'.
-      seed_start = the group's first seed; map n must carry seed_start+n.
+      folder        = the ensemble output folder.
+      group         = 'comparison' or 'validation'.
+      seed_start    = the group's first seed; map n must carry seed_start+n.
       bytes_per_map = exact file size of one saved float32 map.
     Returns:
       the set of finished map numbers.
@@ -806,7 +811,8 @@ def read_journals(
     """List the missing maps of both groups and open their journals.
 
     Arguments:
-      folder = the ensemble output folder; args = the parsed options.
+      folder        = the ensemble output folder.
+      args          = the parsed options.
       bytes_per_map = exact file size of one saved map.
     Returns:
       (pending, completed, streams): pending = [(group, number, seed)] of
@@ -884,10 +890,11 @@ def write_manifest(
     are added.
 
     Arguments:
-      args = the parsed options; ensemble = prepare_output's namespace.
-      metadata = the previous ensemble.yaml contents ({} for a new folder).
+      args               = the parsed options.
+      ensemble           = prepare_output's namespace.
+      metadata           = the previous ensemble.yaml contents ({} for a new folder).
       pending, completed = read_journals' missing maps and journaled count.
-      size = the number of MPI ranks.
+      size               = the number of MPI ranks.
     """
     folder = ensemble.folder
     generation_workers = max(1, size-1)
@@ -993,13 +1000,14 @@ def run_one_task(
     """Generate (or recover) one map after checking the disk reserve.
 
     Arguments:
-      task = (position in the pending list, (group, number, seed)).
-      folder = the ensemble folder; args = the parsed options.
-      generate = prepare_generator's bound map generator.
-      gpu_sht = this rank's Metal transform object, or None.
+      task          = (position in the pending list, (group, number, seed)).
+      folder        = the ensemble folder.
+      args          = the parsed options.
+      generate      = prepare_generator's bound map generator.
+      gpu_sht       = this rank's Metal transform object, or None.
       bytes_per_map = exact file size of one saved map.
-      disk_usage = function returning an object with the free bytes
-        (shutil.disk_usage).
+      disk_usage    = function returning an object with the free bytes
+                      (shutil.disk_usage).
     Returns:
       (position, generation seconds, measurement seconds, moments[16],
       arithmetic label): the message a worker sends to the coordinator.
@@ -1059,12 +1067,16 @@ def run_coordinator(
     finally runs verify_ensemble and writes COMPLETE.txt.
 
     Arguments:
-      comm = the MPI communicator (Get_size, send, recv, Iprobe).
-      args = the parsed options; ensemble = prepare_output's namespace.
+      args              = the parsed options.
+      ensemble          = prepare_output's namespace.
       generate, gpu_sht = prepare_generator's results (used with one rank).
-      clock = function returning seconds; sleep = function waiting seconds.
-      disk_usage = as in run_one_task; new_status = function returning an
-        MPI status object; printer = the function printing progress.
+
+      comm              = the MPI communicator (Get_size, send, recv, Iprobe).
+      clock             = function returning seconds.
+      sleep             = function waiting seconds.
+      disk_usage        = as in run_one_task.
+      new_status        = function returning an MPI status object.
+      printer           = the function printing progress.
     Raises:
       ValueError or OSError (before any map is generated) for a changed
       calibration hash, an inconsistent journal or too little disk space.
@@ -1242,10 +1254,11 @@ def run_worker(
     """Generate every map the coordinator sends, until None arrives.
 
     Arguments:
-      comm = the MPI communicator (recv from and send to rank zero).
-      args = the parsed options; ensemble = prepare_output's namespace.
+      comm              = the MPI communicator (recv from and send to rank zero).
+      args              = the parsed options.
+      ensemble          = prepare_output's namespace.
       generate, gpu_sht = prepare_generator's results.
-      disk_usage = as in run_one_task.
+      disk_usage        = as in run_one_task.
     """
     bytes_per_map = map_file_bytes(len(ensemble.indices))
     while True:

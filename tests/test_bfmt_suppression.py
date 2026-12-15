@@ -59,7 +59,7 @@ def synthetic_likelihood(
     get_result returns the supplied bfmt dictionary.
 
     Arguments:
-      h = dimensionless Hubble parameter of the point.
+      h    = dimensionless Hubble parameter of the point.
       rows = {z: R_P array over the request grid}, the bfmt result format.
     Returns:
       a _cosmolike_prototype_base instance ready for baryon_suppression_table.
@@ -91,7 +91,8 @@ def synthetic_rows(
     """Return a smooth suppression with a feature near k = 1/Mpc per redshift.
 
     Arguments:
-      z = redshift nodes; log10k = log10 of the request wavenumbers [1/Mpc].
+      z      = redshift nodes.
+      log10k = log10 of the request wavenumbers [1/Mpc].
     Returns:
       {z: R_P array}, positive, equal to one on large scales.
     """

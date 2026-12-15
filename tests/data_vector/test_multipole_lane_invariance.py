@@ -434,10 +434,11 @@ def assert_component_bits(
     """Compare all real and imaginary component entries, including signed zero.
 
     Arguments:
-      actual, expected = (real, imag) tuples, each array float64[4,3,3,3]
-          for the shared small-transform inputs' components, two sides
-          and angles.
-      context = description identifying the worker or reuse state on failure.
+      actual, expected = (real, imag) tuples, each array float64[4,3,3,3] for the
+                         shared small-transform inputs' components, two sides and
+                         angles.
+      context          = description identifying the worker or reuse state on
+                         failure.
     Raises:
       AssertionError when any float64 bit pattern differs.
     """
@@ -473,11 +474,11 @@ def test_small_mode_schedule_and_reuse(
     helper, exercising copies around the same retained C plan.
 
     Arguments:
-      compiled = project extension supplied by the existing session fixture.
-      mmax = angular cutoff zero, one or two; lmax remains three.
+      compiled     = project extension supplied by the existing session fixture.
+      mmax         = angular cutoff zero, one or two; lmax remains three.
       ordered_legs = explicit signed modes or historical transpose assembly.
-      convention = fastnc or TreeCorr component ordering and signs.
-      adapter = borrowed production input or copied notebook input.
+      convention   = fastnc or TreeCorr component ordering and signs.
+      adapter      = borrowed production input or copied notebook input.
     Raises:
       AssertionError for a changed output bit or an input change with no effect.
     Side effects:

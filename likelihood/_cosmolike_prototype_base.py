@@ -670,9 +670,10 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         the provider.
 
         Arguments:
-          extrap_kmin, extrap_kmax = how far below and above CAMB's
-            computed range the interpolator may extrapolate, in 1/Mpc
-            (passed through to get_Pk_interpolator).
+          extrap_kmin, extrap_kmax = how far below and above CAMB's computed
+                                     range the interpolator may extrapolate, in
+                                     1/Mpc (passed through to
+                                     get_Pk_interpolator).
         Returns:
           Cobaya's P(k, z) interpolator; its P(z, k) method evaluates
           the linear cold power in Mpc^3 at k in 1/Mpc.
@@ -985,11 +986,11 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         arrays set_cosmo_related stored.
 
         Arguments:
-          **params = the sampled nuisance values by name:
-            DES_DZ_S1..4 (photo-z shifts), DES_M1..4 (shear calibrations),
-            DES_A1_1, DES_A1_2, DES_A2_1, DES_A2_2, DES_BTA_1, DES_CT_1
-            (intrinsic alignment). A name the run does not sample reads
-            as 0 (no shift, no calibration, no alignment).
+          **params = the sampled nuisance values by name: DES_DZ_S1..4 (photo-z
+                     shifts), DES_M1..4 (shear calibrations), DES_A1_1, DES_A1_2,
+                     DES_A2_1, DES_A2_2, DES_BTA_1, DES_CT_1 (intrinsic
+                     alignment). A name the run does not sample reads as 0 (no
+                     shift, no calibration, no alignment).
 
         Side effects: sets cosmolike's source and lens samples and nuisance
         parameters; sets the attributes calibration, sources, ia and model
@@ -1205,8 +1206,8 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         Hot path: Cobaya calls this at every sampled point.
 
         Arguments:
-          **params = the sampled nuisance values by name (the list is in
-            the set_source_related docstring).
+          **params = the sampled nuisance values by name (the list is in the
+                     set_source_related docstring).
 
         Returns:
           float, the joint log-likelihood.

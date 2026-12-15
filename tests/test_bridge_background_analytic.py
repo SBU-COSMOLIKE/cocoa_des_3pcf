@@ -134,8 +134,8 @@ class BackgroundObserver:
 
         Arguments:
           compiled = the already imported project extension.
-          library = temporary observer library built from OBSERVER_SOURCE.
-          command = exact compiler command, retained for reproduction.
+          library  = temporary observer library built from OBSERVER_SOURCE.
+          command  = exact compiler command, retained for reproduction.
         """
         self.extension = ctypes.CDLL(name=compiled.__file__)
         self.observer = ctypes.CDLL(name=str(library))
@@ -283,7 +283,7 @@ def analytic_inputs(
 
     Arguments:
       count, maximum = background redshift count and upper boundary.
-      curvature = q in chi=L*z/(1+q*z); zero gives an exactly linear distance.
+      curvature      = q in chi=L*z/(1+q*z); zero gives an exactly linear distance.
       source_count, kernel_count, los_count = fixed auxiliary resolutions.
     Returns:
       complete direct-model inputs with the exact analytic inverse derivative.
@@ -410,8 +410,8 @@ def install_background(
     """Build the bridge model using public setters and ordinary h units.
 
     Arguments:
-      compiled = extension whose global core state is reset here.
-      inputs = analytic_inputs output; its exact dz/dchi is not installed.
+      compiled        = extension whose global core state is reset here.
+      inputs          = analytic_inputs output; its exact dz/dchi is not installed.
       construct_model = false reserves the first refresh for the C observer.
     Returns:
       the immutable bridge model when requested; otherwise None. A raw-input

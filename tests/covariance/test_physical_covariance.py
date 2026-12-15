@@ -212,7 +212,7 @@ def nfw_reference(
 
     Arguments:
         concentration = positive r200/r_s, dimensionless.
-        phase = one-dimensional float64 array of nonnegative q=k*r200.
+        phase         = one-dimensional float64 array of nonnegative q=k*r200.
 
     Returns:
         array = u(c,q), with the shape of phase and exact value one at zero.

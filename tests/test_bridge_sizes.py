@@ -166,8 +166,8 @@ def test_bridge_refuses_overflow_before_array_reads(
 
     Arguments:
         compiled = extension selected by pytest's project fixture.
-        kind = sources or feedback native setter.
-        counts = positive axis counts whose product exceeds INT_MAX.
+        kind     = sources or feedback native setter.
+        counts   = positive axis counts whose product exceeds INT_MAX.
     Returns:
         None; assertions require exit(1) and the precise size error.
     Side effects:
@@ -288,9 +288,9 @@ def test_source_count_follows_the_stored_table(
     """The refusal names the count of the table actually stored.
 
     Arguments:
-      case = "after_reset" (initial_setup, then everything except the
-        source table is installed again) or "without_reset" (a third bin
-        is declared without a matching table);
+      case    = "after_reset" (initial_setup, then everything except the source
+                table is installed again) or "without_reset" (a third bin is
+                declared without a matching table);
       message = the text the native refusal must contain.
     """
     program = PROGRAM.format(harness=u.CHILD_HARNESS_IMPORT, case=case)

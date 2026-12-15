@@ -114,7 +114,7 @@ def physical_inputs(amplitude=1.0):
 
     Arguments:
       amplitude = factor on the linear and nonlinear power (the state test
-        changes it to obtain a different cosmology).
+                  changes it to obtain a different cosmology).
     Returns:
       (parameters, tables): the scalar parameters and the table dictionary
       that native_inputs.two_point_spectra installs.

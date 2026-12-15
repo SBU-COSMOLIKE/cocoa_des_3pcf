@@ -64,7 +64,7 @@ def run_case(
     """Make one invalid call, which must terminate before returning data.
 
     Arguments:
-        case = named malformed geometry or covariance input.
+        case         = named malformed geometry or covariance input.
         adapter_name = production or notebook adapter.
 
     Returns:

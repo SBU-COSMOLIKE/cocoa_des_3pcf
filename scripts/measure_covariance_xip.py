@@ -57,8 +57,8 @@ def load_footprint(folder):
     """Return the footprint pixel positions of the downloaded maps.
 
     Arguments:
-      folder = chains/rafael/maps_cov_512_v2, holding indices_512.npy
-        (RING pixel IDs of the DES Y3 footprint at NSIDE 512).
+      folder = chains/rafael/maps_cov_512_v2, holding indices_512.npy (RING
+               pixel IDs of the DES Y3 footprint at NSIDE 512).
     Returns:
       (indices, ra_deg, dec_deg): the pixel IDs and their sky positions
       in degrees, each one-dimensional with one entry per retained pixel.
@@ -118,11 +118,12 @@ def shear_catalog(
 
     Arguments:
       ra_deg, dec_deg = pixel positions in degrees.
-      g1, g2 = the two shear components, one value per pixel.
-      flip_g2 = True reverses g2: the maps store east/north components
-        while TreeCorr's spherical basis points west and north. False is
-        used only for the recorded alternative-sign measurement and for
-        values that are already in TreeCorr's basis.
+      g1, g2          = the two shear components, one value per pixel.
+      flip_g2         = True reverses g2: the maps store east/north
+                        components while TreeCorr's spherical basis points
+                        west and north. False is used only for the recorded
+                        alternative-sign measurement and for values that are
+                        already in TreeCorr's basis.
     Returns:
       a treecorr.Catalog with equal pixel weights.
     """
@@ -186,14 +187,16 @@ def check_tree_against_pairs(
     brute-force cost.
 
     Arguments:
-      catalog = the first (subset) catalogue.
-      partner = the second subset catalogue for a cross-correlation, or
-        None for an auto-correlation.
+      catalog              = the first (subset) catalogue.
+      partner              = the second subset catalogue for a
+                             cross-correlation, or None for an
+                             auto-correlation.
       theta_min, theta_max = outer bin edges in arcminutes.
-      output_path = text file receiving the compared values.
-      header = the saved file's column description.
-      rtol = relative tolerance of both comparisons (the absolute one is
-        1e-16 for xi-plus and zero for the pair counts).
+      output_path          = text file receiving the compared values.
+      header               = the saved file's column description.
+      rtol                 = relative tolerance of both comparisons (the
+                             absolute one is 1e-16 for xi-plus and zero for
+                             the pair counts).
     Raises:
       ValueError when the tree and direct estimates or pair counts differ.
     Side effects:
@@ -262,10 +265,10 @@ def measure_primaries(
     each sign also gets the tree-versus-brute subset check.
 
     Arguments:
-      paths = the primary map files (run label varies; cut 0, draw 0).
+      paths  = the primary map files (run label varies; cut 0, draw 0).
       indices, ra_deg, dec_deg = the footprint (load_footprint).
-      theta_min_edges, theta_max_edges = the released per-bin edge arrays
-        of the four selected rows, in arcminutes.
+      theta_min_edges, theta_max_edges = the released per-bin edge arrays of
+          the four selected rows, in arcminutes.
       output = the output folder.
     Raises:
       ValueError for a wrong map shape or shifted measured bin edges.
@@ -372,11 +375,13 @@ def check_self_cross(
     TreeCorr's basis, so flip_g2 must not be applied a second time.
 
     Arguments:
-      catalog = the first primary map's catalogue (flip_g2=True applied).
-      ra_deg, dec_deg = the footprint pixel positions in degrees.
+      catalog              = the first primary map's catalogue (flip_g2=True
+                             applied).
+      ra_deg, dec_deg      = the footprint pixel positions in degrees.
       theta_min, theta_max = outer bin edges in arcminutes.
-      run = the primary map's run label, used to find its saved auto row.
-      output = the output folder holding xip.txt.
+      run                  = the primary map's run label, used to find its
+                             saved auto row.
+      output               = the output folder holding xip.txt.
     Raises:
       ValueError when the self-cross differs from the saved auto result.
     Side effects:

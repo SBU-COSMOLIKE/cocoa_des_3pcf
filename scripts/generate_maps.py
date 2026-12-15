@@ -190,7 +190,7 @@ def aperture_weights(
 
     Arguments:
       indices = one-dimensional HEALPix RING pixel IDs at the given NSIDE.
-      nside = map resolution; the angular apertures stay fixed.
+      nside   = map resolution; the angular apertures stay fixed.
     Returns:
       first, second = sparse [128,npixel] matrices multiplying g1 and g2.
       geometry = [64,5] center pixel ID, RA, Dec, two retained Q weights.
@@ -441,7 +441,8 @@ def measure_fit_inputs(
     """Measure the pseudo-spectra, convergence proxies and apertures of each map.
 
     Arguments:
-      paths = the primary map files; indices, geometry, ell, factor = setup().
+      paths               = the primary map files.
+      indices, geometry, ell, factor = setup().
       lmax, workers, sign = the --lmax, --workers and --second-sign options.
       first_weight, second_weight, centers = aperture_weights().
     Returns:
@@ -532,9 +533,9 @@ def deconvolve_spectra(
     """Turn the mean pseudo-spectra into target convergence spectra and noise.
 
     Arguments:
-      spectrum = [2, 4, 4, lmax+1] mean E and B pseudo-spectra.
+      spectrum    = [2, 4, 4, lmax+1] mean E and B pseudo-spectra.
       pixel_count = number of footprint pixels at NSIDE 512.
-      lmax = the harmonic cutoff.
+      lmax        = the harmonic cutoff.
     Returns:
       (cl[lmax+1, 4, 4], sigma_noise[4], change): the repaired target
       spectra, the per-pixel noise sigma of each source bin, and the
@@ -666,8 +667,8 @@ def fit_point_transform(
     """Fit the point transformation of one source bin to its quantiles.
 
     Arguments:
-      observed = the reconstructed convergence values of one source bin.
-      probabilities = the cumulative probabilities of the fitted quantiles.
+      observed       = the reconstructed convergence values of one source bin.
+      probabilities  = the cumulative probabilities of the fitted quantiles.
       nodes, weights = the Gaussian quadrature of setup().
     Returns:
       (parameters[5], family, rms): the chosen (a1, a2, b, x0, t), the

@@ -128,8 +128,8 @@ def xi(
 
     Arguments:
       route = compiled.notebook or compiled.production;
-      sign = +1 for a xi+ row, -1 for a xi- row, one entry per row;
-      bins = the two source bins of each row.
+      sign  = +1 for a xi+ row, -1 for a xi- row, one entry per row;
+      bins  = the two source bins of each row.
     Returns:
       the xi values of the two rows.
     """

@@ -124,7 +124,7 @@ def test_photoz_conventions():
 
             Arguments:
               interpolation = native spline (0), linear (1), or Steffen (2).
-              zmid = read the prepared nodes as left edges (0) or samples (1).
+              zmid          = read the prepared nodes as left edges (0) or samples (1).
 
             Returns:
               A copy of the 480-row prediction in the measurement order.

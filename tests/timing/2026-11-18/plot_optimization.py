@@ -67,7 +67,8 @@ def read_series(
 
     Arguments:
       records = JSON list for mean or covariance, following the module schema.
-      kind = mean or covariance; determines the required model/variant pairs.
+      kind    = mean or covariance; determines the required model/variant
+                pairs.
     Returns:
       List of owned dictionaries with seconds[3,10] float64 arrays.
     Raises:
@@ -172,7 +173,8 @@ def series_style(
     """Assign the declared model and implementation encodings.
 
     Arguments:
-      series = validated model/variant dictionary; kind = mean or covariance.
+      series = validated model/variant dictionary.
+      kind   = mean or covariance.
     Returns:
       Color, marker, line width, line style and marker-face color.
       Original curves are dashed/open; optimized curves are solid/filled.
@@ -253,7 +255,9 @@ def check_layout(
     """Keep the outside legend and labels clear of plotted data after drawing.
 
     Arguments:
-      figure = rendered figure; axes = its two panels; legend = shared legend.
+      figure = rendered figure.
+      axes   = its two panels.
+      legend = shared legend.
     Returns:
       None. The whole-axis legend check is conservative: its rectangle must
       also clear ticks and axis labels. Sampled lines check text against
@@ -306,7 +310,8 @@ def draw_figure(
     """Draw elapsed seconds and speedup with every measured point visible.
 
     Arguments:
-      series = validated timing dictionaries; kind = mean or covariance.
+      series = validated timing dictionaries.
+      kind   = mean or covariance.
     Returns:
       Figure with two panels and one outside legend. No title or footer is
       drawn. Its lines and labels have passed the display-coordinate checks.

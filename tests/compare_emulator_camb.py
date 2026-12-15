@@ -95,8 +95,8 @@ def get_precision(covariance=None):
     used to verify each saved mean.
 
     Arguments:
-      covariance = a joint covariance to invert instead of the native one;
-        None (the default) reads ci.get_joint_covariance().
+      covariance = a joint covariance to invert instead of the native one; None reads
+                   ci.get_joint_covariance() (default: None).
     Returns:
       precision = inverse of the masked, compressed joint covariance,
         exactly symmetric, square with one row per retained data row.
@@ -137,8 +137,7 @@ def main(
     reads the saved tables instead of new random draws.
 
     Arguments:
-      fisher = True for the FoM convergence check, False for the vector
-        comparison.
+      fisher  = True for the FoM convergence check, False for the vector comparison.
       ladders = {name: ladder} offered as --ladder in the FoM check.
     Side effects:
       changes the working directory to Cocoa/, writes results under the

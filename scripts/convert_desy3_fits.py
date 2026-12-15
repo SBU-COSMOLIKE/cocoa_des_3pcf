@@ -76,8 +76,8 @@ def _columns(
     """Raise ValueError if the table lacks one of the named columns.
 
     Arguments:
-      table = a FITS binary-table data object (hdu.data).
-      names = the column names the caller is about to read.
+      table     = a FITS binary-table data object (hdu.data).
+      names     = the column names the caller is about to read.
       extension = the FITS extension name, used in the error message.
     """
     for name in names:
@@ -131,8 +131,8 @@ def read_measurement(
 
     Arguments:
       two_point_path = FITS file with xip and xim extensions.
-      aperture_path = FITS file with a map3 extension.
-      nbin = number of source bins.
+      aperture_path  = FITS file with a map3 extension.
+      nbin           = number of source bins.
     Returns:
       kind[n], bins[n,3] (zero-based; third is -1 for xi), angles[n,3]
       (radians: xi lower/upper/centre, Map3 three radii) and values[n].

@@ -150,7 +150,7 @@ def notebook_cell(
     """Return the source of the code cell with a persistent cell ID.
 
     Arguments:
-      filename = notebook path relative to the project folder.
+      filename   = notebook path relative to the project folder.
       identifier = the cell's "id" field in the .ipynb JSON.
     Raises:
       AssertionError naming the notebook and the missing ID.
@@ -169,7 +169,7 @@ def notebook_functions(filename):
 
     Arguments:
       filename = notebook path relative to the project, for example
-        "EXAMPLE_FEEDBACK_SCENARIOS.ipynb".
+                 "EXAMPLE_FEEDBACK_SCENARIOS.ipynb".
     Returns:
       a module holding every name the definition cells define, registered
       in sys.modules (Cobaya looks up a theory class's module by name).
@@ -210,8 +210,8 @@ def amplitude_reports(forecast):
     """Execute the visible amplitude-report cell on a small supplied forecast.
 
     Arguments:
-      forecast = dictionary in the notebook's forecast format (names,
-        fiducial, s8_gradient, errors, information).
+      forecast = dictionary in the notebook's forecast format (names, fiducial,
+                 s8_gradient, errors, information).
     Returns:
       the notebook's amplitude_forecasts entry for this toy forecast.
     """
@@ -342,9 +342,10 @@ def baseline_input(
 
     Arguments:
         amplitude = positive B normalization in (Mpc/h)^6.
-        boost = dense intervals per input interval.
-        varying = include known multilinear coordinate dependence when true.
-        clamp = explicit boundary policy; zero rejects queries outside the table.
+        boost     = dense intervals per input interval.
+        varying   = include known multilinear coordinate dependence when true.
+        clamp     = explicit boundary policy; zero rejects queries outside the
+                    table.
 
     Returns:
         Dictionary of owned arrays and integer interpolation controls.
@@ -629,8 +630,8 @@ def install_bridge(
     """Install small controlled arrays in core structs, without building a model.
 
     Arguments:
-        compiled = current compiled extension.
-        inputs = physical_inputs dictionary.
+        compiled        = current compiled extension.
+        inputs          = physical_inputs dictionary.
         install_scalars = install legacy fit parameters only when requested.
 
     Returns:
@@ -692,8 +693,8 @@ def install_alignment(
     coefficient therefore tests fresh physics as well as Python identity.
 
     Arguments:
-        core = compiled module's process-global core bindings.
-        changed = coefficient name to increase by 0.15, or None.
+        core        = compiled module's process-global core bindings.
+        changed     = coefficient name to increase by 0.15, or None.
         linear_only = set quadratic and counterterm coefficients to zero.
     Returns:
         None. Updates the process-global intrinsic-alignment state.
@@ -766,7 +767,7 @@ def joint_precision(covariance):
 
     Arguments:
       covariance = the masked, compressed joint covariance, for example
-        ci.get_joint_covariance().
+                   ci.get_joint_covariance().
     Returns:
       precision = its inverse, exactly symmetric.
     Raises:
@@ -846,9 +847,9 @@ def model_inputs(version):
     """Return one of two models for covariance A/B comparisons.
 
     Arguments:
-      version = "a" or "b"; the two differ in cosmology, source count
-          and preparation sizes, so reusing any part of one for the
-          other is detectable.
+      version = "a" or "b"; the two differ in cosmology, source count and
+                preparation sizes, so reusing any part of one for the other is
+                detectable.
     """
     import numpy as np
 

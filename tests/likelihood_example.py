@@ -53,26 +53,30 @@ class NativeExample:
         active dataset, as in the other Cocoa projects.
 
         Arguments:
-          predict = function from a parameter dictionary to the full
-              prediction vector (one value per row of rows).
-          rows = the survey rows (labels, kinds, values) of the full vector.
-          covariance = full covariance matrix over those rows.
-          parameters = baseline parameter values; mean() starts from them.
-          data = measured full vector; None scores against the prediction
-              at the baseline point (a synthetic fiducial).
-          indices = row indices kept by the dataset mask; None keeps all.
-          compression = fixed LinearCompression applied after the mask,
-              or None.
-          mock_count = number of simulations behind a sample covariance;
-              0 means an exact covariance and a Gaussian likelihood, and
-              a nonzero count selects the finite-simulation (Percival)
-              form, whose wider tails account for the estimated C.
+          predict         = function from a parameter dictionary to the full
+                            prediction vector (one value per row of rows).
+          rows            = the survey rows (labels, kinds, values) of the full
+                            vector.
+          covariance      = full covariance matrix over those rows.
+          parameters      = baseline parameter values; mean() starts from them.
+          data            = measured full vector; None scores against the
+                            prediction at the baseline point (a synthetic
+                            fiducial).
+
+          indices         = row indices kept by the dataset mask; None keeps all.
+          compression     = fixed LinearCompression applied after the mask, or
+                            None.
+          mock_count      = number of simulations behind a sample covariance; 0
+                            means an exact covariance and a Gaussian likelihood,
+                            and a nonzero count selects the finite-simulation
+                            (Percival) form, whose wider tails account for the
+                            estimated C.
           parameter_count = number of fitted parameters, which enters the
-              finite-simulation exponent.
-          assumptions = the declared statistical conditions of the
-              finite-simulation form (independent Gaussian mocks,
-              independent data, compression independent of the sample);
-              required whenever mock_count is nonzero.
+                            finite-simulation exponent.
+          assumptions     = the declared statistical conditions of the
+                            finite-simulation form (independent Gaussian mocks,
+                            independent data, compression independent of the
+                            sample); required whenever mock_count is nonzero.
         Raises:
           ValueError before any native install when a baseline value is
           not a finite scalar, a required assumption is missing or the

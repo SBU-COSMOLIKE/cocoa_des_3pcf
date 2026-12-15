@@ -390,8 +390,8 @@ def mixed_inputs(large_area):
     """Return mixed estimators with repeated and differently ordered fields.
 
     Arguments:
-        large_area = 0 retains the finite circular center window; 1 uses
-            the declared large-area limit for short-mode terms.
+        large_area = 0 retains the finite circular center window; 1 uses the
+                     declared large-area limit for short-mode terms.
 
     Returns:
         dict = eight estimator rows, six fields and the small fixed grids

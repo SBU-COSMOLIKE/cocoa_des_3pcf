@@ -66,7 +66,7 @@ def analytic_bispectrum(
     """Evaluate the known multilinear ln B function at physical triangles.
 
     Arguments:
-        sides = positive triangle magnitudes [n,3], in h/Mpc, any side order.
+        sides     = positive triangle magnitudes [n,3], in h/Mpc, any side order.
         redshifts = one redshift per triangle [n].
         amplitude = B normalization in (Mpc/h)^6.
 

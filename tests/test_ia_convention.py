@@ -43,9 +43,11 @@ def paper_bispectra(
     """Second-order IA bispectra of one triangle, from the paper.
 
     Arguments:
-      sides = (k1, k2, k3) in h/Mpc with k1 + k2 + k3 = 0; the shear is
-        measured in the frame whose x axis is along k3.
-      power = (P(k1), P(k2), P(k3)), the IA power at that redshift.
+      sides           = (k1, k2, k3) in h/Mpc with k1 + k2 + k3 = 0; the
+                        shear is measured in the frame whose x axis is
+                        along k3.
+      power           = (P(k1), P(k2), P(k3)), the IA power at that
+                        redshift.
       c1, c2, c1d, ct = C_1, C_2, C_1delta and C_t at that redshift.
     Returns:
       dictionary: "ddE" (Eq. 51 without its C_1 B_tree term, plus

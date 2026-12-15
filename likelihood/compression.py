@@ -71,7 +71,7 @@ def labels_match(
     which is far below the width of any bin.
 
     Arguments:
-      first = [nrow] text labels.
+      first  = [nrow] text labels.
       second = [nrow] text labels to compare with them.
 
     Returns:
@@ -145,10 +145,11 @@ class LinearCompression:
     transform can never be applied to a reordered or re-cut vector.
 
     Arguments:
-      matrix = finite [noutput,ninput] matrix with independent rows.
-      input_labels = unique labels in original measurement order.
+      matrix        = finite [noutput,ninput] matrix with independent rows.
+      input_labels  = unique labels in original measurement order.
       output_labels = unique names for modes and retained measurements.
-      metadata = JSON-compatible provenance of training or an imported matrix.
+      metadata      = JSON-compatible provenance of training or an imported
+                      matrix.
     Side effects:
       Copies all arrays. Subsequent caller edits cannot change the statistic.
     """
@@ -164,7 +165,7 @@ class LinearCompression:
 
         Arguments:
           matrix, input_labels, output_labels, metadata = see the class
-            docstring.
+                                                          docstring.
 
         Raises:
           ValueError when the matrix is not a finite short-wide 2D array,
@@ -256,8 +257,8 @@ class LinearCompression:
         """Transform a data vector or a derivative matrix into mode space.
 
         Arguments:
-          values = vector [ninput] or derivative matrix
-            [ninput,nparameter], finite, in the training row order.
+          values = vector [ninput] or derivative matrix [ninput,nparameter],
+                   finite, in the training row order.
 
         Returns:
           the product T @ values: [noutput] or [noutput,nparameter].
@@ -282,8 +283,8 @@ class LinearCompression:
         retained rows.
 
         Arguments:
-          values = symmetric covariance [ninput,ninput] in the training
-            row order.
+          values = symmetric covariance [ninput,ninput] in the training row
+                   order.
 
         Returns:
           compressed covariance [noutput,noutput].
@@ -375,17 +376,19 @@ def fit_compression(
     uncompressed Map3 rows already carry the subtracted response.
 
     Arguments:
-      covariance = positive [ndata,ndata] training covariance.
-      derivatives = [ndata,nparameter], including every varied nuisance column.
+      covariance   = positive [ndata,ndata] training covariance.
+      derivatives  = [ndata,nparameter], including every varied nuisance
+                     column.
       labels, kind = [ndata] row labels and xip/xim/map3 identifiers.
-      mode = 'joint', 'xi_moped', or 'conditional_xi'. The latter two
-        retain each Map3 row and compress only xi. No implicit default.
-      metadata = source and training point, supplied by the caller.
-      rtol = relative singular-value cutoff after unit-norm column
-        scaling. The default 1e-10 sits far below any physically
-        distinct response direction yet far above the float64 round-off
-        of the scaled SVD (about 1e-15), so it drops only numerically
-        duplicate modes.
+      mode         = 'joint', 'xi_moped', or 'conditional_xi'. The latter two
+                     retain each Map3 row and compress only xi. No implicit
+                     default.
+      metadata     = source and training point, supplied by the caller.
+      rtol         = relative singular-value cutoff after unit-norm column
+                     scaling. The default 1e-10 sits far below any physically
+                     distinct response direction yet far above the float64
+                     round-off of the scaled SVD (about 1e-15), so it drops
+                     only numerically duplicate modes.
     Returns:
       LinearCompression holding its own copies of the matrix and labels;
       its metadata records the rank and singular values.
@@ -586,11 +589,11 @@ def finite_simulation_factors(
 
     Arguments:
       simulations = N_s, the number of simulations behind the covariance.
-      size = n_d, the number of data points (after any compression).
-      parameters = n_p, the number of sampled parameters (the .dataset key
-                   parameter_count).
-      chi2_min = best-fit chi2 of the data with the raw S^-1, as in
-                 the Percival density; 0 for a noise-free vector.
+      size        = n_d, the number of data points (after any compression).
+      parameters  = n_p, the number of sampled parameters (the .dataset key
+                    parameter_count).
+      chi2_min    = best-fit chi2 of the data with the raw S^-1, as in the
+                    Percival density; 0 for a noise-free vector.
     Returns:
       dict with
         hartlap = alpha = (N_s - n_d - 2) / (N_s - 1): E[S^-1] =
