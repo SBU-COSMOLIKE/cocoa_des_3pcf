@@ -9,11 +9,14 @@
 #SBATCH --cpus-per-task=5
 #SBATCH --exclusive
 #SBATCH --time=05:00:00
+#SBATCH --partition=high_priority
+#SBATCH --qos=user_qos_timeifler
+#SBATCH --account=timeifler
 #SBATCH --export=ALL
 
 # Submit from the activated Cocoa/ folder. The cluster allocation has
 # 18 ranks with 5 OpenMP threads each; --case 5 needs the external
-# compression chains. No cluster modules or account are assumed here.
+# compression chains. No cluster modules are assumed here.
 #   sbatch projects/des_3pcf/tests/data_vector/run_uofa.sbatch
 #   sbatch projects/des_3pcf/tests/data_vector/run_uofa.sbatch --case 5
 #   sbatch projects/des_3pcf/tests/data_vector/run_uofa.sbatch --resume DIR
