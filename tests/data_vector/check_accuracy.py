@@ -19,6 +19,8 @@ PROJECT = Path(__file__).resolve().parents[2]
 CORE = PROJECT.parents[1] / "external_modules/code/cosmolike_core"
 REFERENCE = PROJECT / "tests/fisher_reference/w0wa"
 LIKELIHOOD = "des_3pcf.joint_shear"
+sys.path.insert(0, str(CORE))
+import shared_test_units.worker_process  # noqa: E402
 
 # Several projects have a file named cocoa_test_utils.py. Use this project's
 # harness under the same unambiguous name as tests/data_vector/conftest.py.
@@ -40,7 +42,6 @@ if __name__ == "__main__":
     # MPI distributes independent points. Cobaya itself runs locally.
     os.environ["COBAYA_NOMPI"] = "1"
     u.serial_blas(os.environ)
-    sys.path.insert(0, str(CORE))
     sys.path.insert(0, str(PROJECT / "interface"))
 
 import numpy as np

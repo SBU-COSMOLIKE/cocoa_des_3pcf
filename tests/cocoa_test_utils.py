@@ -68,6 +68,8 @@ HARNESS_PATH = TESTS_DIR / "cocoa_test_utils.py"
 CHILD_HARNESS_IMPORT = f"""
 import importlib.util
 import sys
+sys.path.insert(0, {str(CORE_DIR)!r})
+import shared_test_units.worker_process
 harness_spec = importlib.util.spec_from_file_location(
     {HARNESS_NAME!r}, {str(HARNESS_PATH)!r})
 u = importlib.util.module_from_spec(harness_spec)

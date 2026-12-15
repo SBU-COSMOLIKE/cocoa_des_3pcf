@@ -25,7 +25,7 @@ fi
 ( source "${ROOTDIR:?}/installation_scripts/flags_check.sh" ) || return 1
 
 unset_env_vars () {
-  unset -v PROJECT_DIR CORE_DIR TESTS_DIR DATA_VECTOR_DIR SCRIPT PYTHON MPIRUN
+  unset -v PROJECT_DIR CORE_DIR RANK_ENTRY TESTS_DIR DATA_VECTOR_DIR SCRIPT PYTHON MPIRUN
   unset -v RESUME CASES CASE CASE_REQUESTED WITH_FISHER WITH_REGRESSION RUN_NAME
   unset -v OUTPUT_ROOT RUN_DIR
   unset -v PROGRESS SUMMARY SAVED_CASES RANKS THREADS ITEM START STATUS
@@ -81,7 +81,7 @@ run_step () {
   local START STATUS STEP_SECONDS LINE
   local -a RESULTS
   shift
-  if step_done "${NAME}"; then
+  if [ "${NAME}" != worker_preflight ] && step_done "${NAME}"; then
     printf 'SKIP %s (finished)\n' "${NAME}"
     return 0
   fi
@@ -110,7 +110,7 @@ run_step () {
     "$@"
   ) 2>&1 | tee -a "${LOG:?}" | while IFS= read -r LINE; do
     case "${LINE}" in
-      *Progress*|*progress*|*checked*|*passed*|*failed*|*FAIL*|*Error*|*ERROR*|*Traceback*)
+      *Progress*|*progress*|*skipped:*|*checked*|*passed*|*failed*|*FAIL*|*Error*|*ERROR*|*Traceback*)
         printf '%s\n' "${LINE}" ;;
     esac
   done; then
@@ -177,6 +177,7 @@ done
 
 PROJECT_DIR="${ROOTDIR%/}/projects/des_3pcf"
 CORE_DIR="${ROOTDIR%/}/external_modules/code/cosmolike_core"
+RANK_ENTRY="${CORE_DIR}/shared_test_units/rank_entry.py"
 TESTS_DIR="${PROJECT_DIR:?}/tests"
 DATA_VECTOR_DIR="${TESTS_DIR:?}/data_vector"
 SCRIPT="${DATA_VECTOR_DIR:?}/check_accuracy.py"
@@ -288,41 +289,47 @@ PASSED=0
 FAILED=0
 printf 'RUN FOLDER: %s\n' "$(display_run_path "${RUN_DIR:?}")"
 
+run_step worker_preflight "${LAUNCHER[@]}" "${PYTHON:?}" -u -m mpi4py "${RANK_ENTRY}" \
+  "${CORE_DIR}/shared_test_units/worker_preflight.py" "${PROJECT_DIR}" \
+  --ranks "${RANKS}" --threads "${THREADS}" --directory "${RUN_DIR}" \
+  || { error 'OpenMP worker preflight failed'; return 1; }
+
 # Check every selected configuration before any model is built. Case 5 is
 # available with --case 5 after its external compression chains are present.
 for CASE in ${CASES:?}; do
   mkdir -p "${RUN_DIR:?}/case${CASE}" || { error 'cannot create case folder'; return 1; }
-  run_step "case${CASE}_check" "${PYTHON:?}" -u "${SCRIPT:?}" check \
+  run_step "case${CASE}_check" "${PYTHON:?}" -u "${RANK_ENTRY}" "${SCRIPT:?}" check \
     --case "${CASE}" --output "${RUN_DIR:?}/case${CASE}" \
     || { error "settings check failed for case ${CASE}"; return 1; }
 done
 
 # The focused controls are cheap. The rest of the data-vector regression
 # sector includes physical calculations and runs only on explicit request.
-run_step pytest_controls "${PYTHON:?}" -u -m pytest -o addopts= -q \
+run_step pytest_controls "${PYTHON:?}" -u "${RANK_ENTRY}" -m pytest -o addopts= -q \
   -p no:cacheprovider "${DATA_VECTOR_DIR:?}/test_joint_accuracy.py" \
+  "${CORE_DIR}/shared_test_units/tests/test_worker_launches.py" \
   "${TESTS_DIR:?}/test_accuracy_controls.py" \
   || { error 'accuracy controls pytest failed'; return 1; }
 if [ "${WITH_REGRESSION:-0}" = 1 ]; then
-  run_step pytest_regression "${PYTHON:?}" -u -m pytest -o addopts= -q \
+  run_step pytest_regression "${PYTHON:?}" -u "${RANK_ENTRY}" -m pytest -o addopts= -q \
     -p no:cacheprovider "${DATA_VECTOR_DIR:?}" -k 'not e5' \
     || { error 'data-vector regression pytest failed'; return 1; }
 fi
 
 for CASE in ${CASES:?}; do
-  run_step "case${CASE}_draw" "${LAUNCHER[@]}" "${PYTHON:?}" -u -m mpi4py \
+  run_step "case${CASE}_draw" "${LAUNCHER[@]}" "${PYTHON:?}" -u -m mpi4py "${RANK_ENTRY}" \
     "${SCRIPT:?}" draw --case "${CASE}" --output "${RUN_DIR:?}/case${CASE}" --mpi \
     || { error "draw failed for case ${CASE}"; return 1; }
-  run_step "case${CASE}_scan" "${LAUNCHER[@]}" "${PYTHON:?}" -u -m mpi4py \
+  run_step "case${CASE}_scan" "${LAUNCHER[@]}" "${PYTHON:?}" -u -m mpi4py "${RANK_ENTRY}" \
     "${SCRIPT:?}" scan --case "${CASE}" --output "${RUN_DIR:?}/case${CASE}" --mpi \
     || { error "scan failed for case ${CASE}"; return 1; }
-  run_step "case${CASE}_nmodels" "${LAUNCHER[@]}" "${PYTHON:?}" -u -m mpi4py \
+  run_step "case${CASE}_nmodels" "${LAUNCHER[@]}" "${PYTHON:?}" -u -m mpi4py "${RANK_ENTRY}" \
     "${SCRIPT:?}" nmodels --case "${CASE}" --output "${RUN_DIR:?}/case${CASE}" --mpi \
     || { error "nmodels failed for case ${CASE}"; return 1; }
 done
 
 if [ "${WITH_FISHER}" = 1 ]; then
-  run_step fisher "${LAUNCHER[@]}" "${PYTHON:?}" -u -m mpi4py \
+  run_step fisher "${LAUNCHER[@]}" "${PYTHON:?}" -u -m mpi4py "${RANK_ENTRY}" \
     "${TESTS_DIR:?}/check_fom_convergence.py" --mpi --ladder joint \
     --output "${RUN_DIR:?}/fisher" \
     || { error 'FoM convergence failed'; return 1; }

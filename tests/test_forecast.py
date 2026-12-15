@@ -11,6 +11,15 @@ sourced):
     python -m pytest -q ./projects/des_3pcf/tests/test_forecast.py
 """
 
+from pathlib import Path
+import sys
+
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[3] / "external_modules/code/cosmolike_core"),
+)
+import shared_test_units.worker_process  # noqa: E402
+
 import numpy as np
 import pytest
 from scipy.special import roots_genlaguerre, gamma

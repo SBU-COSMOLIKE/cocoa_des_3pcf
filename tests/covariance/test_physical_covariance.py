@@ -9,9 +9,13 @@ integrated references for the halo and xi transforms. No timing is measured.
 import importlib.util
 import os
 from pathlib import Path
-import subprocess
 import sys
 
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[4] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import mpmath
 import numpy as np
 import pytest
@@ -1171,7 +1175,7 @@ def test_analytic_xi_noise_refuses_incompatible_geometry(
     __main__ block) submits them in a child interpreter instead, and the
     test reads that child's exit status and diagnostic message.
     """
-    result = subprocess.run(
+    result = run_worker(
         args=[
             sys.executable,
             "-B",

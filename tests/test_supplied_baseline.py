@@ -21,9 +21,13 @@ import gc
 import importlib.util
 import os
 from pathlib import Path
-import subprocess
 import sys
 
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[3] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import numpy as np
 import pytest
 
@@ -618,7 +622,7 @@ def test_supplied_refusals_in_fresh_process(
     environment["OMP_NUM_THREADS"] = "1"
     u.serial_blas(environment)
     environment["THREEPCF_TEST_INTERFACE"] = str(Path(compiled.__file__).parent)
-    run = subprocess.run(
+    run = run_worker(
         args=[
             sys.executable,
             str(u.TESTS_DIR / "refusal_worker.py"),

@@ -22,9 +22,14 @@ import importlib.util
 import os
 import shlex
 import shutil
-import subprocess
 import sys
 
+from pathlib import Path
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[3] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import numpy as np
 import pytest
 
@@ -558,7 +563,7 @@ def alias_helper(
             str(library),
         ],
     )
-    subprocess.run(
+    run_worker(
         args=command,
         check=True,
         capture_output=True,
@@ -790,7 +795,7 @@ def test_second_refresh_consumer_is_refused(alias_helper):
         harness=u.CHILD_HARNESS_IMPORT,
         helper=alias_helper._name,
     )
-    result = subprocess.run(
+    result = run_worker(
         args=[
             sys.executable,
             "-B",

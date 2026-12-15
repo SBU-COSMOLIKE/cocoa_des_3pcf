@@ -32,9 +32,13 @@ sourced):
 
 import json
 from pathlib import Path
-import subprocess
 import sys
 
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[3] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import numpy as np
 import pytest
 
@@ -644,6 +648,7 @@ def test_call_before_initialization_is_refused():
     spectra are refused while no linear power is installed.
     """
     code = (
+        "import shared_test_units.worker_process\n"
         "import numpy as np\n"
         "import cosmolike_des_3pcf_interface as ci\n"
         "for call in (\n"
@@ -673,7 +678,7 @@ def test_call_before_initialization_is_refused():
         "    raise SystemExit('no refusal without a linear power')\n"
         "print('refused three times')\n"
     )
-    completed = subprocess.run(
+    completed = run_worker(
         [sys.executable, "-c", code],
         capture_output=True,
         text=True,

@@ -23,9 +23,13 @@ sourced):
 """
 
 from pathlib import Path
-import subprocess
 import sys
 
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[4] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import numpy as np
 import pytest
 
@@ -94,7 +98,7 @@ def test_invalid_transform_stops(
     diagnostic,  # expected diagnostic fragment for the rejected input
 ):
     """The contract check, rather than a sanitizer, names the failure."""
-    result = subprocess.run(
+    result = run_worker(
         args=[
             sys.executable,
             "-B",

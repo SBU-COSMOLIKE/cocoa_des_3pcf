@@ -27,10 +27,14 @@ sourced):
 
 import json
 from pathlib import Path
-import subprocess
 import sys
 from types import SimpleNamespace
 
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[3] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import numpy as np
 import pytest
 
@@ -75,7 +79,7 @@ def test_summary_rejects_nonfinite_predictions(tmp_path):
 
 def test_driver_records_boundaries_recomputation_and_agreement(tmp_path):
     """Two points, one and two threads: every check of the driver passes."""
-    result = subprocess.run(
+    result = run_worker(
         args=[
             sys.executable,
             "-B",

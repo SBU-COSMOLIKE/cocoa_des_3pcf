@@ -44,10 +44,14 @@ os.environ.setdefault("OMP_NUM_THREADS", os.environ.get("COCOA_TEST_OMP_THREADS"
 from datetime import datetime, timezone
 import importlib.util
 from pathlib import Path
-import subprocess
 import sys
 import unittest
 
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[4] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import numpy as np
 
 PROJECT = Path(__file__).resolve().parents[2]
@@ -158,7 +162,7 @@ class TestMatterSpectrumEmulator(unittest.TestCase):
                 count,
                 str(path),
             )
-        result = subprocess.run(
+        result = run_worker(
             [
                 sys.executable,
                 str(project / "tests/compare_emulator_camb.py"),

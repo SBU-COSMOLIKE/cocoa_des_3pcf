@@ -11,8 +11,12 @@ sourced):
 """
 
 from pathlib import Path
-import subprocess
 import sys
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[3] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import pytest
 import numpy as np
 
@@ -41,7 +45,7 @@ def test_invalid_inputs_stop(
     adapter,  # public interface to exercise (production or notebook)
 ):
     """Inspect the expected process exit without intercepting core behavior."""
-    result = subprocess.run(
+    result = run_worker(
         args=[
             sys.executable,
             "-B",
@@ -177,6 +181,7 @@ def test_notebook_route_converts_int64(compiled):
 
 
 CHILD = """
+import shared_test_units.worker_process
 import numpy as np
 import cosmolike_des_3pcf_interface as compiled
 {inputs}
@@ -220,7 +225,7 @@ def test_integer_refusals(
         sign=sign,
         dtype=dtype,
     )
-    result = subprocess.run(
+    result = run_worker(
         args=[
             sys.executable,
             "-B",

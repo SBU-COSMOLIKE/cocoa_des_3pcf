@@ -72,6 +72,7 @@ root = project.parents[1]
 core = root / "external_modules/code/cosmolike_core"
 interface = Path(os.environ.get("COCOA_TEST_INTERFACE_DIR", project / "interface"))
 sys.path.insert(0, str(core))
+import shared_test_units.worker_process  # noqa: E402
 sys.path.insert(0, str(interface))
 sys.path.insert(0, str(root / "cobaya"))
 

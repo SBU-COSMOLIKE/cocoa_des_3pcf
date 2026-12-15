@@ -14,13 +14,19 @@ sourced):
     python -m pytest -q ./projects/des_3pcf/tests/test_nz_table_bin_count.py
 """
 
-import subprocess
 import sys
 
+from pathlib import Path
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[3] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import pytest
 
 
 PROGRAM = """
+import shared_test_units.worker_process
 import ctypes
 import numpy as np
 import cosmolike_des_3pcf_interface as compiled
@@ -78,7 +84,7 @@ def test_reader_refuses_a_declared_count_without_its_table(
         install=install,
         later=later,
     )
-    result = subprocess.run(
+    result = run_worker(
         args=[
             sys.executable,
             "-B",

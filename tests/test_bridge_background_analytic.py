@@ -28,9 +28,13 @@ import os
 from pathlib import Path
 import shlex
 import shutil
-import subprocess
 import sys
 
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[3] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import numpy as np
 import pytest
 import yaml
@@ -246,7 +250,7 @@ def background_observer(
         "-o",
         str(library),
     ])
-    subprocess.run(
+    run_worker(
         args=command,
         check=True,
         capture_output=True,

@@ -23,11 +23,15 @@ sourced):
 
 import json
 from pathlib import Path
+import sys
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[3] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import numpy as np
 import pytest
 PROJECT = Path(__file__).resolve().parents[1]
-import subprocess
-import sys
 COCOA = PROJECT.parents[1]
 
 
@@ -324,6 +328,7 @@ def test_production_likelihood_refuses_mock_trained_compression(tmp_path):
 # same arrays. A has six rows, keeps five and compresses them to three with
 # 400 mocks; B has nine rows, keeps four, no compression, Gaussian.
 DATASETS = """
+import shared_test_units.worker_process
 import numpy as np
 def dataset(name):
     if name == "A":
@@ -387,7 +392,7 @@ def test_dataset_sequence_matches_a_fresh_interpreter(compiled):
     assert again == first
 
     # Step 2: a fresh interpreter that only ever saw A.
-    result = subprocess.run(
+    result = run_worker(
         args=[
             sys.executable,
             "-B",

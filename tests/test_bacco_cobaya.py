@@ -12,8 +12,13 @@ sourced):
 from copy import deepcopy
 from pathlib import Path
 import shlex
-import subprocess
 
+import sys
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[3] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import numpy as np
 import pytest
 import yaml
@@ -368,7 +373,7 @@ def test_cocoa_registration_and_cleanup(
     cleanup = shlex.quote(str(COCOA / "installation_scripts/flags_impl_unset_keys.sh"))
     script += f"source {cleanup}\n"
     script += 'test -z "${IGNORE_BACCO_BISPECTRUM_CODE+x}"\n'
-    result = subprocess.run(
+    result = run_worker(
         args=[
             "bash",
             "-c",

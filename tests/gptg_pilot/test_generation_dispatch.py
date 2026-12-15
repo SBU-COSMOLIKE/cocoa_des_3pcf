@@ -26,6 +26,12 @@ import importlib.util
 import os
 import sys
 from types import SimpleNamespace
+from pathlib import Path
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[4] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import numpy as np
 import pytest
 import yaml
@@ -51,7 +57,6 @@ if HARNESS_NAME not in sys.modules:
         del sys.modules[HARNESS_NAME]
         raise
 u = sys.modules[HARNESS_NAME]
-import subprocess
 
 
 # The first two comparison seeds of the ensemble.
@@ -362,6 +367,7 @@ PARENTS = np.array([
 # A child interpreter imports the two production modules with one OpenMP
 # thread requested and prints the value left afterwards.
 THREAD_PROGRAM = """
+import shared_test_units.worker_process
 import os
 import sys
 sys.path.insert(0, {scripts!r})
@@ -393,7 +399,7 @@ def test_imports_keep_the_requested_thread_count():
     environment = dict(os.environ)
     environment["OMP_NUM_THREADS"] = "1"
     program = THREAD_PROGRAM.format(scripts=str(u.PROJECT_DIR / "scripts"))
-    result = subprocess.run(
+    result = run_worker(
         args=[
             sys.executable,
             "-c",

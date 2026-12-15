@@ -15,9 +15,13 @@ import hashlib
 import importlib.util
 import os
 from pathlib import Path
-import subprocess
 import sys
 
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[3] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import numpy as np
 import pytest
 import yaml
@@ -293,7 +297,7 @@ def run_example(
         str(root),
     ]
     arguments.extend(options)
-    return subprocess.run(
+    return run_worker(
         args=arguments,
         env=environment,
         capture_output=True,

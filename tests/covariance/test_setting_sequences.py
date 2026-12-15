@@ -8,9 +8,13 @@ test state ownership and rebuilding, not integration accuracy or speed.
 import importlib.util
 import os
 from pathlib import Path
-import subprocess
 import sys
 
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[4] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import numpy as np
 import pytest
 
@@ -254,7 +258,7 @@ def fresh_references(tmp_path_factory):
         references[adapter_name] = {}
         for state in STATE_NAMES:
             destination = directory / f"{adapter_name}_{state}.npz"
-            result = subprocess.run(
+            result = run_worker(
                 args=[
                     sys.executable,
                     "-B",

@@ -12,14 +12,17 @@ sourced):
 """
 
 from pathlib import Path
-import subprocess
 import sys
 
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[3] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import pytest
 
 
 PROJECT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(PROJECT.parents[1] / "external_modules/code/cosmolike_core"))
 from theory.bacco_bispectrum.response import BaccoSettings
 
 
@@ -71,8 +74,13 @@ else:
 '''
     # Prepend the temporary directory before importing the package in a fresh
     # interpreter. The parent's installation and imported modules stay intact.
-    startup = f"import sys; sys.path[:0] = {[str(tmp_path)]!r}\n"
-    result = subprocess.run(
+    core_path = PROJECT.parents[1] / "external_modules/code/cosmolike_core"
+    startup = (
+        f"import sys; sys.path[:0] = "
+        f"{[str(tmp_path), str(core_path)]!r}\n"
+        "import shared_test_units.worker_process\n"
+    )
+    result = run_worker(
         args=[
             sys.executable,
             "-B",

@@ -34,9 +34,13 @@ sourced):
 import importlib.util
 import os
 from pathlib import Path
-import subprocess
 import sys
 
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[4] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import numpy as np
 import pytest
 
@@ -467,7 +471,7 @@ def fresh_snapshot(
         "VECLIB_MAXIMUM_THREADS",
     ):
         environment[name] = "1"
-    process = subprocess.run(
+    process = run_worker(
         args=[
             sys.executable,
             "-B",

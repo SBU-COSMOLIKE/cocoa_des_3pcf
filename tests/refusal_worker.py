@@ -21,10 +21,14 @@ import os
 from pathlib import Path
 import sys
 
+PROJECT = Path(__file__).resolve().parents[1]
+CORE = PROJECT.parents[1] / "external_modules/code/cosmolike_core"
+sys.path.insert(0, str(CORE))
+import shared_test_units.worker_process  # noqa: E402
+
 import numpy as np
 
 
-PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "interface"))
 
 from theory.bihalofit.variance import reference_physics_model  # noqa: E402

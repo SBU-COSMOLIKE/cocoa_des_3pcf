@@ -11,11 +11,13 @@ from pathlib import Path
 import os
 import sys
 
-import pytest
-
-
 PROJECT = Path(__file__).resolve().parents[1]  # Owns interface/ and tests/.
 CORE = PROJECT.parents[1] / "external_modules" / "code" / "cosmolike_core"
+sys.path.insert(0, str(CORE))
+import shared_test_units.worker_process  # noqa: E402
+
+import pytest
+
 sys.path.insert(0, str(PROJECT / "interface"))
 # Some tests start separate Python processes (refusal_worker.py and the
 # fresh-process state comparisons) that import the same modules. A child
@@ -26,10 +28,6 @@ python_paths = [str(PROJECT / "interface"), str(CORE)]
 if os.environ.get("PYTHONPATH"):
     python_paths.append(os.environ["PYTHONPATH"])
 os.environ["PYTHONPATH"] = os.pathsep.join(python_paths)
-# cosmolike_core holds the shared Fisher functions (cosmolike_notebook_utils)
-# and the shared test helpers (shared_test_units/). They are source files, not
-# an installed package, so their folder goes on the import path.
-sys.path.insert(0, str(CORE))
 
 
 @pytest.fixture(scope="session")

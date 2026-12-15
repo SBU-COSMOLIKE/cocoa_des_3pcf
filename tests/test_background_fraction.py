@@ -18,9 +18,14 @@ sourced):
 
 import importlib.util
 import os
-import subprocess
 import sys
 
+from pathlib import Path
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[3] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import numpy as np
 import pytest
 
@@ -298,7 +303,7 @@ else:
             omega_m_redshift=inputs["z"] + 0.01,
         )
 '''
-    result = subprocess.run(
+    result = run_worker(
         args=[
             sys.executable,
             "-B",

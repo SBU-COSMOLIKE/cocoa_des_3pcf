@@ -18,9 +18,13 @@ import gc
 import importlib.util
 import os
 from pathlib import Path
-import subprocess
 import sys
 
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[4] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import numpy as np
 import pytest
 from scipy.special import eval_legendre
@@ -461,7 +465,7 @@ def test_prepared_nonconstant_window_angular_integral(compiled):
 def test_unmatched_analytic_covariance_is_refused(adapter):
     """A smoothed mean cannot silently inherit the unsmoothed analytic covariance."""
     worker = Path(__file__).resolve().parents[1] / "refusal_worker.py"
-    result = subprocess.run(
+    result = run_worker(
         args=[
             sys.executable,
             "-B",

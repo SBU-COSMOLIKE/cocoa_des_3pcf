@@ -42,10 +42,14 @@ import json
 import os
 from pathlib import Path
 import platform
-import subprocess
 import sys
 import time
 
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[3] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import numpy as np
 
 # Load the project harness tests/cocoa_test_utils.py by path, once per
@@ -399,7 +403,7 @@ def main(argv=None):
             "--child",
             str(threads),
         ]
-        subprocess.run(
+        run_worker(
             args=command,
             env=environment,
             check=True,

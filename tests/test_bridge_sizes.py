@@ -21,8 +21,12 @@ import ctypes
 import importlib.util
 import os
 from pathlib import Path
-import subprocess
 import sys
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[3] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import pytest
 # Load the project harness tests/cocoa_test_utils.py by path, once per
 # process, under a des_3pcf-specific module name.
@@ -64,6 +68,7 @@ INT_MAX = (1 << (8 * ctypes.sizeof(ctypes.c_int) - 1)) - 1
 # The shared object is the same explicit file selected by pytest's compiled
 # fixture. Importing it initializes the module before ctypes calls its C API.
 REFUSAL_CALL = r"""
+import shared_test_units.worker_process
 import ctypes
 from pathlib import Path
 import sys
@@ -186,7 +191,7 @@ def test_bridge_refuses_overflow_before_array_reads(
     ]
     for count in counts:
         command.append(str(count))
-    result = subprocess.run(
+    result = run_worker(
         args=command,
         env=environment,
         capture_output=True,
@@ -289,7 +294,7 @@ def test_source_count_follows_the_stored_table(
       message = the text the native refusal must contain.
     """
     program = PROGRAM.format(harness=u.CHILD_HARNESS_IMPORT, case=case)
-    result = subprocess.run(
+    result = run_worker(
         args=[
             sys.executable,
             "-B",
@@ -315,6 +320,7 @@ def test_source_count_follows_the_stored_table(
 # and a 3 -> 2 -> 3 sequence would then read past the allocation. The
 # sequence runs in both orders and must succeed.
 MIXED = """
+import shared_test_units.worker_process
 import numpy as np
 import cosmolike_des_3pcf_interface as compiled
 
@@ -341,7 +347,7 @@ print("installed")
 @pytest.mark.parametrize("case", ["ordinary_first", "bridge_first"])
 def test_mixed_installers_share_the_source_count(case):
     """Alternating the two source installers 3 -> 2 -> 3 must not crash."""
-    result = subprocess.run(
+    result = run_worker(
         args=[
             sys.executable,
             "-B",

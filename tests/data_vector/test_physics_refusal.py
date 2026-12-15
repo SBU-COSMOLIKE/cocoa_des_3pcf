@@ -27,9 +27,13 @@ import importlib.util
 import os
 from pathlib import Path
 import re
-import subprocess
 import sys
 
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[4] / "external_modules/code/cosmolike_core"),
+)
+from shared_test_units.worker_process import run_worker
 import numpy as np
 import pytest
 
@@ -149,7 +153,7 @@ def test_invalid_physics_is_refused(
         with pytest.raises(ValueError, match=re.escape(expected)):
             invalid_physics_input(case=case)
         return
-    result = subprocess.run(
+    result = run_worker(
         args=[
             sys.executable,
             "-B",
