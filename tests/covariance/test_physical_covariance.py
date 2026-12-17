@@ -1547,6 +1547,7 @@ def test_xi_profile_preparation_against_direct_bessel(
         (96, 4),
         (192, 8),
         (384, 16),
+        (768, 32),
     ):
         inputs["profile_radius"] = np.concatenate(
             (
