@@ -43,16 +43,21 @@ including the two/three-point cross terms, and measures
 ```
 
 It refines the full-bispectrum grid at fixed fit settings, then
-investigates the fit quadrature and root separately. Every native input
+investigates the fit quadrature and root separately. The synthetic data
+$`m`$ of $`\Delta m`$ is the mean of a reference table refined twice more
+in every axis than the finest level (33, 129, 65, 33 nodes), and its six
+covariance terms give $`C`$. The driver writes both, with the inputs, to
+`tests/data_vector/reference_bihalofit/` when it runs with `--freeze`;
+`test_bihalofit_joint.py` reads that archive. Every native input
 table, synthetic data vector, full covariance and mask has a saved hash.
 The study refuses a non-positive-definite covariance rather than adding a
 ridge or dropping modes.
 
 The xi+, xi- and Map2 rows never read the bispectrum table, so within
 one run the driver asserts that every refinement level reproduces them
-exactly. Their difference from the archived reference mean, which an
-earlier core revision wrote, is printed and saved under
-`two_point_rows_vs_archive` as information; it is not a check.
+exactly. Their difference from the archived reference mean is printed
+and saved under `two_point_rows_vs_archive` as information; it is not a
+check.
 
 Its small source/power test input checks numerical integration of the
 route; it does not establish DES convergence. A survey run must repeat
@@ -68,25 +73,23 @@ boost 8, and full-table dense boost 2. The measured table errors are:
 
 | Coarse nodes in z, ln r, ln u, v | $`\Delta\chi^2`$, full joint covariance |
 | --- | --- |
-| 5, 17, 9, 5 | 0.0797234 |
-| 9, 33, 17, 9 | 0.00622678 |
-| 17, 65, 33, 17 | 0.0000162025 |
+| 5, 17, 9, 5 | 0.0393510 |
+| 9, 33, 17, 9 | 0.00144530 |
+| 17, 65, 33, 17 | 0.00000110388 |
 
 Every number in the last column is the squared residual norm defined
 above.
 
 The record stores the SHA-256 hashes of the compiled extension and the
-producer source that computed it, and it was run with six OpenMP
+producer source that computed it, and it was run with four OpenMP
 threads. The documented command rerun with a newer build prints
 slightly different values, so a comparison must name which build it
 quotes; a deliberate refresh replaces the record and its manifest entry
 together ([how the saved records work](README.md#optional_studies)).
 
 Within each run the xi+, xi- and Map2 rows remain identical across the
-three table levels. The reported difference from the archived reference
-mean, with the current extension, is at most $`4.93\times10^{-12}`$
-absolute and $`1.67\times10^{-6}`$ relative, a $`\Delta\chi^2`$ of
-$`2.6\times10^{-11}`$ in the fixed joint covariance metric.
+three table levels, and, with the archive written by the same build,
+identical to the archived reference mean.
 
 The permanent [joint test](../data_vector/test_bihalofit_joint.py)
 requires the fine grid to improve on the medium grid and to stay below

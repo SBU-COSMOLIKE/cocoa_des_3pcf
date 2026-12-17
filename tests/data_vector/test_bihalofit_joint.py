@@ -1,14 +1,16 @@
 """Gate supplied B in a small fixed joint two/three-point covariance metric.
 
-The committed record tests/studies/results/bihalofit_refinement.json
-(its delta_chi2_internal entries) gives Delta chi2 = 0.0797234,
-0.00622678 and 1.62025e-5 for its coarse, medium and fine tables. The
-record stores the hashes of the extension build that computed it, with
-six OpenMP threads; the study driver rerun with a newer build prints
-slightly different values. The permanent fine-grid limit 5e-5 allows
-about three times the recorded fine error; it is also much stricter
-than the group's 0.2 route-comparison ceiling. This is a controlled
-four-row integration regression, not a DES convergence declaration.
+The archive reference_bihalofit/ is written by
+tests/studies/bihalofit_refinement.py --freeze: the mean of a reference
+table refined twice more in every axis than the study's fine level (counts
+33, 129, 65, 33) is the synthetic data, and its six covariance terms are
+the metric. The study's record tests/studies/results/bihalofit_refinement.json
+(its delta_chi2_internal entries) gives Delta chi2 = 0.0394, 1.45e-3 and
+1.10e-6 for its coarse, medium and fine tables against that reference. The
+fine-grid limit 5e-6 allows about four times the recorded fine error; it is
+also far stricter than the group's 0.2 route-comparison ceiling. This is a
+controlled four-row integration regression, not a DES convergence
+declaration.
 
 To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
 sourced):
@@ -73,9 +75,9 @@ def test_supplied_full_mean_in_fixed_joint_covariance(
     np.testing.assert_array_equal(mask, np.ones(shape=4, dtype=np.int32))
     cholesky = np.linalg.cholesky(a=covariance)
     assert np.any(0.0 != covariance[0, 1:])
-    # The archived full vector is the independent reference. C no longer
-    # contains a second BiHalofit evaluation. Keep its original covariance
-    # and the stronger fine-grid 5e-5 budget below unchanged.
+    # The archived full vector is the reference-table mean of the study's
+    # --freeze step, at the same inputs and line of sight; the levels below
+    # must converge to it.
     two_point_reference = None
     report = {
         "row_order": [
@@ -179,4 +181,4 @@ def test_supplied_full_mean_in_fixed_joint_covariance(
         ) + "\n",
     )
     assert errors[1] < errors[0]
-    assert 5.0e-5 > errors[1]
+    assert 5.0e-6 > errors[1]

@@ -12,15 +12,23 @@ All inputs are written before the first calculation and then reloaded.
 
 The xi+, xi- and Map2 rows never read the bispectrum table, so within one
 run every refinement level must reproduce them exactly, and the script
-asserts that. Against the archived reference mean, which an earlier core
-revision wrote, those rows may differ at the rounding level; the script
-prints that difference and saves it under two_point_rows_vs_archive as
-information, never as a check. The archived mean and covariance still
-define the synthetic data and the fixed metric of every delta chi2.
+asserts that. Against the archived reference mean those rows may differ at
+the rounding level when the core has changed since the archive was
+written; the script prints that difference and saves it under
+two_point_rows_vs_archive as information, never as a check. The archived
+mean and covariance define the synthetic data and the fixed metric of
+every delta chi2.
+
+The archive (tests/data_vector/reference_bihalofit/, read by
+test_bihalofit_joint.py) is written by this script with --freeze: the
+same inputs, evaluated with a reference table refined twice more in every
+axis than the "fine" level (FREEZE_COUNTS, nested on the levels below).
+Its mean is the synthetic data and its six covariance terms define the
+metric. --freeze overwrites the archive deliberately.
 
 Example (one command):
   python tests/studies/bihalofit_refinement.py --extension /path/to/interface \
-      --output /path/to/new/results --threads 4
+      --output /path/to/new/results --threads 4 [--freeze]
 """
 
 import argparse
@@ -70,7 +78,18 @@ def arguments():
         default=1,
         choices=range(1, 5),
     )
+    parser.add_argument(
+        "--freeze",
+        action="store_true",
+        help="rewrite tests/data_vector/reference_bihalofit/ before comparing",
+    )
     return parser.parse_args()
+
+
+# Table counts (z, ln k, ln u, v) of the reference that --freeze archives:
+# twice the "fine" level's intervals in every axis, so its nodes contain
+# every node of the levels it judges.
+FREEZE_COUNTS = (33, 129, 65, 33)
 
 
 def write_json(
@@ -157,9 +176,77 @@ def run(options):
     covariance_input = restored["covariance"]
     query_sides = restored["query"]["sides"]
     query_z = restored["query"]["z"]
-    # The internal C fit is retired. Retain its committed synthetic
-    # measurement and metric, checking every input before reusing them.
+    def evaluate(counts):
+        """Return the mean, covariance terms and table metadata of one level.
+
+        counts = (z, ln k, ln u, v) node counts of the supplied B table,
+        on the fixed domain of this study, with dense boost 2.
+        """
+        producer = BiHalofitProducer(
+            z=np.linspace(start=0.0, stop=2.0, num=counts[0]),
+            logk=np.linspace(start=-8.0, stop=5.0, num=counts[1]),
+            logu=np.linspace(start=-9.0, stop=0.0, num=counts[2]),
+            v=np.linspace(start=0.0, stop=1.0, num=counts[3]),
+            boost=2,
+            domain="error",
+        )
+        baseline = producer.prepare(
+            tables=supplied,
+            fit_nz=41,
+            table_boost=8,
+        )
+        inputs = dict(native)
+        for unused in ("omega_de", "w0", "wa", "ns"):
+            del inputs[unused]
+        inputs["omega_m_z"] = baseline["background_omega_m_z"]
+        inputs["baseline"] = dict(baseline["native"])
+        factory = compiled.production.PhysicsModelWithBispectrum
+        model = reference_physics_model(factory=factory, **inputs)
+        mean, terms = compiled.production.physical_covariance(
+            model=model,
+            inputs=covariance_input,
+        )
+        return mean, terms, baseline
+
     archive = Path(__file__).resolve().parents[1] / "data_vector/reference_bihalofit"
+    if options.freeze:
+        # The synthetic data and the metric of the archive: the reference
+        # table's mean and its six covariance terms, with the pinned inputs.
+        frozen_mean, frozen_terms, frozen_baseline = evaluate(FREEZE_COUNTS)
+        archive.mkdir(exist_ok=True)
+        (archive / "frozen_inputs.npz").write_bytes(input_path.read_bytes())
+        np.savez_compressed(
+            file=archive / "frozen_measurement.npz",
+            data=frozen_mean,
+            covariance=np.sum(frozen_terms, axis=0),
+            terms=frozen_terms,
+            mask=np.ones(shape=frozen_mean.size, dtype=np.int32),
+        )
+        manifest = {
+            "description": "Controlled four-row inputs, the reference-table mean "
+                           "as synthetic data and its six-term joint covariance",
+            "row_order": ["Map3", "xi+", "xi-", "Map2"],
+            "metric": "Full covariance, all four rows retained, no regularization",
+            "producer": "tests/studies/bihalofit_refinement.py --freeze",
+            "reference_table_counts": list(FREEZE_COUNTS),
+            "dense_boost": 2,
+            "line_of_sight": {"los_zmin": float(native["los_zmin"]),
+                              "nlos": int(native["nlos"])},
+            "source_report": "../../studies/results/bihalofit_refinement.json",
+            "extension_sha256": hashlib.sha256(
+                Path(compiled.__file__).read_bytes()).hexdigest(),
+            "files": {},
+        }
+        for name in ("frozen_inputs.npz", "frozen_measurement.npz"):
+            data = (archive / name).read_bytes()
+            manifest["files"][name] = {
+                "sha256": hashlib.sha256(data).hexdigest(),
+                "size_bytes": len(data),
+            }
+        write_json(path=archive / "manifest.json", record=manifest)
+        print("archive written", archive, flush=True)
+    # Check every input against the archive before reusing its synthetic
+    # measurement and metric.
     with np.load(archive / "frozen_inputs.npz", allow_pickle=False) as saved:
         with np.load(input_path, allow_pickle=False) as current:
             if set(saved.files) != set(current.files):
@@ -241,51 +328,7 @@ def run(options):
             17,
         )),
     ):
-        producer = BiHalofitProducer(
-            z=np.linspace(
-                start=0.0,
-                stop=2.0,
-                num=counts[0],
-            ),
-            logk=np.linspace(
-                start=-8.0,
-                stop=5.0,
-                num=counts[1],
-            ),
-            logu=np.linspace(
-                start=-9.0,
-                stop=0.0,
-                num=counts[2],
-            ),
-            v=np.linspace(
-                start=0.0,
-                stop=1.0,
-                num=counts[3],
-            ),
-            boost=2,
-            domain="error",
-        )
-        baseline = producer.prepare(
-            tables=supplied,
-            fit_nz=41,
-            table_boost=8,
-        )
-        inputs = dict(native)
-        for unused in (
-            "omega_de",
-            "w0",
-            "wa",
-            "ns",
-        ):
-            del inputs[unused]
-        inputs["omega_m_z"] = baseline["background_omega_m_z"]
-        inputs["baseline"] = dict(baseline["native"])
-        factory = compiled.production.PhysicsModelWithBispectrum
-        model = reference_physics_model(factory=factory, **inputs)
-        mean, terms = compiled.production.physical_covariance(
-            model=model,
-            inputs=covariance_input,
-        )
+        mean, terms, baseline = evaluate(counts)
         # The xi+, xi- and Map2 rows do not use the bispectrum table, so
         # every refinement level of this run must give them bit for bit.
         # The first level instead records the difference from the archived

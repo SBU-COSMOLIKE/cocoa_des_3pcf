@@ -1,5 +1,5 @@
 {
-  "description": "Frozen controlled four-row inputs and full six-term joint covariance",
+  "description": "Controlled four-row inputs, the reference-table mean as synthetic data and its six-term joint covariance",
   "row_order": [
     "Map3",
     "xi+",
@@ -7,19 +7,28 @@
     "Map2"
   ],
   "metric": "Full covariance, all four rows retained, no regularization",
+  "producer": "tests/studies/bihalofit_refinement.py --freeze",
+  "reference_table_counts": [
+    33,
+    129,
+    65,
+    33
+  ],
+  "dense_boost": 2,
+  "line_of_sight": {
+    "los_zmin": 0.15,
+    "nlos": 4
+  },
   "source_report": "../../studies/results/bihalofit_refinement.json",
+  "extension_sha256": "fb87aebd06991ff8462561de7ef4f64437bc1393d7ccec0cd28b22d2912b26f7",
   "files": {
     "frozen_inputs.npz": {
-      "sha256": "32968985b687e42d7976db4162432140b14a7e7b523b0001256c451ce60d6983",
-      "original_archive_sha256": "bc9336dac43c80f38e5a4f80d6bb000e2d7db7eee459aaac78aff4ca38845536",
-      "size_bytes": 53939,
-      "array_bytes": "identical to original archive; ZIP compression only"
+      "sha256": "64c5a4117e8f8029d319488a0cb75388ef6e04208c63ef2b314f25a47dda53f8",
+      "size_bytes": 61395
     },
     "frozen_measurement.npz": {
-      "sha256": "eff7141efed3ef28c2a420a5d60c21a7fc9bcc5e70ece8f97e588c8903293ec1",
-      "original_archive_sha256": "493c9f0b7b1a6b8c244405463c9bf10b47a7dc4f93978ee1b52364cdd77055ca",
-      "size_bytes": 1131,
-      "array_bytes": "identical to original archive; ZIP compression only"
+      "sha256": "a1f7d78f755d3fee7630998ecb1292eeb6ee876e1c25345b36ccdf92d2e3479b",
+      "size_bytes": 1214
     }
   }
 }
