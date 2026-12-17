@@ -2155,6 +2155,7 @@ def decimal_alignment(
             cyclic,  # triangle leg chosen first in the cyclic permutation
             helicity,  # helicity of the selected shape leg
         ):
+            """One shape leg: add the linear response to the cyclic vertex."""
             value = vertices[cyclic][helicity]
             if 0 == helicity:
                 value += root_two_thirds * linear * (
@@ -2167,6 +2168,7 @@ def decimal_alignment(
             second_helicity,  # helicity of the second shape leg
             third_helicity,  # helicity of the third shape leg
         ):
+            """Two shape legs: retain linear and quadratic response terms."""
             second = Decimal(0)
             third = Decimal(0)
             if 0 == second_helicity:
@@ -2186,6 +2188,7 @@ def decimal_alignment(
             second_helicity,  # helicity of the second shape leg
             third_helicity,  # helicity of the third shape leg
         ):
+            """Three shape legs: sum the three cyclic vertex placements."""
             factors = []
             for helicity in (
                 first_helicity,

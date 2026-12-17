@@ -88,7 +88,12 @@ def changed_case(
 
 
 def sequence_cases(family):
-    """Every named transition has a visible numerical or shape reach check."""
+    """Build transitions that expose stale prepared arrays or cached results.
+
+    Each family starts at one baseline, changes one part of the input, and
+    returns to the baseline. Rebuilding after release checks the lifetime of
+    the underlying C arrays as well as their numerical contents.
+    """
     cases = [u.base_case()]
     if "dimensions" == family:
         cases.append(
@@ -138,13 +143,15 @@ def sequence_cases(family):
                 {"variant": name},
             ))
     elif "readers" == family:
+        # Coarse and dense source tables probe interpolation invalidation.
         cases.append(
             changed_case(
                 "coarse_readers",
                 "physical",
                 {
-            "table_boost": 1, "fit_nz": 5,
-        },
+                    "table_boost": 1,
+                    "fit_nz": 5,
+                },
             ),
         )
         cases.append(
@@ -152,8 +159,8 @@ def sequence_cases(family):
                 "source_readers",
                 "physical",
                 {
-            "source_readers": True,
-        },
+                    "source_readers": True,
+                },
             ),
         )
         cases.append(
@@ -161,11 +168,14 @@ def sequence_cases(family):
                 "dense_readers",
                 "physical",
                 {
-            "table_boost": 4, "fit_nz": 17,
-        },
+                    "table_boost": 4,
+                    "fit_nz": 17,
+                },
             ),
         )
     elif "alignment" == family:
+        # Begin with linear alignment, then change one physical coefficient
+        # at a time so each retained vertex has an independent reach check.
         cases[0]["ia"].update(
             a2=0.0,
             bta=0.0,
@@ -198,8 +208,9 @@ def sequence_cases(family):
                 "capped_baryons",
                 "ia",
                 {
-            "fb": 0.2, "suppress_only": 1,
-        },
+                    "fb": 0.2,
+                    "suppress_only": 1,
+                },
             ),
         )
         reordered = u.base_case()
@@ -212,6 +223,8 @@ def sequence_cases(family):
         cases.append(reordered)
         cases.append(copy.deepcopy(cases[0]))
     elif "grids" == family:
+        # Axis sizes, angular range and interpolation controls each own
+        # prepared grid state that must follow the requested setting.
         for name, value in (
             ("nr", 7),
             ("nu", 7),
@@ -251,11 +264,14 @@ def sequence_cases(family):
                     f"source_{name}",
                     "grid",
                     {
-                "reference_mode": 1, name: value,
-            },
+                        "reference_mode": 1,
+                        name: value,
+                    },
                 ),
             )
     elif "threads_and_ownership" == family:
+        # Revisit one thread after other counts, then check input and result
+        # buffers that the notebook adapter must own independently.
         for count in (
             2,
             1,

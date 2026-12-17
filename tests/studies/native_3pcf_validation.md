@@ -57,7 +57,7 @@ across two compatible builds, add `--reference-interface` with the
 directory of the second build.
 
 ```bash
-python "$CORE/shared_test_units/tests/bridge_state_check/check_bridge_state.py" \
+python "$CORE/shared_test_units/tests/native_checks/bridge_state_check/check_bridge_state.py" \
   --interface "$INTERFACE" --module "$MODULE" --threads 1
 ```
 
@@ -67,10 +67,10 @@ The one-thread and four-thread cases need an OpenMP limit of at least four.
 ```bash
 COCOA_3PCF_MODULE="$MODULE" COCOA_3PCF_TEST_HELPER="$HELPER" \
   PYTHONPATH="$INTERFACE:$PROJECT/tests:$CORE:${PYTHONPATH:-}" \
-  python -m pytest -q "$CORE/shared_test_units/tests/threepcf_variance_check"
+  python -m pytest -q "$CORE/shared_test_units/tests/native_checks/threepcf_variance_check"
 ```
 
-For a new comparison, follow the core guides under `shared_test_units/tests/`:
+For a new comparison, follow the core guides under `shared_test_units/tests/native_checks/`:
 `bridge_cache_check/README.md`, `supplied_baseline_check/VALIDATION.md` and
 `threepcf_fft_plan_check/RUN_RECORD.md`. Select the same DES inputs above.
 Set `TESTS` to the project's `tests/` folder and `OUT` to a fresh directory

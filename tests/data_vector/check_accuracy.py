@@ -49,7 +49,7 @@ import yaml
 from cobaya.input import update_info
 from cobaya.yaml import yaml_load_file
 import cosmolike_des_3pcf_interface as ci
-from shared_test_units import common, survey_points
+from shared_test_units import common, survey_points_and_blocks as survey_points
 
 LIMIT = 0.2
 SEED = 10137
@@ -158,7 +158,7 @@ def fingerprint(
         PROJECT / "tests/cocoa_test_utils.py",
         CORE / "cosmolike_notebook_utils/fisher.py",
         CORE / "shared_test_units/common.py",
-        CORE / "shared_test_units/survey_points.py",
+        CORE / "shared_test_units/survey_points_and_blocks.py",
     ]
     for line in dataset.read_text().splitlines():
         key, _, value = line.partition("#")[0].partition("=")

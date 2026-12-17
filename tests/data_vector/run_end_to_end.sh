@@ -177,7 +177,7 @@ done
 
 PROJECT_DIR="${ROOTDIR%/}/projects/des_3pcf"
 CORE_DIR="${ROOTDIR%/}/external_modules/code/cosmolike_core"
-RANK_ENTRY="${CORE_DIR}/shared_test_units/rank_entry.py"
+RANK_ENTRY="${CORE_DIR}/shared_test_units/worker_process.py"
 TESTS_DIR="${PROJECT_DIR:?}/tests"
 DATA_VECTOR_DIR="${TESTS_DIR:?}/data_vector"
 SCRIPT="${DATA_VECTOR_DIR:?}/check_accuracy.py"
@@ -290,7 +290,7 @@ FAILED=0
 printf 'RUN FOLDER: %s\n' "$(display_run_path "${RUN_DIR:?}")"
 
 run_step worker_preflight "${LAUNCHER[@]}" "${PYTHON:?}" -u -m mpi4py "${RANK_ENTRY}" \
-  "${CORE_DIR}/shared_test_units/worker_preflight.py" "${PROJECT_DIR}" \
+  "${CORE_DIR}/shared_test_units/worker_process.py" --preflight "${PROJECT_DIR}" \
   --ranks "${RANKS}" --threads "${THREADS}" --directory "${RUN_DIR}" \
   || { error 'OpenMP worker preflight failed'; return 1; }
 
@@ -307,7 +307,7 @@ done
 # sector includes physical calculations and runs only on explicit request.
 run_step pytest_controls "${PYTHON:?}" -u "${RANK_ENTRY}" -m pytest -o addopts= -q \
   -p no:cacheprovider "${DATA_VECTOR_DIR:?}/test_joint_accuracy.py" \
-  "${CORE_DIR}/shared_test_units/tests/test_worker_launches.py" \
+  "${CORE_DIR}/shared_test_units/tests/test_workers_and_distribution.py" \
   "${TESTS_DIR:?}/test_accuracy_controls.py" \
   || { error 'accuracy controls pytest failed'; return 1; }
 if [ "${WITH_REGRESSION:-0}" = 1 ]; then
