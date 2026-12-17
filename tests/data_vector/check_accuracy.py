@@ -57,7 +57,7 @@ GROUP_SIZE = 25
 TOTAL = 3 * GROUP_SIZE
 SIGMA8 = (0.6, 1.0)
 
-# The line-of-sight grid doubles its interval count. For the expensive
+# The line-of-sight Gauss-Legendre order doubles. For the expensive
 # triangle grids use the smaller steps of the project's Fisher ladder.
 # Each pair gives the reference multiplier and its next refinement.
 FACTORS = {

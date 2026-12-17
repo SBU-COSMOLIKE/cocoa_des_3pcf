@@ -354,12 +354,8 @@ def test_supplied_baseline_and_feedback_remain_distinct(compiled):
 def test_covariance_uses_supplied_b_in_each_b_family(compiled):
     """Doubling B doubles the cubic mean/PB and quadruples BB, with fixed P."""
     inputs = u.supplied_inputs()
-    inputs["los_z"] = np.array([
-        0.15,
-        0.5,
-        1.0,
-        1.8,
-    ])
+    inputs["los_zmin"] = 0.15
+    inputs["nlos"] = 4
     factory = compiled.production.PhysicsModelWithBispectrum
     first_baseline = u.baseline_input(amplitude=7.0, varying=False)
     second_baseline = u.baseline_input(amplitude=14.0, varying=False)

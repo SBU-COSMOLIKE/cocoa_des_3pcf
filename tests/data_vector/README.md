@@ -170,7 +170,7 @@ worker counts have separate checks in the files below.
 These tests establish the tested formulas and numerical transformations.
 They do not fix a universal number of angular modes, Fourier nodes or
 triangle samples for DES. The
-[numerical guide](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/NUMERICS.md)
+numerical guide (`cosmolike/3pcf/NUMERICS.md` in the CosmoLike core)
 explains which controls must be refined independently.
 
 ## The test files <a name="files"></a>
@@ -225,7 +225,7 @@ explains the compiler mechanism.
 
 ## Photo-z convention checks <a name="photoz-conventions"></a>
 
-[**Mechanism**](https://github.com/CosmoLike/cocoa-cosmolike-core/blob/main/README.md#dv_photoz).
+**Mechanism** (the CosmoLike core README, section "Photo-z convention checks").
 The source redshift file gives bin midpoints. The likelihood uses
 shape-preserving cubic interpolation (PCHIP) to reconstruct the shifted
 curves on a uniform 9,601-point grid. The cosmic-shear projection reads
@@ -346,7 +346,7 @@ different test.
 
 The native `init_3pcf_accuracy` resolver recognizes **33 keys**, all with
 default multiplier one. The table accounts for every key, grouped by
-where it enters. The [core control guide](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/README.md#accuracy-controls)
+where it enters. The core control guide (`cosmolike/3pcf/README.md` in the CosmoLike core, section "Accuracy controls")
 gives the count formulas and the meaning of each stage.
 
 | Role in this check | Native `threepcf_accuracy` keys |
@@ -370,7 +370,7 @@ recommendations.
 | --- | ---: | ---: | --- |
 | `xi_ell_boost` | 2 | 3 | Shear Fourier quadrature |
 | `xi_theta_boost` | 2 | 3 | Shear within-bin angular quadrature |
-| `chi_boost` | 2 | 4 | Line-of-sight intervals, retaining ordinary nodes |
+| `chi_boost` | 2 | 4 | Gauss-Legendre order of the line-of-sight integral |
 | `kernel_boost` | 2 | 3 | Source-window redshift grid |
 | `source_boost` | 2 | 3 | Independent uniform source-density grid, when declared |
 | `power_table_boost` | 1.5 | 2 | Dense physical-table interpolation ratio |

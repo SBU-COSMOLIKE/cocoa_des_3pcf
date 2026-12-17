@@ -650,12 +650,8 @@ BINS = np.asarray([
 def signed_inputs():
     """Restrict the radial test integral where a strong NLA kernel is negative."""
     inputs = u.physical_inputs()
-    inputs["los_z"] = np.asarray([
-        1.0,
-        1.2,
-        1.4,
-        1.6,
-    ])
+    inputs["los_zmin"] = 1.0
+    inputs["nlos"] = 4
     inputs["source_readers"] = False
     return inputs
 

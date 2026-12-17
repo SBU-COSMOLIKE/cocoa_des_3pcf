@@ -119,7 +119,15 @@ def test_native_equation_with_pinned_inputs(
         "reference_retired_c_bihalofit.json").read_text(),
     )
     key = f"equation_{int(source_readers)}_{fit_nz}_{table_boost}"
-    assert input_hashes(arrays=native, settings={}) == archive["cases"][key]["inputs"]
+    # The line of sight does not enter the bispectrum equation. Neither the
+    # archived los_z node array nor the current line-of-sight scalars
+    # los_zmin and nlos take part in the comparison.
+    hashed_inputs = dict(native)
+    hashed_inputs.pop("los_zmin")
+    hashed_inputs.pop("nlos")
+    pinned_hashes = dict(archive["cases"][key]["inputs"])
+    pinned_hashes.pop("los_z")
+    assert input_hashes(arrays=hashed_inputs, settings={}) == pinned_hashes
     sides, redshift = u.query_triangles()
     arrays = dict(native)
     arrays.update(supplied)

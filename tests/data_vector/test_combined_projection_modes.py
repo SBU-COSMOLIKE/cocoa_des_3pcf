@@ -69,12 +69,8 @@ def make_combined_model(
 ):
     """Use short explicit radial integration, with independent source shapes."""
     inputs = u.physical_inputs()
-    inputs["los_z"] = np.asarray([
-        0.15,
-        0.5,
-        1.0,
-        1.8,
-    ])
+    inputs["los_zmin"] = 0.15
+    inputs["nlos"] = 4
     inputs["source_readers"] = False
     if "notebook" == adapter:
         inputs["sources"] = np.asfortranarray(inputs["sources"])

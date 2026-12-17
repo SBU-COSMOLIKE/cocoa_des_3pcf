@@ -35,7 +35,6 @@ ARRAY_NAMES = (
     "dz_dchi",
     "growth",
     "sources",
-    "los_z",
 )
 SCALAR_NAMES = (
     "omega_m",
@@ -44,6 +43,8 @@ SCALAR_NAMES = (
     "wa",
     "ns",
     "sigma8",
+    "los_zmin",
+    "nlos",
 )
 PADDING = "zero_at_observer_and_background_edge"
 
@@ -373,8 +374,12 @@ def test_independent_source_lensing_measure_has_an_analytic_answer(compiled):
 
     Its normalized efficiency is (1-z/2)^2. Source and background grids
     have different lengths; accidentally indexing background arrays with
-    source indices changes this answer. All quadrature breakpoints align
-    here, so the trapezoid of each linear source integrand is exact.
+    source indices changes this answer. The kernel grid (8 nodes from
+    los_zmin = 0.25 to 2) falls on source nodes, so the trapezoid of each
+    linear source integrand is exact there. The Gauss-Legendre LOS nodes
+    fall between kernel nodes; the source-reader mode reads the kernel
+    with a not-a-knot cubic spline, which reproduces a quadratic exactly,
+    so the answer stays exact at every LOS node.
     """
     tables, _ = toy_tables()
     tables["chi"] = 3000.0 * tables["z"]
@@ -389,22 +394,18 @@ def test_independent_source_lensing_measure_has_an_analytic_answer(compiled):
         2,
         axis=0,
     )
-    tables["los_z"] = np.array([
-        0.25,
-        0.5,
-        1.0,
-        1.5,
-        1.75,
-    ])
+    tables["los_zmin"] = 0.25
+    tables["nlos"] = 5
     model = physics_model(
         compiled=compiled,
         tables=tables,
         kernel_nz=8,
         table_boost=1,
         fit_nz=5,
+        source_readers=True,
     )
-    prefactor = 1.5 * (100.0 / 299792.0)**2 * tables["omega_m"]
-    expected = prefactor * (1.0 - tables["los_z"] / 2.0)**2
+    prefactor = 1.5 * (100.0 / 299792.458)**2 * tables["omega_m"]
+    expected = prefactor * (1.0 - model.radial()["z"] / 2.0)**2
     np.testing.assert_allclose(
         model.radial()["lens"][0],
         expected,

@@ -136,12 +136,8 @@ def run(options):
     # exact same Omega samples then isolates B interpolation from any
     # different background sampling in the halo covariance.
     native, supplied = u.comparison_inputs(source_readers=False, fit_nz=41)
-    native["los_z"] = np.asarray([
-        0.15,
-        0.5,
-        1.0,
-        1.8,
-    ])
+    native["los_zmin"] = 0.15
+    native["nlos"] = 4
     covariance_input = u.covariance_arguments()
     query_sides, query_z = u.query_triangles()
     all_inputs = {

@@ -133,8 +133,8 @@ class _cosmolike_prototype_base(DataSetLikelihood):
       kmax_boltzmann   = k_max [1/Mpc] requested from CAMB's interpolator
       source_nz        = node count of the common source n(z) grid
       kernel_nz        = node count of the Map3 lensing-kernel tables
-      los_zmin, los_nz = range start and node count of the line-of-sight
-                         integration grid of the Map3 projection
+      los_zmin, los_nz = lower redshift end and Gauss-Legendre order of the
+                         Map3 line-of-sight integral, which ends at zmax
       table_boost, fit_nz = Map3 physics-table refinement and the node count
                          of its fitted n(z) representation
       source_interpolation, source_padding = n(z) reconstruction method and
@@ -425,8 +425,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # ------------------------------------------------------------------
         # Interpolation grids. z_interp_2D and log10k_interp_2D are the
         # nodes of the P(k, z) tables sent to cosmolike at every point;
-        # source_z is the common grid of the reconstructed source n(z);
-        # los_z the line-of-sight grid of the Map3 projection.
+        # source_z is the common grid of the reconstructed source n(z).
         # ------------------------------------------------------------------
         self.z_interp_2D = np.linspace(
             start=0.0,
@@ -458,13 +457,12 @@ class _cosmolike_prototype_base(DataSetLikelihood):
              + fraction[None, :] * np.diff(self.z_interp_2D)[:, None]).ravel(),
             self.z_interp_2D[-1],
         )
-        self.los_z = ci.accuracy_los_nodes(
+        # los_order = the Gauss-Legendre order of the Map3 line-of-sight
+        # integral from los_zmin to zmax: los_nz times the chi and global
+        # boosts, rounded up. The model places the nodes itself.
+        self.los_order = ci.accuracy_los_count(
             accuracy=self.accuracy,
-            baseline=np.linspace(
-                start=self.los_zmin,
-                stop=self.zmax,
-                num=self.los_nz,
-            ),
+            count=self.los_nz,
         )
         # ------------------------------------------------------------------
         # Measured source distributions. The call returns a four-value
@@ -1140,7 +1138,8 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             growth=self.growth,
             sources=self.sources,
             source_z=self.source_z,
-            los_z=self.los_z,
+            los_zmin=self.los_zmin,
+            nlos=self.los_order,
             omega_m=float(self.omega_m_z[0]),
             omega_m_z=self.omega_m_z,
             sigma8=self.sigma8,

@@ -201,9 +201,10 @@ def physics_model(
         dz_dchi=checked["dz_dchi"],
         growth=checked["growth"],
         sources=checked["sources"],
-        los_z=compiled.accuracy_los_nodes(
+        los_zmin=checked["los_zmin"],
+        nlos=compiled.accuracy_los_count(
             accuracy=controls,
-            baseline=checked["los_z"],
+            count=checked["nlos"],
         ),
         omega_m=checked["omega_m"],
         sigma8=checked["sigma8"],

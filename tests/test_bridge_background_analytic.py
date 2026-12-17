@@ -277,7 +277,7 @@ def analytic_inputs(
     curvature=CURVATURE,  # q in chi=L*z/(1+q*z); zero gives an exactly linear distance
     source_count=801,  # number of samples along the source redshift axis
     kernel_count=401,  # number of samples for the source kernel
-    los_count=129,  # number of line-of-sight quadrature points
+    los_count=129,  # Gauss-Legendre order of the line-of-sight integral
 ):
     """Sample analytic inputs while keeping source/LOS grids independent.
 
@@ -329,11 +329,8 @@ def analytic_inputs(
         "wa": 0.0,
         "ns": 0.965,
         "sigma8": 0.8,
-        "los_z": np.linspace(
-            start=0.005,
-            stop=maximum,
-            num=los_count,
-        ),
+        "los_zmin": 0.005,
+        "nlos": los_count,
         "kernel_nz": kernel_count,
         "source_readers": False,
         "table_boost": 8,
@@ -440,7 +437,10 @@ def install_background(
     core.set_distances(z=inputs["z"], chi=inputs["chi"])
     core.set_growth(z=inputs["z"], G=(1.0 + inputs["z"]) * inputs["growth"])
     core.set_sources(source_z=inputs["source_z"], sources=inputs["sources"])
-    core.set_los(z=inputs["los_z"])
+    core.set_los(
+        los_zmin=inputs["los_zmin"],
+        nlos=inputs["nlos"],
+    )
     core.set_resolution(
         kernel_nz=inputs["kernel_nz"],
         source_readers=inputs["source_readers"],
@@ -549,7 +549,9 @@ def ia_observables(
       model = one owned physical model on the fixed source/LOS grids.
       query = reloaded output of observable_inputs, including all IA controls.
     Returns:
-      named arrays; gg is a control that should not depend on the Jacobian.
+      named arrays; gg, the pure lensing power, depends on the Jacobian
+      only through the line-of-sight weights w/(a^2 dz/dchi) of the
+      Gauss-Legendre rule in the scale factor a.
 
     C(A1)=GG+A1*GI+A1^2*II in NLA, so the even combination of A1=+2
     and -2 isolates the II contribution at amplitude two. The native field
@@ -661,7 +663,6 @@ def compare_ia(
             "bridge": actual[name].tolist(),
             "analytic_jacobian": reference[name].tolist(),
         }
-    assert 3.0e-11 > result["gg"]["relative_error"]
     return result
 
 
@@ -807,7 +808,11 @@ def test_ia_projection_refines_with_the_background(
     background_observer,  # executable for fresh-process background queries
     tmp_path,  # temporary directory owned by this test
 ):
-    """Fixed source and LOS grids isolate the Jacobian's IA effect."""
+    """Fixed source and LOS settings isolate the Jacobian's effect.
+
+    The Jacobian enters the IA kernels and the line-of-sight weights, so
+    every observable, gg included, must refine with the background.
+    """
     measurements = []
     for count in (
         41,
@@ -841,6 +846,7 @@ def test_ia_projection_refines_with_the_background(
         measurements=measurements,
     )
     for name in (
+        "gg",
         "ii",
         "ggi",
         "iii",
@@ -854,9 +860,11 @@ def test_ia_projection_refines_with_the_background(
         # inside the projected observable.
         for previous, current in zip(errors[:-1], errors[1:]):
             assert current < 0.4 * previous, (name, errors)
-        # Measured maximum at 321 nodes: 1.345e-6. This separate absolute
-        # allowance is about four times that value; it is not an IA theory
-        # error budget or a bound for a different source distribution.
+        # Measured maximum at 321 nodes: 4.13e-6, from gg, whose
+        # line-of-sight weights carry the Jacobian; the IA observables
+        # reach 2.74e-6. This separate absolute allowance is about 1.2
+        # times the maximum; it is not an IA theory error budget or a
+        # bound for a different source distribution.
         assert 5.0e-6 > errors[-1], (name, errors)
 
 

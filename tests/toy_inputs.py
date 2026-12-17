@@ -21,8 +21,9 @@ def toy_tables():
     Returns:
       tables = dictionary of the arrays the compiled model reads: k, the
         linear power today, the z grid, nonlinear power on (z, k), chi(z),
-        dz/dchi, growth, two unnormalized source curves n(z), four
-        line-of-sight redshifts and background scalars;
+        dz/dchi, growth, two unnormalized source curves n(z), the lower
+        redshift end and Gauss-Legendre order of the line of sight, and
+        background scalars;
       parameters = the matching cosmological parameter dictionary.
     """
     k = np.geomspace(
@@ -48,12 +49,8 @@ def toy_tables():
         "dz_dchi": (1.0 + 0.35 * z)**2 / 3000.0,
         "growth": 1.0 / (1.0 + z),
         "sources": sources,
-        "los_z": np.array([
-            0.1,
-            0.4,
-            0.8,
-            1.5,
-        ]),
+        "los_zmin": 0.1,
+        "nlos": 4,
         "omega_m": 0.3,
         "omega_m_z": 0.3 * (1.0 + z)**3 / (0.3 * (1.0 + z)**3 + 0.7),
         "omega_de": 0.7,

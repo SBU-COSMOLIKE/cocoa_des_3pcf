@@ -99,7 +99,14 @@ def test_python_reference_can_supply_the_native_fit(
     )
     legacy_inputs = dict(tables)
     legacy_inputs.pop("omega_m_z", None)
-    assert input_hashes(arrays=legacy_inputs, settings={}) == archive["input_sha256"]
+    # The line of sight does not enter the matter variance. Neither the
+    # archived los_z node array nor the current line-of-sight scalars
+    # los_zmin and nlos take part in the comparison.
+    legacy_inputs.pop("los_zmin")
+    legacy_inputs.pop("nlos")
+    pinned_hashes = dict(archive["input_sha256"])
+    pinned_hashes.pop("los_z")
+    assert input_hashes(arrays=legacy_inputs, settings={}) == pinned_hashes
     reference = None
     for case in archive["cases"]:
         if (case["fit_nz"] == fit_nz and case["table_boost"] == table_boost

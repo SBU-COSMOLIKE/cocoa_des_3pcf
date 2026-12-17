@@ -485,8 +485,7 @@ int resubmit_source_view(
 }
 
 int resubmit_prefix_view(
-  const int field, // 0 selects LOS nodes; 1 selects the pixel window
-  const int count, // shorter valid prefix of the installed array
+  const int count, // shorter valid prefix of the installed pixel window
   double* output // copied prefix after setter replacement
 )
 {
@@ -494,17 +493,11 @@ int resubmit_prefix_view(
   if (NULL == input
       || NULL == output
       || 2 > count) { return 1; }
-  if (0 == field) {
-    if (count >= input->nlos) { return 2; }
-    threepcf_bridge_set_los(input->los_z, count);
-  } else if (1 == field) {
-    if (count >= input->nwindow) { return 2; }
-    threepcf_bridge_set_pixel_window(input->window, count);
-  } else { return 4; }
+  if (count >= input->nwindow) { return 2; }
+  threepcf_bridge_set_pixel_window(input->window, count);
   input = threepcf_bridge_refresh();
   if (NULL == input) { return 3; }
-  const double* values = 0 == field ? input->los_z : input->window;
-  for (int node=0; node<count; node++) { output[node] = values[node]; }
+  for (int node=0; node<count; node++) { output[node] = input->window[node]; }
   return 0;
 }
 """
@@ -583,7 +576,6 @@ def alias_helper(
         pointer,
     ]
     owner.resubmit_prefix_view.argtypes = [
-        ctypes.c_int,
         ctypes.c_int,
         pointer,
     ]
@@ -684,40 +676,31 @@ def test_native_source_axis_survives_density_replacement(
     core.initial_setup()
 
 
-@pytest.mark.parametrize("field", ["los", "window"])
 def test_native_shorter_prefix_survives_replacement(
     compiled,  # extension selected by the test session
     alias_helper,  # compiled C caller that reads the public input structure
-    field,  # los for integration nodes, or window for the pixel window
 ):
-    """Replace a stored array with its own shorter prefix.
+    """Replace the stored pixel window with its own shorter prefix.
 
     Changing the count forces reallocation. The retained prefix is still a
     borrowed view of the previous allocation until the setter copies it.
+    The line of sight has no such case: its setter takes two scalars.
 
     Arguments:
         compiled     = extension selected by the test session.
         alias_helper = compiled C caller that reads the public input structure.
-        field        = los for integration nodes, or window for the pixel
-                       window.
     """
     core = u.install_state(compiled=compiled)
-    if "los" == field:
-        selector = 0
-        values = u.physical_inputs()["los_z"]
-    else:
-        selector = 1
-        values = np.linspace(
-            start=1.0,
-            stop=0.4,
-            num=17,
-        )
-        core.set_pixel_window(window=values)
+    values = np.linspace(
+        start=1.0,
+        stop=0.4,
+        num=17,
+    )
+    core.set_pixel_window(window=values)
     expected = values[:-1]
     actual = np.empty_like(prototype=expected)
     pointer = ctypes.POINTER(ctypes.c_double)
     status = alias_helper.resubmit_prefix_view(
-        selector,
         actual.size,
         actual.ctypes.data_as(pointer),
     )

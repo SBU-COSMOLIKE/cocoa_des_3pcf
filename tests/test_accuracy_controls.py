@@ -19,22 +19,20 @@ from cobaya.likelihoods.des_3pcf.survey import survey_rows
 import cosmolike_des_3pcf_interface as ci
 
 
-def test_nested_los_refinement_preserves_nodes_and_baseline():
-    """Refining twice from one baseline must not compound or move old nodes."""
-    baseline = np.array([
-        0.03,
-        0.12,
-        0.57,
-        1.8,
-    ])
+def test_los_order_refinement_does_not_compound():
+    """Refining twice from one baseline order must give the same order.
+
+    The line of sight is a Gauss-Legendre rule, so a boost scales its
+    order: ceil(4 * 1.1 * 1.5) = ceil(6.6) = 7. A second resolution from
+    the same baseline repeats that answer instead of refining 7 again.
+    """
     controls = dict(accuracy_boost=1.1, chi_boost=1.5)
-    first = ci.accuracy_los_nodes(accuracy=controls, baseline=baseline)
-    second = ci.accuracy_los_nodes(accuracy=controls, baseline=baseline)
-    np.testing.assert_array_equal(first, second)
-    np.testing.assert_array_equal(first[::2], baseline)
-    unrefined = ci.accuracy_los_nodes(accuracy=dict(), baseline=baseline)
-    np.testing.assert_array_equal(unrefined, baseline)
-    assert 7 == first.size, f"{first.size} nodes after refining 4"
+    first = ci.accuracy_los_count(accuracy=controls, count=4)
+    second = ci.accuracy_los_count(accuracy=controls, count=4)
+    assert first == second, f"orders {first} and {second} from one baseline"
+    assert 7 == first, f"order {first} after refining 4"
+    unrefined = ci.accuracy_los_count(accuracy=dict(), count=4)
+    assert 4 == unrefined, f"order {unrefined} without a boost"
 
 
 @pytest.mark.parametrize(

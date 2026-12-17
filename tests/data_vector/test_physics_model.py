@@ -505,10 +505,13 @@ def test_analytic_source_kernel_and_nla_power(compiled):
     """A linear source density gives an exactly known lensing efficiency.
 
     With chi=L*z and n(z)=2z/zmax^2, the lensing integral is
-    g(z)=3 Om/(2 c100^2) (1-z/zmax)^2. Every lens node lies on the
+    g(z)=3 Om/(2 c100^2) (1-z/zmax)^2. Every kernel-grid node lies on the
     source grid, where the trapezoidal integral of its linear integrand
-    is exact. This checks the physical prefactor and the source integral,
-    independently of the projected-bispectrum assembly test above.
+    is exact. The Gauss-Legendre LOS nodes fall between kernel nodes; the
+    source-reader mode of these inputs reads the kernel with a not-a-knot
+    cubic spline, which reproduces this quadratic exactly. This checks the
+    physical prefactor and the source integral, independently of the
+    projected-bispectrum assembly test above.
     """
     inputs = u.physical_inputs()
     redshift = inputs["z"]
@@ -516,12 +519,13 @@ def test_analytic_source_kernel_and_nla_power(compiled):
     inputs["chi"] = 3000.0 * redshift
     inputs["dz_dchi"] = np.full_like(redshift, 1.0 / 3000.0)
     inputs["sources"] = np.asarray([2.0 * redshift / maximum**2])
-    inputs["los_z"] = redshift[1:].copy()
+    inputs["los_zmin"] = redshift[1]
+    inputs["nlos"] = redshift.size - 1
     inputs["kernel_nz"] = redshift.size - 1
     model = reference_physics_model(factory=compiled.PhysicsModel, **inputs)
     radial = model.radial()
     expected = (
-        1.5 * inputs["omega_m"] * (100.0 / 299792.0) ** 2
+        1.5 * inputs["omega_m"] * (100.0 / 299792.458) ** 2
         * (1.0 - radial["z"] / maximum) ** 2
     )
     np.testing.assert_allclose(
@@ -537,9 +541,9 @@ def test_analytic_source_kernel_and_nla_power(compiled):
     # passed, so the interface default C_1 rho_crit = 0.01389 applies
     # (CosmoLike's structs.c; physics_3pcf.c for the 3PCF module).
     c1 = -0.6 * 0.01389 * inputs["omega_m"] * (1.0 + radial["z"])
-    # The historical NLA grid starts at the positive LOS lower boundary.
-    # Its sampled source normalization therefore omits [0,zmin].
-    normalization = 1.0 - (radial["z"][0] / maximum) ** 2
+    # The NLA kernel grid starts at the positive LOS lower end los_zmin.
+    # Its sampled source normalization therefore omits [0, los_zmin].
+    normalization = 1.0 - (inputs["los_zmin"] / maximum) ** 2
     source_per_distance = 2.0 * radial["z"] / maximum**2 / 3000.0
     kernel = (
         expected * radial["chi"] * (1.0 + radial["z"])
@@ -1562,11 +1566,11 @@ def test_boosted_model_factory_resolves_both_bindings(
 ):
     """The notebook constructor receives the same resolved physical arrays.
 
-    chi_boost = 2 asks for a line-of-sight grid with one extra node inside
-    each interval: the four toy redshifts los_z become seven
-    nodes, and every second node is an original one. Both bindings (the
-    production adapter used by the likelihood and the notebook adapter)
-    must build exactly that grid, so a failure means the two adapters
+    chi_boost = 2 doubles the Gauss-Legendre order of the line of sight:
+    the toy order 4 becomes 8. Both bindings (the production adapter used
+    by the likelihood and the notebook adapter) must place exactly the
+    order-8 nodes, mapped from [-1, 1] to the scale factor range
+    [1/(1+zmax), 1/(1+los_zmin)], so a failure means the two adapters
     resolve the accuracy controls differently.
     """
     from theory_inputs import prepared_physics_model
@@ -1583,8 +1587,22 @@ def test_boosted_model_factory_resolves_both_bindings(
         accuracy=controls,
         adapter=adapter,
     )
-    np.testing.assert_array_equal(model.radial()["z"][::2], tables["los_z"])
-    assert 7 == model.radial()["z"].size
+    order = 8
+    (
+        nodes,
+        unused_weights,
+    ) = np.polynomial.legendre.leggauss(order)
+    a_min = 1.0 / (1.0 + tables["z"][-1])
+    a_max = 1.0 / (1.0 + tables["los_zmin"])
+    scale_factor = 0.5 * (a_max - a_min) * nodes + 0.5 * (a_max + a_min)
+    # Increasing a is decreasing z; the model stores increasing z.
+    expected = np.sort(1.0 / scale_factor - 1.0)
+    assert order == model.radial()["z"].size
+    np.testing.assert_allclose(
+        model.radial()["z"],
+        expected,
+        rtol=1.0e-13,
+    )
 
 
 # Check physical IA operators independently and through the aperture integral.

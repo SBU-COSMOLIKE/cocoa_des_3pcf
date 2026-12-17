@@ -273,11 +273,8 @@ def physical_inputs():
         "wa": 0.0,
         "ns": 0.965,
         "sigma8": 0.8,
-        "los_z": np.linspace(
-            start=0.005,
-            stop=2.0,
-            num=25,
-        ),
+        "los_zmin": 0.005,
+        "nlos": 25,
         "kernel_nz": 101,
         "source_readers": True,
         "table_boost": 8,
@@ -665,7 +662,10 @@ def install_bridge(
     source_columns = np.column_stack((inputs["z"], inputs["sources"].T))
     core.set_source_sample(nofz=np.ascontiguousarray(source_columns))
     core.set_nuisance_shear_photoz(bias=np.zeros(shape=2))
-    core.set_los(z=inputs["los_z"])
+    core.set_los(
+        los_zmin=inputs["los_zmin"],
+        nlos=inputs["nlos"],
+    )
     core.set_resolution(
         kernel_nz=101,
         source_readers=1,
@@ -833,12 +833,8 @@ def make_covariance_model(compiled):
         wa=0.0,
         ns=0.965,
         sigma8=0.8,
-        los_z=np.asarray([
-            0.15,
-            0.5,
-            1.0,
-            1.8,
-        ], dtype=np.float64),
+        los_zmin=0.15,
+        nlos=4,
         kernel_nz=101,
     )
 
@@ -893,16 +889,8 @@ def model_inputs(version):
         "wa": 0.0,
         "ns": 0.965,
         "sigma8": 0.82 if alternate else 0.8,
-        "los_z": np.asarray([
-            0.2,
-            0.5,
-            1.0,
-            1.6,
-        ] if alternate else [
-            0.2,
-            0.7,
-            1.4,
-        ]),
+        "los_zmin": 0.2,
+        "nlos": 4 if alternate else 3,
         "kernel_nz": 81 if alternate else 65,
     }
 
@@ -1354,11 +1342,8 @@ def specified_physical_inputs(specification):
         "wa": 0.0,
         "ns": 0.965,
         "sigma8": 0.8,
-        "los_z": np.linspace(
-            start=0.02,
-            stop=1.9,
-            num=specification["nlos"],
-        ),
+        "los_zmin": 0.02,
+        "nlos": specification["nlos"],
         "kernel_nz": specification["kernel_nz"],
         "fit_nz": specification["fit_nz"],
         "table_boost": specification["table_boost"],

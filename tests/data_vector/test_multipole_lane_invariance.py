@@ -183,12 +183,8 @@ def test_added_order_keeps_existing_multipoles(
 def lane_model(compiled):
     """Use the same controlled spectra, with short explicit LOS integration."""
     inputs = u.physical_inputs()
-    inputs["los_z"] = np.array([
-        0.15,
-        0.5,
-        1.0,
-        1.8,
-    ])
+    inputs["los_zmin"] = 0.15
+    inputs["nlos"] = 4
     inputs["source_readers"] = False
     return reference_physics_model(factory=compiled.PhysicsModel, **inputs)
 
@@ -309,12 +305,8 @@ def test_unused_ell_preserves_nla_power(
     """A paired extrapolated query must not change its valid companion lane."""
     inputs = u.physical_inputs()
     inputs["source_readers"] = source_readers
-    inputs["los_z"] = np.array([
-        0.15,
-        0.5,
-        1.0,
-        1.8,
-    ])
+    inputs["los_zmin"] = 0.15
+    inputs["nlos"] = 4
     model = reference_physics_model(factory=compiled.PhysicsModel, **inputs)
     evaluate = model.nla_power
     if "notebook" == adapter:

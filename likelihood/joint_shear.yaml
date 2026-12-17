@@ -94,8 +94,8 @@ source_nz: 9601
 # kernel_nz: node count of the Map3 lensing-kernel tables
 kernel_nz: 401
 
-# los_zmin, los_nz: start and node count of the line-of-sight integration grid of
-# the Map3 projection
+# los_zmin, los_nz: lower redshift end and Gauss-Legendre order (in the scale factor)
+# of the Map3 line-of-sight integral, which ends at zmax; chi_boost raises the order
 los_zmin: 0.005
 
 los_nz: 129
