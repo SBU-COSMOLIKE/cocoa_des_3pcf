@@ -63,7 +63,7 @@ the velocity shear through the same `DES_CT_1`.
 
 ## Fisher comparisons built on these targets <a name="fisher"></a>
 
-The [Fisher guide](../../../../external_modules/code/cosmolike_core/cosmolike_notebook_utils/README.md#fisher) defines the local forecast, the
+The Fisher guide (`cosmolike_notebook_utils/README.md` in the CosmoLike core, section "CAMB input and Fisher forecasts") defines the local forecast, the
 marginalization convention and the conditional Map3 information used to
 compare xi-only and joint experiments. Use the same physical parameters,
 calibration priors and xi selection in both experiments, and repeat at
@@ -86,7 +86,7 @@ cuts, likelihood or posterior gain.
 The primary Y3 forecast varies all five TATT parameters alongside the
 chosen cosmological and calibration parameters. Fixing the redshift
 slopes or $`b_{\rm TA}`$ can be a separate diagnostic, clearly identified
-as such. Use the [Fisher guide](../../../../external_modules/code/cosmolike_core/cosmolike_notebook_utils/README.md#fisher) for exact project parameter
+as such. Use the Fisher guide (`cosmolike_notebook_utils/README.md` in the CosmoLike core, section "CAMB input and Fisher forecasts") for exact project parameter
 keys. The examples select `signed_baseline=1`, interpolating a positive
 gravity baseline and a signed NLA/gravity ratio; if another prepared
 logarithmic projection rejects a negative baseline, report the affected
@@ -138,10 +138,10 @@ Setting `fb` only in Map3 and hiding it from xi would manufacture a zero
 two-point derivative, answering a restricted template-amplitude question
 instead of comparing feedback constraints from two and three points.
 
-The [paired-response guide](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/README.md#paired-feedback) supplies a shared amplitude for
+The paired-response guide (`cosmolike/3pcf/README.md` in the CosmoLike core, section "Paired baryonic responses") supplies a shared amplitude for
 independently specified matter-power and matter-bispectrum responses,
 with the quadratic IA terms and the covariance kept at DMO. The
-[BACCO guide](../../../../external_modules/code/cosmolike_core/theory/bacco_bispectrum/README.md#bacco) connects the installed Burger2025 emulators to
+BACCO guide (`theory/bacco_bispectrum/README.md` in the CosmoLike core, section "BACCO feedback in a joint shear forecast") connects the installed Burger2025 emulators to
 the joint mean with five physical feedback coordinates. The older
 bispectrum-only `fb` remains unsuitable as a joint feedback parameter.
 
@@ -191,7 +191,7 @@ project's forecasts from an exact reproduction of that run:
 | xi prediction geometry | Upstream xi is full-sky and bin-averaged with `ell_max=40000`; the present `XiEngine` uses flat-sky $`J_0/J_4`$ transforms | [Two-point configuration](https://github.com/rchgomes/3pcf_integrator/blob/d6098d326dcb03bc750adcc9627119f52d928944/config/cosmic-shear.ini) |
 | Pixel window | The pinned direct reference names a window at nside 1024; this project applies a window only through its explicit option | [Estimator guide](../../README.md#estimator) |
 | Finite-triangle estimator | The packed FITS products lack the original within-bin triangle weights | [Estimator guide](../../README.md#estimator) |
-| Source reconstruction | The demonstration clipping and PCHIP construction is not the publication's calibrated treatment | [Fisher guide](../../../../external_modules/code/cosmolike_core/cosmolike_notebook_utils/README.md#fisher) |
+| Source reconstruction | The demonstration clipping and PCHIP construction is not the publication's calibrated treatment | Fisher guide (`cosmolike_notebook_utils/README.md` in the CosmoLike core, section "CAMB input and Fisher forecasts") |
 | Map3 sign processing | The realization-level processing behind the covariance cross block is not recovered | [Observed section](../../README.md#estimator) |
 | Posterior figure-of-merit benchmark | The published 83% posterior FoM improvement belongs to the MOPED-plus-Percival analysis; it is not an exact pass/fail number for a 480-row Gaussian TATT Fisher matrix | [Methods paper, Sections IV–V](https://arxiv.org/html/2503.03964v2#S4) |
 

@@ -31,8 +31,8 @@ intrinsic galaxy shapes:
 The native `ia_prepared` routine evaluates the latter group when
 requested, while the scalar projected bispectrum selects the first seven;
 the gravitational and linear-alignment baseline is also all-E. Inspect
-[`physics_3pcf.c`](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/physics_3pcf.c)
-and its [component declarations](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/physics_3pcf.h).
+`cosmolike/3pcf/physics_3pcf.c` in the CosmoLike core
+and its component declarations (`cosmolike/3pcf/physics_3pcf.h`).
 The pinned upstream
 [TATT projection](https://github.com/git-sunao/fastnc/blob/7b2336ce37a909bed51f07f32a2a4f096e71b6ce/fastnc/bispectrum.py#L1324)
 makes the same selection.

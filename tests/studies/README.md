@@ -274,7 +274,7 @@ the local route stays the default. The criteria, the measured comparisons
 and the diagnosis of the first failure are in
 [the shared-variance record](shared_variance_validation.md); the current
 acceptance statement is in
-[shared smoothing controls](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/README.md#shared-smoothing).
+shared smoothing controls (`cosmolike/3pcf/README.md` in the CosmoLike core, section "Shared smoothing controls").
 
 The comparison outputs are committed byte copies in
 [results/shared_variance/](results/shared_variance), pinned with their

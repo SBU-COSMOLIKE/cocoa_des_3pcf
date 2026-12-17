@@ -7,7 +7,7 @@ pass. The local route remains the default: these passes establish method
 agreement at the tested inputs and resolutions, not a forecast guarantee,
 and full paired forecasts remain necessary before any default change. The
 authoritative acceptance statement is in
-[shared smoothing controls](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/README.md#shared-smoothing).
+shared smoothing controls (`cosmolike/3pcf/README.md` in the CosmoLike core, section "Shared smoothing controls").
 
 1. [What the shared route supplies](#route)
 2. [The saved records and their reader](#records)

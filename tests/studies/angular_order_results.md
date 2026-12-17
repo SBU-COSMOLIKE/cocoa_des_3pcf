@@ -28,7 +28,7 @@ reconstructs each Fourier mode from the Legendre coefficients through a
 rational angular phase whose harmonics extend beyond the finite Legendre
 series, so M need not equal L. The source evaluates that coupling as a
 finite sum for each requested order pair and side ratio.
-[Coupling derivation](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/coupling_3pcf.c)
+Coupling derivation (`cosmolike/3pcf/coupling_3pcf.c` in the CosmoLike core)
 
 The baseline sets `lmax=mmax=20`, ten logarithmic side bins from 8 to
 80 arcmin, 63 opening-angle centers on the interval from 0 to $`\pi`$,
@@ -48,8 +48,8 @@ interval weights; its counts are `projection_settings.nmu_log` and
 `aperture_settings.nmu=64` does not enter this calculation. The engine
 requires the projection and transform `lmax` values to agree, so the study
 changes both together.
-[Angular weights](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/physics_grid_3pcf.c);
-the count rules are in [the accuracy guide](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/README.md#accuracy-controls).
+Angular weights (`cosmolike/3pcf/physics_grid_3pcf.c` in the CosmoLike core);
+the count rules are in the accuracy guide (`cosmolike/3pcf/README.md` in the CosmoLike core, section "Accuracy controls").
 
 The third control, `transform_options.npsi`, concerns the geometric
 coupling rather than the physical bispectrum table. Its value 200
@@ -59,7 +59,7 @@ removes that interpolation without changing the estimator, the physical
 bispectrum or the floating-point roundoff. The separate
 `projection_settings.npsi=80` samples the physical multipole table and
 stays unchanged throughout this study.
-[Coupling branches](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/coupling_3pcf.c)
+Coupling branches (`cosmolike/3pcf/coupling_3pcf.c` in the CosmoLike core)
 
 ## The baseline and five candidates <a name="cases"></a>
 
@@ -89,7 +89,7 @@ that boost also rescales other integrations, including the line-of-sight
 nodes, so it would not give an isolated angular test. No validation in the
 engine relates `mmax` to the number of angle centers, which is why the
 study measures that relation itself.
-[Transform domain checks](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/transform_3pcf.c)
+Transform domain checks (`cosmolike/3pcf/transform_3pcf.c` in the CosmoLike core)
 
 Including the L=50 tables, the named persistent arrays total near
 4.2 GiB (an allocation estimate, not a measured peak), so the study ran
@@ -119,7 +119,7 @@ does not establish convergence of the full angular integrand, which also
 contains angle-dependent aperture weights and centroid rotations.
 Angle construction: the retired `scripts/run_3pcf.py`, kept in Git
 history;
-[mode average and phase](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/transform_3pcf.c)
+mode average and phase (`cosmolike/3pcf/transform_3pcf.c` in the CosmoLike core)
 
 The radial grid stays explicit as well. `aligned_fft_grid` chooses its
 spacing and length from the fixed side bins and Fourier request,
@@ -128,8 +128,8 @@ and the same radial positions. Higher M raises the largest Bessel order
 to M+3; the transform permits that order without certifying its
 Fourier-boundary or FFT accuracy, which is why an FFT-density check
 appears in the remaining-checks list below.
-[Aligned radial grid](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/transform_interface.cpp),
-[Bessel orders](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/transform_3pcf.c)
+Aligned radial grid (`cosmolike/3pcf/transform_interface.cpp` in the CosmoLike core),
+Bessel orders (`cosmolike/3pcf/transform_3pcf.c` in the CosmoLike core)
 
 ## Measured distances between predictions <a name="distances"></a>
 
@@ -265,9 +265,9 @@ allocates no dense operator mapping every triangle to every multipole.
 The FFT scratch is about 40.57 MiB for four workers at the fixed 576
 grid and does not grow with the number of M jobs. The owned query map is
 about 13.92 MiB with an eight-byte `size_t`.
-[Plan allocations](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/transform_3pcf.c),
-[FFT scratch and kernels](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/fftlog_3pcf.c),
-[query storage](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/physics_grid_3pcf.c)
+Plan allocations (`cosmolike/3pcf/transform_3pcf.c` in the CosmoLike core),
+FFT scratch and kernels (`cosmolike/3pcf/fftlog_3pcf.c` in the CosmoLike core),
+query storage (`cosmolike/3pcf/physics_grid_3pcf.c` in the CosmoLike core)
 
 The fixed triangle tables add to this. The `triangle_1p5` baseline
 resolves its coarse counts to nr=np=48, nu=nv=36 and nshape=240; with
@@ -282,8 +282,8 @@ The study therefore ran one process at a time with serial BLAS and at
 most four OpenMP workers, releasing earlier plans and grids between
 cases, and kept `projection_batch_size` fixed so an execution change
 would not enter the comparison.
-[Preparation lifecycle](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/physics_grid_3pcf.c),
-[batch finalization](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/physics_grid_3pcf.c)
+Preparation lifecycle (`cosmolike/3pcf/physics_grid_3pcf.c` in the CosmoLike core),
+batch finalization (`cosmolike/3pcf/physics_grid_3pcf.c` in the CosmoLike core)
 
 ## Saved records and reproduction <a name="records"></a>
 

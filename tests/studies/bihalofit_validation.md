@@ -225,6 +225,6 @@ necessary for reproducing their inferences.
 Both the direct project producer and the optional Cobaya theory block can
 consume Gaussian and top-hat variances from the ordinary CosmoLike FFTLog
 engine; the controls, defaults and acceptance statement are in
-[shared smoothing controls](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/README.md#shared-smoothing),
+shared smoothing controls (`cosmolike/3pcf/README.md` in the CosmoLike core, section "Shared smoothing controls"),
 and the acceptance measurements are in
 [the shared-variance record](shared_variance_validation.md).

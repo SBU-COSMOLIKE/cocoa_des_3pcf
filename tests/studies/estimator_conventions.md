@@ -279,7 +279,7 @@ The port can therefore examine the paper's IA-response mechanism and
 produce a local forecast with stated assumptions. The fixed covariance
 and uncalibrated demonstration response support no claim of full TATT
 covariance accuracy or recovery of the published posterior gains. The
-[paired response API](../../../../external_modules/code/cosmolike_core/cosmolike/3pcf/README.md#paired-feedback) accepts independent matter power
+paired response API (`cosmolike/3pcf/README.md` in the CosmoLike core, section "Paired baryonic responses") accepts independent matter power
 and bispectrum tables; its synthetic example is not a calibrated
 hydrodynamic family.
 

@@ -38,7 +38,7 @@ aperture moments and the configured $`\xi_\pm`$ separation bins. A
 full-filter aperture moment is the map estimator: the product of
 convergence fields smoothed by compensated filters, averaged over
 aperture centers, with no selection of triangles. The
-[core physical guide](../../../external_modules/code/cosmolike_core/cosmolike/3pcf/COVARIANCE.md)
+core physical guide (`cosmolike/3pcf/COVARIANCE.md` in the CosmoLike core)
 derives the six stored families: Gaussian, $`BB`$, $`PT`$, $`PB`$,
 connected one-halo and halo-abundance response. The last is not a
 complete super-sample covariance.
@@ -195,7 +195,7 @@ them from survey-size convergence.
 | [compute_covariance.py](compute_covariance.py) | Command-line driver: evaluate the likelihood once and run the covariance calculation. |
 | [des_3pcf_covariance.py](des_3pcf_covariance.py) | Survey adapter: the DES Y3 survey inputs, noise modes, halo constants and quadrature grids handed to the C kernels. |
 | [EXAMPLE_EVALUATE_COVARIANCE.yaml](../EXAMPLE_EVALUATE_COVARIANCE.yaml) | The fiducial configuration read by the run command. |
-| [Core physical guide](../../../external_modules/code/cosmolike_core/cosmolike/3pcf/COVARIANCE.md) | Derivation of the six covariance families. |
+| Core physical guide (`cosmolike/3pcf/COVARIANCE.md` in the CosmoLike core) | Derivation of the six covariance families. |
 
 # Appendix <a name="appendix"></a>
 
@@ -248,7 +248,7 @@ Gaussian fields, because it contains an odd number of fields; a
 nonzero cross block comes from non-Gaussian correlations and their
 allowed signal and noise contractions. ($`BB`$ is not the Gaussian
 covariance and is unrelated to the shear B mode; the
-[core physical guide](../../../external_modules/code/cosmolike_core/cosmolike/3pcf/COVARIANCE.md)
+core physical guide (`cosmolike/3pcf/COVARIANCE.md` in the CosmoLike core)
 distinguishes the families.)
 
 A one-halo contribution makes the change concrete: the full-filter

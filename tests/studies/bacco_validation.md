@@ -10,7 +10,7 @@ whose derivatives the notebook recomputed. These are local Fisher
 comparisons at one fiducial cosmology. They do not establish calibrated
 posterior constraints.
 
-The [physical derivation](../../../../external_modules/code/cosmolike_core/theory/bacco_bispectrum/README.md#bacco) defines the cold-to-total conversion
+The physical derivation (`theory/bacco_bispectrum/README.md` in the CosmoLike core, section "BACCO feedback in a joint shear forecast") defines the cold-to-total conversion
 and its assumptions. This page records the numerical results from
 2026-11-18, their interpretation, and the checks still needed. The
 [execution record](results/bacco/execution.json) identifies the eleven saved

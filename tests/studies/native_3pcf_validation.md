@@ -18,7 +18,7 @@ specific run named in the table.
 
 The separate combined run before the endpoint correction passed 875 strict
 checks. Its UBSan validation ran 833 project checks and 42 variance checks
-in separate commands. See [the combined study report](https://github.com/SBU-COSMOLIKE/cocoa/blob/452d0d6134bb4a514a1fc08765ff22825ad28914/to_reproduce/threepcf_consolidation_20261119/VALIDATION.md#component-and-ordinary-interface-checks).
+in separate commands. See the combined study report (`to_reproduce/threepcf_consolidation_20261119/VALIDATION.md` in Cocoa, section "Component and ordinary-interface checks").
 Do not add results from different revisions. A component check does not
 measure the accuracy of a survey forecast.
 
