@@ -82,6 +82,7 @@ OBJECTS += $(BUILD)/interface.o
 
 # The ordinary two-point prediction uses the same native state.
 OBJECTS += $(BUILD)/bias.o $(BUILD)/cosmo2D.o $(BUILD)/cosmo2D_scuts.o
+OBJECTS += $(BUILD)/cosmo2D_cmb.o
 OBJECTS += $(BUILD)/radial_weights_cmb.o
 OBJECTS += $(BUILD)/redshift_spline_cmb.o
 OBJECTS += $(BUILD)/halo.o $(BUILD)/IA.o $(BUILD)/radial_weights.o
@@ -147,6 +148,10 @@ $(BUILD)/redshift_spline_cmb.o: $(CORE)/cosmolike/cmb_data_vector/redshift_splin
 
 
 $(BUILD)/radial_weights_cmb.o: $(CORE)/cosmolike/cmb_data_vector/radial_weights_cmb.c | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+
+
+$(BUILD)/cosmo2D_cmb.o: $(CORE)/cosmolike/cmb_data_vector/cosmo2D_cmb.c | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
 .PHONY: all clean FORCE
