@@ -42,7 +42,6 @@ def test_los_order_refinement_does_not_compound():
         "kernel_boost",
         "source_boost",
         "power_table_boost",
-        "fit_z_boost",
         "triangle_boost",
         "multipole_boost",
         "angular_boost",
@@ -169,6 +168,13 @@ def test_bad_boost_refused_before_preparation(value):
         ci.init_3pcf_accuracy(value={"accuracy_boost": value})
     with pytest.raises(ValueError, match="Unknown accuracy"):
         ci.init_3pcf_accuracy(value={"chi_bost": 2.0})
+
+
+@pytest.mark.parametrize("name", ["bispectrum_boost", "fit_z_boost"])
+def test_projection_refuses_theory_controls(name):
+    """Projection of a supplied bispectrum cannot refine its original fit."""
+    with pytest.raises(ValueError, match="Unknown accuracy"):
+        ci.init_3pcf_accuracy(value={name: 2.0})
 
 
 def test_covariance_controls_refine_only_declared_integrals():

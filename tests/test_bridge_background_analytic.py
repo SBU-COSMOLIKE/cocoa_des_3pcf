@@ -334,7 +334,6 @@ def analytic_inputs(
         "kernel_nz": kernel_count,
         "source_readers": False,
         "table_boost": 8,
-        "fit_nz": 33,
     }
 
 
@@ -445,7 +444,6 @@ def install_background(
         kernel_nz=inputs["kernel_nz"],
         source_readers=inputs["source_readers"],
         table_boost=inputs["table_boost"],
-        fit_nz=inputs["fit_nz"],
     )
     core.set_scalars(
         ns=0.965,

@@ -103,8 +103,6 @@ los_nz: 129
 # table_boost: refinement of the Map3 physics tables
 table_boost: 8
 
-# fit_nz: node count of the Map3 model's fitted n(z) representation
-fit_nz: 33
 
 # source_interpolation: the n(z) reconstruction method of the source bins
 source_interpolation: pchip_midpoint

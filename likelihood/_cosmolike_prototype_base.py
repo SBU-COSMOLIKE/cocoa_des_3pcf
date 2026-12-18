@@ -135,8 +135,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
       kernel_nz        = node count of the Map3 lensing-kernel tables
       los_zmin, los_nz = lower redshift end and Gauss-Legendre order of the
                          Map3 line-of-sight integral, which ends at zmax
-      table_boost, fit_nz = Map3 physics-table refinement and the node count
-                         of its fitted n(z) representation
+      table_boost      = Map3 physics-table refinement
       source_interpolation, source_padding = n(z) reconstruction method and
                          its behavior outside the measured redshift range
       sas_theta_min_arcmin, sas_theta_max_arcmin, sas_ntheta = the
@@ -1116,7 +1115,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # calls read metadata -> linear_power_normalization and fall back
         # to the default 1.0 (no rescaling) at either missing key. It never
         # rescales the ordinary two-point CAMB power. The accuracy preset
-        # resolves the kernel, table and fitted-n(z) node counts.
+        # resolves the kernel and table node counts.
         # ------------------------------------------------------------------
         normalization = self.baseline.get("metadata", {}).get(
             "linear_power_normalization",
@@ -1126,7 +1125,6 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             accuracy=self.accuracy,
             kernel_nz=self.kernel_nz,
             table_boost=self.table_boost,
-            fit_nz=self.fit_nz,
         )
         self.model = ci.production.PhysicsModelWithBispectrum(
             k=10.0**self.log10k_interp_2D,
@@ -1146,7 +1144,6 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             baseline=self.baseline["native"],
             kernel_nz=settings["kernel_nz"],
             table_boost=settings["table_boost"],
-            fit_nz=settings["fit_nz"],
             source_readers=False,
             feedback=self.feedback,
         )

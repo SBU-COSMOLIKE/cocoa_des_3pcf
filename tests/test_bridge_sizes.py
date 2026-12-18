@@ -257,8 +257,7 @@ if "after_reset" == {case!r}:
     core.set_source_sample_size(ntomo=2)
     core.set_nuisance_shear_photoz(bias=np.zeros(shape=2))
     core.set_los(los_zmin=inputs["los_zmin"], nlos=inputs["nlos"])
-    core.set_resolution(kernel_nz=101, source_readers=1, table_boost=8,
-                        fit_nz=33)
+    core.set_resolution(kernel_nz=101, source_readers=1, table_boost=8)
     core.set_scalars(ns=0.965, sigma8=0.8, w0=-1.0, wa=0.0)
     core.set_baseline_bispectrum(baseline=u.baseline_input(varying=False),
                                  omega_m_z=fraction, sigma8=0.8)

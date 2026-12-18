@@ -62,17 +62,17 @@ def prepared_physics_model(
       compiled = this project's imported extension module.
       tables   = power, background and source arrays in h-based units, for example
                  toy_inputs.toy_tables()[0].
-      settings = keyword arguments of physics_model (accuracy, kernel_nz,
-                 table_boost, fit_nz, source_readers, adapter, ...).
+      settings = fit_nz sets the Python fit grid. The remaining keywords
+                 configure physics_model (accuracy, kernel_nz, table_boost, ...).
     Returns:
       the constructed physics model, as physics_model returns it.
     """
+    fit_nz = settings.pop("fit_nz", 33)
     controls = compiled.init_3pcf_accuracy(value=settings.get("accuracy"))
     resolved = compiled.accuracy_model_settings(
         accuracy=controls,
         kernel_nz=settings.get("kernel_nz", 101),
         table_boost=settings.get("table_boost", 8),
-        fit_nz=settings.get("fit_nz", 33),
     )
     tables = owned_tables(tables=tables)
     if "omega_m_z" not in tables:
@@ -89,7 +89,7 @@ def prepared_physics_model(
     prepared, baseline = prepare_reference_bispectrum(
         tables=tables,
         axes=axes,
-        fit_nz=resolved["fit_nz"],
+        fit_nz=fit_nz,
         table_boost=resolved["table_boost"],
         source_readers=settings.get("source_readers", False),
     )
@@ -107,7 +107,6 @@ def physics_model(
     kernel_nz=101,  # source-window interpolation node count used by fastnc's baseline
     source_readers=False,  # explicit upstream spline readers for reference comparisons
     table_boost=8,  # dense uniform-table refinement for production linear readers
-    fit_nz=33,  # number of redshift nodes for the BiHalofit fit
     accuracy=None,  # dictionary of global and stage-specific multipliers
     adapter="production",  # production or notebook; both own the resolved input copies
     feedback=None,  # paired total-matter feedback responses, when supplied
@@ -138,8 +137,6 @@ def physics_model(
                        baseline.
       source_readers = explicit upstream spline readers for reference comparisons.
       table_boost    = dense uniform-table refinement for production linear readers.
-      fit_nz         = native keyword passed through accuracy_model_settings; the fit
-                       sampling itself belongs to the theory producer.
       accuracy       = dictionary of global and stage-specific multipliers.
       adapter        = production or notebook; both own the resolved input copies.
     Returns:
@@ -167,7 +164,6 @@ def physics_model(
         accuracy=controls,
         kernel_nz=kernel_nz,
         table_boost=table_boost,
-        fit_nz=fit_nz,
     )
     if adapter not in ("production", "notebook"):
         raise ValueError("Physical adapter must be production or notebook.")
@@ -213,7 +209,6 @@ def physics_model(
         baseline=baseline,
         kernel_nz=settings["kernel_nz"],
         table_boost=settings["table_boost"],
-        fit_nz=settings["fit_nz"],
         source_readers=source_readers,
         feedback=response,
         pixel_window=pixel_window,

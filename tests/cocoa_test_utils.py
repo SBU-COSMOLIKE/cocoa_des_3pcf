@@ -670,7 +670,6 @@ def install_bridge(
         kernel_nz=101,
         source_readers=1,
         table_boost=8,
-        fit_nz=33,
     )
     if install_scalars:
         core.set_scalars(

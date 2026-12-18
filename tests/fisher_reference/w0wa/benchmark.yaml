@@ -26,7 +26,6 @@ likelihood:
     los_zmin: 0.005
     los_nz: 129
     table_boost: 8
-    fit_nz: 33
     source_interpolation: pchip_midpoint
     source_padding: zero_at_measured_edges
     sas_theta_min_arcmin: 0.5
