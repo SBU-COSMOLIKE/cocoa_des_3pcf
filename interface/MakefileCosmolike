@@ -94,6 +94,7 @@ OBJECTS += $(BUILD)/bias_interface.o
 OBJECTS += $(BUILD)/bias_wrapper.o
 OBJECTS += $(BUILD)/IA_interface.o
 OBJECTS += $(BUILD)/halo_ia_wrapper.o
+OBJECTS += $(BUILD)/baryons_interface.o
 OBJECTS += $(BUILD)/generic_interface.o $(BUILD)/cosmo2D_wrapper.o
 OBJECTS += $(BUILD)/cosmo2D_scuts_wrapper.o $(BUILD)/halo_wrapper.o
 OBJECTS += $(BUILD)/cfastpt.o $(BUILD)/utils_cfastpt.o $(BUILD)/utils_complex_cfastpt.o
@@ -156,6 +157,9 @@ $(BUILD)/IA_interface.o: $(CORE)/cosmolike/IA_interface.cpp | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
 $(BUILD)/halo_ia_wrapper.o: $(CORE)/cosmolike/halo_model/halo_ia_wrapper.cpp | $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+
+$(BUILD)/baryons_interface.o: $(CORE)/cosmolike/baryons_interface.cpp | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
 $(BUILD)/generic_interface.o: $(CORE)/cosmolike/generic_interface.cpp | $(BUILD)
