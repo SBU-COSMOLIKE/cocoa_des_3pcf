@@ -264,11 +264,10 @@ def test_shared_variance_python_and_c_equations(
     compiled,  # imported DES 3PCF extension exposing the native calculations
     source_readers,  # upstream spline readers used for the independent comparison
 ):
-    """The same shared anchors must give the same fit in both languages.
+    """Compare the Python fit with archived results of the C equations.
 
-    Supply the variance arrays explicitly, so differences cannot come from
-    independent smoothing quadratures or a second sigma8 normalization.
-    The existing equation tolerance covers library arithmetic only.
+    The live C core supplies the smoothing anchors to Python. A change
+    in either those anchors or the bispectrum equations can affect B.
     """
     from theory.bihalofit.variance import SharedVariance
 
@@ -295,7 +294,6 @@ def test_shared_variance_python_and_c_equations(
         "sigma8",
     ):
         variance[name] = snapshot[name]
-    native["variance"] = variance
     model = BiHalofit(
         **supplied,
         variance=variance,

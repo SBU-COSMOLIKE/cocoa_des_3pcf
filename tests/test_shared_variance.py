@@ -20,17 +20,11 @@ import numpy as np
 import pytest
 
 from theory.bihalofit.variance import (
-    SharedVariance, ReferenceVariance, reference_physics_model, reference_bihalofit,
+    SharedVariance, ReferenceVariance, reference_bihalofit,
 )
 from toy_inputs import toy_tables
 import cosmolike_des_3pcf_interface as ci
 
-# Load the project harness tests/cocoa_test_utils.py by path, once per
-# process, under a des_3pcf-specific module name.
-#
-# Every Cocoa project names its harness cocoa_test_utils.py, so a plain
-# "import cocoa_test_utils" could return another project's copy when one
-# process runs several projects.
 # Load the project harness tests/cocoa_test_utils.py by path, once per
 # process, under a des_3pcf-specific module name.
 #
@@ -83,8 +77,7 @@ def test_python_reference_can_supply_the_native_fit(
     table_boost,  # refinement factor for the uniformly sampled interpolation table
     source_readers,  # upstream spline readers used for the independent comparison
 ):
-    """Saved reference arrays reproduce the native matter-variance equation."""
-    from theory_inputs import physics_model
+    """Check the Python fit against archived independent matter bispectra."""
     from theory.bihalofit.model import input_hashes
 
     tables, unused = toy_tables()
@@ -213,7 +206,7 @@ def test_reference_variance_retains_inputs_outputs_and_exact_keys():
 
 
 def test_native_model_preserves_supplied_power_amplitude(compiled):
-    """The legacy scalar cannot renormalize P or an explicit shared fit."""
+    """Compatibility inputs must leave supplied power and bispectra alone."""
     tables, parameters = toy_tables()
     snapshot, unused = SharedVariance(compiled=compiled).prepare(
         tables=tables,
@@ -252,21 +245,37 @@ def test_native_model_preserves_supplied_power_amplitude(compiled):
         tables["p_linear0"][0],
         rtol=1.0e-13,
     )
-    np.testing.assert_array_equal(other.power(
-        k=wave,
-        z=redshift,
-        mode=0,
-    ), actual)
-    sides = np.array([[
-        0.1,
-        0.2,
-        0.25,
-    ]])
+    sides = np.array([[0.1, 0.2, 0.25]])
     at = np.array([0.4])
-    np.testing.assert_array_equal(
-        original.matter(sides=sides, redshifts=at),
-        other.matter(sides=sides, redshifts=at),
-    )
+    matter = original.matter(sides=sides, redshifts=at)
+
+    # Compare the scalar change separately from supplying a real snapshot.
+    # B is already fixed here. Only the Python theory producer fits it.
+    for model in (
+        other,
+        compiled.production.PhysicsModel(**tables, baseline=baseline, variance=fit),
+        compiled.notebook.PhysicsModel(**tables, baseline=baseline, variance=fit),
+    ):
+        np.testing.assert_array_equal(
+            model.power(k=wave, z=redshift, mode=0),
+            actual,
+        )
+        np.testing.assert_array_equal(
+            model.matter(sides=sides, redshifts=at),
+            matter,
+        )
+
+    # Even though the projection does not use the anchors, reject a
+    # misspelled key instead of silently overlooking the caller's error.
+    misspelled = dict(fit)
+    misspelled["n_eff"] = misspelled.pop("neff")
+    for adapter in (compiled.production, compiled.notebook):
+        with pytest.raises(ValueError, match="variance"):
+            adapter.PhysicsModel(**tables, baseline=baseline, variance=misspelled)
+
+    uneven = dict(fit, sigma8=fit["sigma8"][:-1])
+    with pytest.raises(ValueError, match="variance array lengths disagree"):
+        compiled.production.PhysicsModel(**tables, baseline=baseline, variance=uneven)
 
 
 def test_snapshot_ownership_and_interleaved_owners(compiled):
