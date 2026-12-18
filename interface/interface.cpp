@@ -617,15 +617,11 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
       (py::arg("nell_internal") = 192).none(false)
     );
 
-  // accuracy_boost multiplies the baseline table sizes; integration_accuracy
-  // selects the fixed-order quadrature tables. Each integration_accuracy_<xy>
-  // multiplies the quadrature order of one projected probe (ss = shear-shear,
-  // gs = galaxy-shear, gg = galaxy-galaxy, k = CMB lensing; the c and n
-  // factors belong to the cluster probes). The likelihood passes only
-  // integration_accuracy_ss, from its yaml key, because this project
-  // computes only shear rows; the other factors keep the shared signature
-  // and stay at 1. The comment above init_accuracy_boost in the core's
-  // generic_interface.cpp defines each table.
+  // accuracy_boost scales the interpolation tables. The magnitude of
+  // integration_accuracy selects the quadrature level. Each factor
+  // multiplies the node count for one probe and defaults to one.
+  // ss measures shear, gs galaxy-galaxy lensing and gg clustering.
+  // The two-point part of this likelihood varies only ss.
   module.def("init_accuracy_boost",
       &cosmolike_interface::init_accuracy_boost,
       "Init accuracy and sampling Boost (may slow down Cosmolike a lot)",
