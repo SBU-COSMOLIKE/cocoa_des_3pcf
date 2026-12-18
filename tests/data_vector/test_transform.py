@@ -763,6 +763,9 @@ def test_production_rejects_hidden_conversion(compiled):
     )
     with pytest.raises(TypeError):
         plan.natural_components(b_l=np.asfortranarray(multipoles))
+    # No aperture setup has filled the projection settings yet.
+    with pytest.raises(ValueError, match="Aperture rows"):
+        plan.aperture_components(model=None, ia={})
 
 
 # Use an analytic scalar bispectrum to check spin phases and normalization.
