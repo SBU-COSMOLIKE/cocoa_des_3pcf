@@ -81,6 +81,7 @@ OBJECTS += $(BUILD)/interface.o
 
 
 # The ordinary two-point prediction uses the same native state.
+OBJECTS += $(BUILD)/halo_ia.o
 OBJECTS += $(BUILD)/bias.o $(BUILD)/cosmo2D.o $(BUILD)/cosmo2D_scuts.o
 OBJECTS += $(BUILD)/halo.o $(BUILD)/IA.o $(BUILD)/radial_weights.o
 OBJECTS += $(BUILD)/redshift_spline.o $(BUILD)/pt_cfastpt.o
@@ -103,6 +104,9 @@ OBJECTS := $(filter-out $(BUILD)/covariance_3pcf.o \
 endif
 
 $(BUILD)/bias.o: $(CORE)/cosmolike/bias.c | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+
+$(BUILD)/halo_ia.o: $(CORE)/cosmolike/halo_model/halo_ia.c | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
 $(BUILD)/cosmo2D.o: $(CORE)/cosmolike/cosmo2D.c | $(BUILD)
