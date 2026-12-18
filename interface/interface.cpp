@@ -633,10 +633,7 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
       (py::arg("integration_accuracy") = 0).none(false),
       (py::arg("integration_accuracy_ss") = 1.0).none(false),
       (py::arg("integration_accuracy_gs") = 1.0).none(false),
-      (py::arg("integration_accuracy_gg") = 1.0).none(false),
-      (py::arg("integration_accuracy_gk") = 1.0).none(false),
-      (py::arg("integration_accuracy_ks") = 1.0).none(false),
-      (py::arg("integration_accuracy_kk") = 1.0).none(false)
+      (py::arg("integration_accuracy_gg") = 1.0).none(false)
     );
 
   module.def("init_photoz_histogram_akima",
