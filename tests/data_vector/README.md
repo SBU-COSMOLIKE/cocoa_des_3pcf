@@ -380,7 +380,7 @@ recommendations.
 | `fft_boost` | 1.25 | 1.5 | Minimum FFT length before angular alignment |
 
 The remaining keys are not covered by the ten trials. `fit_z_boost`
-resolves the model's fitted-redshift nodes, while the BiHalofit example
+is accepted but changes no calculation, while the BiHalofit example
 has its own `baseline_boost`, four coarse B axes, `fit_nz`, `table_boost`,
 `variance_nodes`, `slope_nodes` and `radius_rtol`. The example uses
 `variance_source: local`, so the four native shared-variance multipliers

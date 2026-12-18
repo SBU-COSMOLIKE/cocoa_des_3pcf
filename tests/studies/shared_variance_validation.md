@@ -6,8 +6,9 @@ and TATT forecasts? On refined CAMB inputs the acceptance comparisons
 pass. The local route remains the default: these passes establish method
 agreement at the tested inputs and resolutions, not a forecast guarantee,
 and full paired forecasts remain necessary before any default change. The
-authoritative acceptance statement is in
-shared smoothing controls (`cosmolike/3pcf/README.md` in the CosmoLike core, section "Shared smoothing controls").
+CosmoLike core README (`cosmolike/3pcf/README.md`, section "Shared
+smoothing controls") explains the controls; this study holds the measured
+results.
 
 1. [What the shared route supplies](#route)
 2. [The saved records and their reader](#records)

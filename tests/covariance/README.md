@@ -58,7 +58,8 @@ An independent direct-Bessel halo-shear calculation checks the two-stage
 profile interpolation. Coarse-node and dense-read refinements are varied
 separately from the fixed physical quadrature. The
 physical guide (`cosmolike/3pcf/COVARIANCE.md` in the CosmoLike core)
-records the controlled refinement results and their limits.
+explains the refinement method and its limits; the covariance tests print
+the measured errors.
 
 ## The test files <a name="files"></a>
 
