@@ -67,8 +67,13 @@ def prepared_physics_model(
     Returns:
       the constructed physics model, as physics_model returns it.
     """
-    fit_nz = settings.pop("fit_nz", 33)
     controls = compiled.init_3pcf_accuracy(value=settings.get("accuracy"))
+    # The toy fit uses a closed redshift grid. The global sampling
+    # factor scales its intervals, independently of native projection.
+    fit_nz = settings.pop("fit_nz", 33)
+    if int(fit_nz) != fit_nz or 4 > fit_nz:
+        raise ValueError("fit_nz must be an integer of at least four.")
+    fit_nz = int(np.ceil((fit_nz - 1) * controls["accuracy_boost"] + 1))
     resolved = compiled.accuracy_model_settings(
         accuracy=controls,
         kernel_nz=settings.get("kernel_nz", 101),
