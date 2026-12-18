@@ -139,7 +139,7 @@ def main(argv=None):
     output = Path(output)
     if output.exists() and not args.overwrite:
         parser.error(f"{output} exists; use a new path or --overwrite")
-    if not output.parent.is_dir():
+    if args.output is not None and not output.parent.is_dir():
         parser.error(f"output directory {output.parent} does not exist")
     sampler = info.pop("sampler", None) or {}
     override = (sampler.get("evaluate") or {}).get("override")
@@ -160,6 +160,14 @@ def main(argv=None):
         parameters=parameters,
         nbin=nbin,
     )
+
+    # A fresh checkout lacks chains/. Keep explicit paths strict so a
+    # misspelled --output directory is caught before the calculation.
+    if args.output is None:
+        try:
+            output.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            parser.error(f"cannot create output directory {output.parent}: {error}")
 
     # --- 2. The fiducial likelihood: CAMB, BiHalofit and one evaluation ---
     started = time.perf_counter()
