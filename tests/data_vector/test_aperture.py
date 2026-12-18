@@ -21,6 +21,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from shared_test_units.worker_process import assert_clean_array_shutdown
+
 
 REFERENCE = Path(__file__).with_name("reference_aperture_weights.json")
 # Different implementations round complex products in different orders.
@@ -213,6 +215,23 @@ def test_notebook_accepts_unaligned_readonly_inputs(compiled):
         atol=WEIGHT_ATOL,
     )
     np.testing.assert_array_equal(unaligned, original)
+
+
+def test_aperture_array_at_shutdown(compiled):
+    """Keep the notebook's full aperture matrix until interpreter shutdown."""
+    # Four complex components on 32 triangles. Each entry of the real
+    # contraction is 128 times (1 * 1 - 0.5 * 0.25), exactly 112.
+    assert_clean_array_shutdown(ci=compiled, calculation="""
+weights = np.ones((16, 4, 32))
+gamma = np.ones((24, 4, 32))
+apertures = ci.notebook.aperture_apply(
+    wr=weights,
+    wi=0.5 * weights,
+    gr=gamma,
+    gi=0.25 * gamma,
+)
+np.testing.assert_array_equal(apertures, np.full((24, 16), 112.))
+""")
 
 
 def test_thread_count_and_repeated_call(compiled):
