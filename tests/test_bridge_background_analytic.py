@@ -75,7 +75,7 @@ CURVATURE = 0.35  # Shape of the analytic distance, not spatial curvature.
 OBSERVER_SOURCE = r"""
 #include <math.h>
 #include <stddef.h>
-#include "cosmolike/3pcf/threepcf_core_bridge.h"
+#include "cosmolike/3pcf/threepcf.h"
 
 int copy_bridge_background(
   const physics_input_3pcf* input, // fresh bridge input; copy before any reset
@@ -153,7 +153,7 @@ class BackgroundObserver:
         ]
         self.copy.restype = ctypes.c_int
         header = CORE / "cosmolike/3pcf/physics_3pcf.h"
-        bridge_header = CORE / "cosmolike/3pcf/threepcf_core_bridge.h"
+        bridge_header = CORE / "cosmolike/3pcf/threepcf.h"
         self.identity = {
             "extension": compiled.__file__,
             "extension_sha256": hashlib.sha256(
@@ -227,7 +227,7 @@ def background_observer(
             f"C compiler {compiler!r} is unavailable; set C_COMPILER to an installed "
             "compiler before running the analytic bridge test.",
         )
-    header = CORE / "cosmolike/3pcf/threepcf_core_bridge.h"
+    header = CORE / "cosmolike/3pcf/threepcf.h"
     if not header.is_file():
         raise FileNotFoundError(f"The test observer requires the public header {header}.")
     directory = tmp_path_factory.mktemp(basename="bridge_background_observer")

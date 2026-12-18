@@ -418,7 +418,7 @@ def test_feedback_table_changes_still_rebuild(
 # call must finish copying all inputs before it frees the old allocation.
 ALIAS_SOURCE = r"""
 #include <stddef.h>
-#include "cosmolike/3pcf/threepcf_core_bridge.h"
+#include "cosmolike/3pcf/threepcf.h"
 
 int resubmit_feedback_view(
   const int boost, // new dense-grid ratio; must differ from the installed one
@@ -736,7 +736,7 @@ def test_simultaneous_python_builds_share_one_owned_model(compiled):
     assert core.model_generation() == before + 1
 
 
-# threepcf_bridge_refresh (cosmolike/3pcf/threepcf_core_bridge.h) returns the
+# threepcf_bridge_refresh (cosmolike/3pcf/threepcf.h) returns the
 # assembled model input once after the core's inputs change, and NULL while
 # they stay the same; a non-NULL return snapshots the new inputs, so the
 # change is reported only to the first caller. model_from_core must be that

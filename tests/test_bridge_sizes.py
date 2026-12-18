@@ -64,7 +64,7 @@ u = sys.modules[HARNESS_NAME]
 INT_MAX = (1 << (8 * ctypes.sizeof(ctypes.c_int) - 1)) - 1
 
 
-# The native scalar/pointer prototypes below match threepcf_core_bridge.h.
+# The native scalar/pointer prototypes below match threepcf.h.
 # The shared object is the same explicit file selected by pytest's compiled
 # fixture. Importing it initializes the module before ctypes calls its C API.
 REFUSAL_CALL = r"""

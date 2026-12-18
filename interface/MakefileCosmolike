@@ -67,7 +67,7 @@ CXXFLAGS += -DCOSMOLIKE_NO_COVARIANCE
 BUILD := $(BUILD)/no_covariance
 endif
 
-OBJECTS := $(BUILD)/aperture_3pcf.o $(BUILD)/covariance_3pcf.o
+OBJECTS := $(BUILD)/threepcf.o $(BUILD)/covariance_3pcf.o
 OBJECTS += $(BUILD)/threepcf_wrapper.o $(BUILD)/threepcf_interface.o
 OBJECTS += $(BUILD)/physics_3pcf.o $(BUILD)/physics_reference_3pcf.o
 OBJECTS += $(BUILD)/feedback_3pcf.o
@@ -79,7 +79,6 @@ OBJECTS += $(BUILD)/transform_wrapper.o $(BUILD)/transform_interface.o
 OBJECTS += $(BUILD)/covariance_physics_3pcf.o
 OBJECTS += $(BUILD)/covariance_wrapper.o $(BUILD)/covariance_interface.o
 OBJECTS += $(BUILD)/basics.o $(BUILD)/structs.o $(BUILD)/log.o
-OBJECTS += $(BUILD)/threepcf_core_bridge.o
 OBJECTS += $(BUILD)/halo_profile.o $(BUILD)/cosmo3D.o $(BUILD)/baryons.o
 OBJECTS += $(BUILD)/interface.o
 
