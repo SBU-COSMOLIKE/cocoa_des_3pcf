@@ -84,6 +84,7 @@ OBJECTS += $(BUILD)/interface.o
 OBJECTS += $(BUILD)/halo_ia.o
 OBJECTS += $(BUILD)/cosmo2D_nonlimber.o
 OBJECTS += $(BUILD)/cosmo2D_nonlimber_svd.o
+OBJECTS += $(BUILD)/cosmo2D_nonlimber_fkem.o
 OBJECTS += $(BUILD)/bias.o $(BUILD)/cosmo2D.o $(BUILD)/cosmo2D_scuts.o
 OBJECTS += $(BUILD)/halo.o $(BUILD)/IA.o $(BUILD)/radial_weights.o
 OBJECTS += $(BUILD)/redshift_spline.o $(BUILD)/pt_cfastpt.o
@@ -118,6 +119,9 @@ $(BUILD)/cosmo2D_nonlimber.o: $(CORE)/cosmolike/nonlimber/cosmo2D_nonlimber.c | 
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
 $(BUILD)/cosmo2D_nonlimber_svd.o: $(CORE)/cosmolike/nonlimber/cosmo2D_nonlimber_svd.c | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+
+$(BUILD)/cosmo2D_nonlimber_fkem.o: $(CORE)/cosmolike/nonlimber/cosmo2D_nonlimber_fkem.c | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
 $(BUILD)/cosmo2D.o: $(CORE)/cosmolike/cosmo2D.c | $(BUILD)
