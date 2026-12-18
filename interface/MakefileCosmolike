@@ -75,7 +75,6 @@ OBJECTS += $(BUILD)/physics_grid_3pcf.o
 OBJECTS += $(BUILD)/physics_wrapper.o $(BUILD)/physics_interface.o
 OBJECTS += $(BUILD)/transform_3pcf.o
 OBJECTS += $(BUILD)/transform_wrapper.o $(BUILD)/transform_interface.o
-OBJECTS += $(BUILD)/covariance_physics_3pcf.o
 OBJECTS += $(BUILD)/covariance_wrapper.o $(BUILD)/covariance_interface.o
 OBJECTS += $(BUILD)/basics.o $(BUILD)/structs.o $(BUILD)/log.o
 OBJECTS += $(BUILD)/halo_profile.o $(BUILD)/cosmo3D.o $(BUILD)/baryons.o
@@ -92,7 +91,7 @@ OBJECTS += $(BUILD)/cfastpt.o $(BUILD)/utils_cfastpt.o $(BUILD)/utils_complex_cf
 
 ifdef IGNORE_COSMOLIKE_DES_3PCF_COVARIANCE
 OBJECTS := $(filter-out $(BUILD)/covariance_3pcf.o \
-  $(BUILD)/covariance_physics_3pcf.o $(BUILD)/covariance_wrapper.o \
+  $(BUILD)/covariance_wrapper.o \
   $(BUILD)/covariance_interface.o,$(OBJECTS))
 endif
 

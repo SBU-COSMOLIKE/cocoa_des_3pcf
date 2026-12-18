@@ -137,7 +137,7 @@ def configuration(neutrino_model="massless"):
 
         # --------------------------------------------------------------
         # Physical settings passed to the C routine (field meanings in
-        # cosmolike/3pcf/covariance_physics_3pcf.h). area is filled in
+        # cosmolike/3pcf/covariance_3pcf.h). area is filled in
         # below, in steradians.
         # --------------------------------------------------------------
         "physical": {
