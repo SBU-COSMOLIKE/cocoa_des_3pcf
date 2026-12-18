@@ -82,6 +82,8 @@ OBJECTS += $(BUILD)/interface.o
 
 # The ordinary two-point prediction uses the same native state.
 OBJECTS += $(BUILD)/bias.o $(BUILD)/cosmo2D.o $(BUILD)/cosmo2D_scuts.o
+OBJECTS += $(BUILD)/radial_weights_cmb.o
+OBJECTS += $(BUILD)/redshift_spline_cmb.o
 OBJECTS += $(BUILD)/halo.o $(BUILD)/IA.o $(BUILD)/radial_weights.o
 OBJECTS += $(BUILD)/redshift_spline.o $(BUILD)/pt_cfastpt.o
 OBJECTS += $(BUILD)/generic_interface.o $(BUILD)/cosmo2D_wrapper.o
@@ -137,6 +139,14 @@ $(BUILD)/utils_cfastpt.o: $(CORE)/cfastpt/utils_cfastpt.c | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
 $(BUILD)/utils_complex_cfastpt.o: $(CORE)/cfastpt/utils_complex_cfastpt.c | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+
+
+$(BUILD)/redshift_spline_cmb.o: $(CORE)/cosmolike/cmb_data_vector/redshift_spline_cmb.c | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+
+
+$(BUILD)/radial_weights_cmb.o: $(CORE)/cosmolike/cmb_data_vector/radial_weights_cmb.c | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
 .PHONY: all clean FORCE
