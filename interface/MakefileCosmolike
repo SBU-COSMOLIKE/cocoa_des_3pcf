@@ -73,7 +73,6 @@ OBJECTS += $(BUILD)/physics_3pcf.o $(BUILD)/physics_reference_3pcf.o
 OBJECTS += $(BUILD)/feedback_3pcf.o
 OBJECTS += $(BUILD)/physics_grid_3pcf.o
 OBJECTS += $(BUILD)/physics_wrapper.o $(BUILD)/physics_interface.o
-OBJECTS += $(BUILD)/coupling_3pcf.o $(BUILD)/fftlog_3pcf.o
 OBJECTS += $(BUILD)/transform_3pcf.o
 OBJECTS += $(BUILD)/transform_wrapper.o $(BUILD)/transform_interface.o
 OBJECTS += $(BUILD)/covariance_physics_3pcf.o
