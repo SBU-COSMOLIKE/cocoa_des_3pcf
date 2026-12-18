@@ -192,6 +192,28 @@ def test_log_quadrature_measure_and_shape_noise():
     assert 0.0 == noise[0, 1]
 
 
+@pytest.mark.parametrize("density,dispersion", [
+    (np.inf, 0.3),
+    (2., np.inf),
+    (2., 1.e200),
+])
+def test_nonfinite_shape_noise(density, dispersion):
+    """Reject nonfinite inputs and overflow in the squared ellipticity."""
+    with pytest.raises(ValueError, match="finite"):
+        shape_noise(number_density=[density], sigma_component=[dispersion])
+
+
+def test_xi_bin_requires_positive_lower_angle():
+    """A positive centre cannot make a zero lower boundary physical."""
+    with pytest.raises(ValueError, match="lower angle"):
+        xi_bin_weights(
+            kind=["xip"],
+            angles=np.array([[0., 1.e-3, 0.]]),
+            count=4,
+            pair_weight="uniform_area",
+        )
+
+
 def test_fft_grid_preserves_requested_bins_and_minimum_size():
     """Align a small radial measurement exactly even for an odd FFT request.
 
