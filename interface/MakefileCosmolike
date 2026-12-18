@@ -70,7 +70,6 @@ endif
 OBJECTS := $(BUILD)/threepcf.o $(BUILD)/covariance_3pcf.o
 OBJECTS += $(BUILD)/threepcf_wrapper.o $(BUILD)/threepcf_interface.o
 OBJECTS += $(BUILD)/physics_3pcf.o $(BUILD)/physics_reference_3pcf.o
-OBJECTS += $(BUILD)/feedback_3pcf.o
 OBJECTS += $(BUILD)/physics_grid_3pcf.o
 OBJECTS += $(BUILD)/physics_wrapper.o $(BUILD)/physics_interface.o
 OBJECTS += $(BUILD)/transform_3pcf.o
