@@ -84,6 +84,7 @@ OBJECTS += $(BUILD)/interface.o
 OBJECTS += $(BUILD)/bias.o $(BUILD)/cosmo2D.o $(BUILD)/cosmo2D_scuts.o
 OBJECTS += $(BUILD)/halo.o $(BUILD)/IA.o $(BUILD)/radial_weights.o
 OBJECTS += $(BUILD)/redshift_spline.o $(BUILD)/pt_cfastpt.o
+OBJECTS += $(BUILD)/basics_interface.o
 OBJECTS += $(BUILD)/generic_interface.o $(BUILD)/cosmo2D_wrapper.o
 OBJECTS += $(BUILD)/cosmo2D_scuts_wrapper.o $(BUILD)/halo_wrapper.o
 OBJECTS += $(BUILD)/cfastpt.o $(BUILD)/utils_cfastpt.o $(BUILD)/utils_complex_cfastpt.o
@@ -117,6 +118,9 @@ $(BUILD)/redshift_spline.o: $(CORE)/cosmolike/redshift_spline.c | $(BUILD)
 
 $(BUILD)/pt_cfastpt.o: $(CORE)/cosmolike/pt_cfastpt.c | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+
+$(BUILD)/basics_interface.o: $(CORE)/cosmolike/basics_interface.cpp | $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
 $(BUILD)/generic_interface.o: $(CORE)/cosmolike/generic_interface.cpp | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
