@@ -12,6 +12,7 @@
 #include "cosmolike/cosmo2D_wrapper.hpp"
 namespace py = pybind11;
 #include "cosmolike/3pcf/threepcf_interface.hpp"
+#include "cosmolike/3pcf/threepcf.h"
 #include "cosmolike/3pcf/physics_interface.hpp"
 #include "cosmolike/3pcf/transform_interface.hpp"
 // The analytic covariance code is optional, as in lsst_y1. The Makefile
@@ -717,6 +718,7 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
   module.def("initial_setup",
       []() {
         cosmolike_interface::initial_setup();
+        reset_threepcf_core_bridge();
         cosmolike_interface::reset_threepcf_state();
       },
       "Initialize Cosmolike Variables to their Default Values"
