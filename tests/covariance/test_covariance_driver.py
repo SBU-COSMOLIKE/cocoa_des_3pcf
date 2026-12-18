@@ -23,7 +23,7 @@ import sys
 import numpy as np
 import pytest
 from cobaya.model import get_model
-from cobaya.yaml import yaml_load_file
+from cobaya.yaml import yaml_dump, yaml_load_file
 
 import cosmolike_des_3pcf_interface as ci
 
@@ -292,6 +292,37 @@ def test_driver_refuses_an_existing_output(
             overwrite=False,
         )
     assert existing.read_bytes() == b"keep"
+
+
+def test_driver_output_directories(
+    tmp_path,  # temporary directory for the input YAML and saved covariance
+    capsys,  # the driver's diagnostic for a missing explicit directory
+):
+    """Only the YAML default may create a missing output directory."""
+    yaml_output = tmp_path / "new" / "chains" / "covariance.npz"
+    override = tmp_path / "misspelled" / "covariance.npz"
+    info = yaml_load_file(file_name=str(YAML))
+    info["output"] = str(yaml_output)
+    info["theory"]["camb"]["path"] = str(COCOA / "external_modules/code/CAMB")
+    input_yaml = tmp_path / "covariance.yaml"
+    input_yaml.write_text(yaml_dump(info))
+    driver = runpy.run_path(str(DRIVER))["main"]
+
+    # A typo at the command line must leave both directories untouched.
+    with pytest.raises(SystemExit) as stopped:
+        driver(argv=[str(input_yaml), "--xi-only", "--output", str(override)])
+    assert 2 == stopped.value.code
+    assert str(override.parent) in capsys.readouterr().err
+    assert not override.parent.exists()
+    assert not yaml_output.parent.exists()
+
+    # A fresh checkout has no chains directory. Follow the real example
+    # through saving and reopening its two-point covariance.
+    saved = driver(argv=[str(input_yaml), "--xi-only"])
+    assert saved == yaml_output
+    with np.load(saved) as archive:
+        assert (400, 400) == archive["covariance"].shape
+        assert np.isfinite(archive["covariance"]).all()
 
 
 class SharedVarianceBlock:

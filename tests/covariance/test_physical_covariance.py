@@ -1569,5 +1569,43 @@ def test_xi_profile_preparation_against_direct_bessel(
     assert 5.0e-4 > errors[-1]
 
 
+def test_notebook_halo_tables_at_shutdown():
+    """Keep halo tables alive until Python releases its module globals.
+
+    An array backed by a native destructor can agree with every numerical
+    check and still crash when the interpreter shuts down. Only a separate
+    process can report whether that last release succeeded.
+    """
+    result = run_worker(
+        args=[sys.executable, "-B", str(Path(__file__)), "retain_halos"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def retained_halo_tables():
+    """Return the five notebook outputs after releasing the model."""
+    project = Path(__file__).resolve().parents[2]
+    sys.path.insert(0, str(project / "interface"))
+    import cosmolike_des_3pcf_interface as compiled
+
+    compiled.set_omp_threads(nthreads=1)
+    model = u.make_covariance_model(compiled=compiled)
+    return compiled.notebook.halo_tables(
+        model=model,
+        inputs=u.covariance_arguments(),
+        z=np.array([0.0, 0.7]),
+        k_profile=np.array([0.0, 1.0e-7, 0.01, 0.3, 3.0]),
+    )
+
+
 if "__main__" == __name__:
-    invalid_analytic_noise_worker(adapter_name=sys.argv[1], invalid=sys.argv[2])
+    if sys.argv[1] == "retain_halos":
+        # Leave the arrays in the module until Python itself clears them.
+        halo_tables = retained_halo_tables()
+    else:
+        invalid_analytic_noise_worker(
+            adapter_name=sys.argv[1], invalid=sys.argv[2]
+        )
