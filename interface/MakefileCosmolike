@@ -111,7 +111,7 @@ $(BUILD)/cosmo2D.o: $(CORE)/cosmolike/cosmo2D.c | $(BUILD)
 $(BUILD)/cosmo2D_scuts.o: $(CORE)/cosmolike/cosmo2D_scuts.c | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
-$(BUILD)/halo.o: $(CORE)/cosmolike/halo.c | $(BUILD)
+$(BUILD)/halo.o: $(CORE)/cosmolike/halo_model/halo.c | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
 $(BUILD)/IA.o: $(CORE)/cosmolike/IA.c | $(BUILD)
@@ -159,7 +159,7 @@ $(BUILD)/cosmo2D_wrapper.o: $(CORE)/cosmolike/cosmo2D_wrapper.cpp | $(BUILD)
 $(BUILD)/cosmo2D_scuts_wrapper.o: $(CORE)/cosmolike/cosmo2D_scuts_wrapper.cpp | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
-$(BUILD)/halo_wrapper.o: $(CORE)/cosmolike/halo_wrapper.cpp | $(BUILD)
+$(BUILD)/halo_wrapper.o: $(CORE)/cosmolike/halo_model/halo_wrapper.cpp | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
 $(BUILD)/cfastpt.o: $(CORE)/cfastpt/cfastpt.c | $(BUILD)
@@ -206,7 +206,7 @@ $(BUILD)/log.o: $(CORE)/log.c/src/log.c | $(BUILD)
 # The shared NFW and variance readers resolve inside this extension.
 # cosmo3D also references the baryon reader, whose file input uses HDF5.
 # These dependencies must not come from another project's loaded module.
-$(BUILD)/halo_profile.o: $(CORE)/cosmolike/halo_profile.c | $(BUILD)
+$(BUILD)/halo_profile.o: $(CORE)/cosmolike/halo_model/halo_profile.c | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
 $(BUILD)/cosmo3D.o: $(CORE)/cosmolike/cosmo3D.c | $(BUILD)
