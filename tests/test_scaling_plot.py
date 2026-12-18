@@ -50,7 +50,7 @@ from matplotlib import pyplot as plt
 import numpy as np
 import pytest
 
-from cosmolike_notebook_utils.plot_thread_scaling import plot_thread_scaling
+from cosmolike_notebook_utils.plot_diagnostics import plot_thread_scaling
 
 
 def controlled_records(workload_count=2):
@@ -136,6 +136,11 @@ def test_complete_points_median_baseline_and_ownership(workload_count):
         summary = axes[1].containers[workload].lines[0].get_ydata()
         np.testing.assert_allclose(summary, baseline / np.median(data, axis=1))
         assert 1.0 == summary[0]
+        # The whiskers span the ten measured points, including machine variation.
+        for axis, values in zip(axes, (data, baseline/data)):
+            bars = axis.containers[workload].lines[2][0].get_segments()
+            for row, segment in enumerate(bars):
+                np.testing.assert_allclose(segment[:, 1], [values[row].min(), values[row].max()])
     ideal = axes[1].lines[-1]
     np.testing.assert_array_equal(ideal.get_xdata(), [
         1,
@@ -147,10 +152,7 @@ def test_complete_points_median_baseline_and_ownership(workload_count):
         4,
         8,
     ])
-    explanation = figure.legends[0].get_title().get_text()
-    assert "10 parameter points" in explanation
-    assert "machine variation" in explanation
-    assert "not CI or repeatability" in explanation
+    assert "Controlled test arrays" == figure.legends[0].get_title().get_text()
     labels = [text.get_text() for text in figure.legends[0].get_texts()]
     assert labels == names + ["Ideal linear speedup"]
     assert len(axes[0].containers) == workload_count
