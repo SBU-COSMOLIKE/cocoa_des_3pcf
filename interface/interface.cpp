@@ -721,7 +721,7 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
   module.def("initial_setup",
       []() {
         cosmolike_interface::initial_setup();
-        cosmolike_interface::reset_threepcf_joint_data();
+        cosmolike_interface::reset_threepcf_state();
       },
       "Initialize Cosmolike Variables to their Default Values"
     );
