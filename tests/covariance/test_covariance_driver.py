@@ -1,15 +1,16 @@
 """Check the Cocoa covariance driver and its DES Y3 adapter on the fiducial.
 
-The module builds the Cobaya model of EXAMPLE_EVALUATE_COVARIANCE.yaml
-(CAMB, the BiHalofit theory block and the likelihood des_3pcf.joint_shear)
-and evaluates it once at the yaml's evaluate override, as
-covariance/compute_covariance.py does. The adapter
-covariance/des_3pcf_covariance.py then computes the covariance of the
-likelihood's 480 rows. The checks are structural (a symmetric, finite,
-positive definite matrix that is the same byte for byte on a second call),
-one physical check against a hand calculation of the white shape noise of
-xi, and the refusals of the driver and the adapter. None of them is an
-accuracy or convergence study of the covariance.
+The shared fixture evaluates the CAMB, BiHalofit and joint shear model
+from EXAMPLE_EVALUATE_COVARIANCE.yaml at the fiducial point. Of the 480
+mean entries, the adapter computes the covariance of the 400 xi rows.
+A separate driver call checks that a fresh YAML output directory works
+and that the saved archive can be read back. An explicit output override
+requires an existing directory.
+
+We check symmetry, finiteness, positive definiteness, repeatability and
+the xi white-noise formula. Asking for the Map3 rows must fail because
+the mean and covariance use different aperture estimators. These tests
+do not measure numerical convergence.
 
 The whole module is skipped on the covariance-off build of the project
 interface (IGNORE_COSMOLIKE_DES_3PCF_COVARIANCE set at compile time), which
