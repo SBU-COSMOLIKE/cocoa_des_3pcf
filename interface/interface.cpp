@@ -641,7 +641,8 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
           accuracy_boost);
         cosmolike_interface::apply_pt_cfastpt_accuracy_boost(
           accuracy_boost);
-        cosmolike_interface::finalize_accuracy_boost();
+        Ntable.random = cosmolike_interface::RandomNumber::get_instance().get();
+        spdlog::debug("{}: {}", "init_accuracy_boost", cosmolike_interface::errends);
       },
       "Init accuracy and sampling Boost (may slow down Cosmolike a lot)",
       (py::arg("accuracy_boost") = 1.0).none(false),
@@ -730,12 +731,6 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
   module.def("initial_setup",
       []() {
         cosmolike_interface::initial_setup();
-        cosmolike_interface::reset_cosmo2D_accuracy_baseline();
-        cosmolike_interface::reset_redshift_spline_accuracy_baseline();
-        cosmolike_interface::reset_nonlimber_accuracy_baseline();
-        cosmolike_interface::reset_halo_accuracy_baseline();
-        cosmolike_interface::reset_cosmo3D_accuracy_baseline();
-        cosmolike_interface::reset_pt_cfastpt_accuracy_baseline();
         reset_threepcf_core_bridge();
         cosmolike_interface::reset_threepcf_state();
       },
@@ -794,13 +789,8 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
         // lnP_linear, after it: sigma_cb^2(M,a) supplies
         // all halo statistics. An empty list removes the table of
         // the previous call, so a stale P_cb is never read.
-        if (io_lnP_linear_cb.empty()) {
-          clear_linear_power_spectrum_cb();
-        }
-        else {
-          set_linear_power_spectrum_cb(io_log10k_2D, io_z_2D,
-                                       arma::Col<double>(io_lnP_linear_cb));
-        }
+        set_linear_power_spectrum_cb(io_log10k_2D, io_z_2D,
+                                     arma::Col<double>(io_lnP_linear_cb));
         set_non_linear_power_spectrum(io_log10k_2D,io_z_2D,io_lnP_nonlinear);
         // growfac reads G linearly in z: the likelihood samples G on its
         // dense 1D grid (z_G) instead of the coarse z_2D grid of the power
