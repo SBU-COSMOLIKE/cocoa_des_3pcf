@@ -390,3 +390,56 @@ def test_both_resets_clear_the_joint_dataset():
         reset()
         with pytest.raises(ValueError, match="Initialize joint data"):
             compiled.compute_joint_loglike(prediction=data)
+
+
+def test_log_quadrature_rejects_collapsed_transformed_bounds():
+    """A nonempty interval in radius can have identical log endpoints."""
+    import numpy as np
+    import cosmolike_des_3pcf_interface as native
+
+    lower = 1e100
+    upper = np.nextafter(lower, np.inf)
+    with pytest.raises(ValueError, match="transformed bounds"):
+        native.quadrature(lower, upper, 4, logarithmic=True)
+
+
+def test_compression_rejects_zero_rows():
+    """Only a zero by zero matrix means no compression."""
+    import numpy as np
+    import cosmolike_des_3pcf_interface as native
+
+    data = np.array([1.0, 2.0])
+    covariance = np.eye(2)
+    indices = np.array([0, 1], dtype=np.int32)
+    compression = np.empty((0, 2))
+    try:
+        with pytest.raises(ValueError, match="at least one output row"):
+            native.init_joint_data(
+                data=data,
+                covariance=covariance,
+                indices=indices,
+                compression=compression,
+            )
+    finally:
+        native.reset_joint_data()
+
+
+def test_compression_overflow_rejected_before_publish():
+    """Keep nonfinite compressed data out of the joint likelihood."""
+    import numpy as np
+    import cosmolike_des_3pcf_interface as native
+
+    data = np.array([1e200, 1.0])
+    covariance = np.diag([1e-300, 1.0])
+    indices = np.array([0, 1], dtype=np.int32)
+    compression = np.diag([1e200, 1.0])
+    try:
+        with pytest.raises(ValueError, match="finite"):
+            native.init_joint_data(
+                data=data,
+                covariance=covariance,
+                indices=indices,
+                compression=compression,
+            )
+    finally:
+        native.reset_joint_data()
