@@ -291,6 +291,27 @@ def test_power_evolution_and_model_ownership(
     ), evolved)
 
 
+def test_power_extrapolation_keeps_redshift_interpolation_in_log_space(
+    physical_model,
+):
+    """A high-k underflow must leave the interpolated power finite.
+
+    The mode-2 reader brackets an interior redshift with two nonlinear
+    rows. Both endpoint power laws are far below float64's smallest
+    positive value at this k, so exponentiating either row before the
+    redshift interpolation would create log(0) and a NaN.
+
+    Returns:
+      nothing; checks the underflow limit through the public power reader.
+    """
+    value = physical_model.power(
+        k=np.array([1.0e200]),
+        z=np.array([0.55]),
+        mode=2,
+    )
+    np.testing.assert_array_equal(value, [0.0])
+
+
 def test_alignment_limits_and_independent_parameters(physical_model):
     """Pure NLA has zero residual; eta2 becomes absent when A2 is zero."""
     sides = np.asarray([[

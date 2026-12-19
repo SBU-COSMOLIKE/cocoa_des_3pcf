@@ -18,12 +18,55 @@ sourced):
     python -m pytest -q ./projects/des_3pcf/tests/test_quadrature.py
 """
 
+from pathlib import Path
+import sys
+
 import numpy as np
 from numpy.polynomial.legendre import leggauss
 import pytest
 
+from shared_test_units.worker_process import run_worker
+
 from cobaya.likelihoods.des_3pcf.survey import survey_rows
 from cosmolike_des_3pcf_interface import quadrature
+
+
+def test_xi_pair_weights_refuse_unaligned_float64(compiled):
+    """A C-contiguous float64 view must also align each native double read.
+
+    A worker isolates the native fatal error from pytest. A one-byte offset
+    leaves the table C-contiguous while making its double pointer unaligned.
+    The worker must exit before it returns a normalized xi weight row.
+
+    Returns:
+      nothing; checks the native refusal and its alignment diagnostic.
+    """
+    # Use the exact binary pytest loaded even for an isolated debug build.
+    program = """
+import sys
+sys.path.insert(0, sys.argv[1])
+import numpy as np
+import cosmolike_des_3pcf_interface as compiled
+raw = bytearray(1 + 2*8)
+weights = np.ndarray((1, 2), dtype=np.float64, buffer=raw, offset=1)
+weights[:] = 1.0
+assert weights.flags.c_contiguous and not weights.flags.aligned
+compiled.xi_bin_weights(
+    kind=["xip"], angles=np.array([[0.001, 0.002, 0.0015]]),
+    count=2, pair_weight=weights)
+print("accepted unaligned weights", flush=True)
+"""
+    result = run_worker(
+        args=[sys.executable, "-B", "-c", program, str(Path(compiled.__file__).parent)],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode != 0, output
+    assert "pair weights has an unaligned buffer" in output, output
+    assert "accepted unaligned weights" not in output, output
 
 
 @pytest.mark.parametrize("count", [
