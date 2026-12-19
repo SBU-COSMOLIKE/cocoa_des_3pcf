@@ -152,9 +152,9 @@ static struct {
 // velocity_shear_power_rows or velocity_shear_spectra call.
 // ---------------------------------------------------------------------------
 static void init_velocity_shear(
-    const int nk,
-    const int nq,
-    const int nmu
+    const int nk,  // loop-spectrum output wavenumber nodes
+    const int nq,  // radial ln q quadrature nodes
+    const int nmu  // angular Gauss-Legendre nodes
   )
 {
   if (nk < 16 || nq < 32 || nmu < 8 ||
@@ -251,7 +251,8 @@ static void velocity_shear_loop_spectra(void)
 
   // angular nodes on [-1, 1]
   std::vector<double> x(nmu), weight_x(nmu);
-  gsl_integration_glfixed_table* rule = gsl_integration_glfixed_table_alloc(nmu);
+  gsl_integration_glfixed_table* rule =
+      gsl_integration_glfixed_table_alloc(nmu);
   for (int m=0; m<nmu; m++) {
     gsl_integration_glfixed_point(-1.0, 1.0, m, &x[m], &weight_x[m], rule);
   }
@@ -402,9 +403,9 @@ static py::dict velocity_shear_spectra(void)
 // linear power is installed.
 // ---------------------------------------------------------------------------
 static py::array_t<double> velocity_shear_power_rows(
-    const py::array_t<double, py::array::c_style|py::array::forcecast>& ell,
-    const py::array_t<int, py::array::c_style|py::array::forcecast>& bins,
-    const double ct
+    const py::array_t<double, py::array::c_style|py::array::forcecast>& ell, // multipoles [nell]
+    const py::array_t<int, py::array::c_style|py::array::forcecast>& bins, // bin pairs [rows,2]
+    const double ct // velocity-shear amplitude C_t/C_1
   )
 {
   if (velocity_shear.nk <= 0) {
@@ -676,7 +677,8 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
         cosmolike_interface::apply_pt_cfastpt_accuracy_boost(
           accuracy_boost);
         Ntable.random = cosmolike_interface::RandomNumber::get_instance().get();
-        spdlog::debug("{}: {}", "init_accuracy_boost", cosmolike_interface::errends);
+        spdlog::debug("{}: {}", "init_accuracy_boost",
+                  cosmolike_interface::errends);
       },
       "Init accuracy and sampling Boost (may slow down Cosmolike a lot)",
       (py::arg("accuracy_boost") = 1.0).none(false),
