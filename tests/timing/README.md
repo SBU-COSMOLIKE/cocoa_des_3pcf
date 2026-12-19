@@ -111,7 +111,7 @@ A median from the dated records is therefore not an earlier value of `full` or
 of `other`; the two workloads time different code. The records stay as
 evidence of the implementation they measured:
 
-- The [Apple M2 Pro record](2026-11-17/README.md) measured the retired
+- The [earlier timing record](2026-11-17/README.md) measured the retired
   route's per-point rebuild on ten points, with LSST Y1 as the control
   calculation. Its producing harness was retired with the private route,
   so that workload can no longer be rerun.

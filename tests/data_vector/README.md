@@ -40,7 +40,7 @@ stated conditions.
     3. [Why one full Fisher calculation is enough for this estimate](#fom_noise_model)
     4. [Quick screen](#fom_quick_screen)
     5. [Running the FoM checks](#fom_running)
-11. [Appendix](#appendix)
+11. [Appendices about test state and numerical settings](#appendix)
     1. [FAQ: How do the setting-sequence tests compare a notebook with a fresh process?](#state)
     2. [FAQ: Why do grouped SIMD outputs keep identical bits?](#simd)
     3. [FAQ: How are invalid inputs tested?](#refusals)
@@ -896,7 +896,7 @@ Linux, use the `mpirun` options of Step :one:.
         --ladder joint \
         --output projects/des_3pcf/chains/fom_ladder/joint
 
-## Appendix <a name="appendix"></a>
+## Appendices about test state and numerical settings <a name="appendix"></a>
 
 ## :interrobang: FAQ: How do the setting-sequence tests compare a notebook with a fresh process? <a name="state"></a>
 

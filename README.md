@@ -19,7 +19,7 @@
 13. [Generating and measuring the covariance maps](#covariance_maps)
 14. [Exploring notebooks](#notebooks)
 15. [Acknowledgements](#acknowledgements)
-16. [Appendix](#appendix)
+16. [Appendices about inputs, outputs and numerical choices](#appendix)
     1. [FAQ: Where are the input and output files?](#files)
     2. [FAQ: What do "fixed Gaussian" and "Percival" mean?](#percival)
     3. [FAQ: What does optional compression change?](#compression)
@@ -852,7 +852,7 @@ expansion follows [Friedrich and Eifler](https://arxiv.org/abs/1703.07786).
 The core credit record, `cosmolike_core/cosmolike/3pcf/CREDITS.md`,
 preserves source revisions and license notices.
 
-# Appendix <a name="appendix"></a>
+# Appendices about inputs, outputs and numerical choices <a name="appendix"></a>
 
 ## FAQ: Where are the input and output files? <a name="files"></a>
 
@@ -1057,9 +1057,9 @@ compressed vectors the largest is 1.116 (the Dodelson-Schneider and
 noisy Percival values at $`n_d = 96`$), with every other factor within
 12% of 1. In the uncompressed vectors of these forecasts, the real
 best-fit scatter is 1.941 ($`\xi`$) and 2.413 (joint) times
-$`F_\Sigma^{-1}`$ — about 1.86 and 2.30 times the Hartlap-corrected
+$`F_\Sigma^{-1}`$, about 1.86 and 2.30 times the Hartlap-corrected
 Fisher variance (the mean-inverse-Fisher column divided by
-$`\alpha`$) — and the noisy Percival widths reach 1.980 and 2.485. The
+$`\alpha`$), and the noisy Percival widths reach 1.980 and 2.485. The
 factors differ between $`\xi`$ and the joint vector, so they change the
 joint/$`\xi`$ comparison and not only the overall widths.
 

@@ -5,7 +5,7 @@
 3. [Configuration and saved archive](#inputs)
 4. [Numerical refinement](#refinement)
 5. [Files](#files)
-6. [Appendix](#appendix)
+6. [Appendices about covariance calculations](#appendix)
    1. [FAQ: Why is a Map3 covariance refused?](#map3_refusal)
    2. [FAQ: What would a finite-SAS covariance require?](#finite_sas)
       1. [Contraction instead of storage](#finite_sas_contraction)
@@ -197,7 +197,7 @@ them from survey-size convergence.
 | [EXAMPLE_EVALUATE_COVARIANCE.yaml](../EXAMPLE_EVALUATE_COVARIANCE.yaml) | The fiducial configuration read by the run command. |
 | Core physical guide (`cosmolike/3pcf/COVARIANCE.md` in the CosmoLike core) | Derivation of the six covariance families. |
 
-# Appendix <a name="appendix"></a>
+# Appendices about covariance calculations <a name="appendix"></a>
 
 ## FAQ: Why is a Map3 covariance refused? <a name="map3_refusal"></a>
 
