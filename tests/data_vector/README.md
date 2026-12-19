@@ -548,44 +548,33 @@ again.
 
 ### Saved comparison figures <a name="emulator_figures"></a>
 
-The saved model tables intersect these limits with the project priors.
-Three of the 50 broad points, and none of the 25 focused points, have
-spectral-index values beyond the range recorded by the installed
-emulators' training-data scaling files; these are extrapolation checks.
+The December 19 comparison used the [saved CPL reference](../fisher_reference/w0wa/),
+two MPI ranks and four OpenMP threads per rank. CAMB used one massive
+neutrino at 0.06 eV, `AccuracyBoost: 1.0`, `k_per_logint: 0` and `kmax: 5.0`.
+All 75 points passed the emulator support and CAMB $`\sigma_8`$ checks.
+Each threshold column counts points with a smaller $`\Delta\chi^2`$.
 
-CAMB uses one massive neutrino at 0.06 eV, `AccuracyBoost: 1.0`,
-`k_per_logint: 0` and `kmax: 5.0`.
-The broad table provides cosmological and nuisance coordinates. The focused
-table holds nuisances at the benchmark fiducial.
+| Sample | Below 0.2 | Below 0.5 | Below 1 | Below 4 | Median | Maximum |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Broad](../fisher_reference/w0wa/prior_50.txt) | 44/50 | 45/50 | 46/50 | 48/50 | 0.01298 | 4.67689 |
+| [Focused](../fisher_reference/w0wa/focused_25.txt) | 25/25 | 25/25 | 25/25 | 25/25 | 0.00153 | 0.00952 |
 
-The plot shows 50 broad draws as open symbols and 25 focused draws as filled
-symbols. Solid and dashed curves enclose 68% and 95% of the saved bounded,
-nuisance-marginalized Fisher distribution.
+Both samples vary cosmology and nuisance parameters jointly. The
+[focused selection](../fisher_reference/w0wa/focused_selection.json) uses
+the prior-bounded covariance in all 17 coordinates. Thirteen draws are
+inside the joint 68% contour and twelve are between 68% and 95%. The
+four broad points above 1 remain in the comparison.
 
-![DES 3PCF - Joint 2PCF + Map³](figures/emulator_precision_w0wa.png)
+**Archived Takahashi run.** The earlier figure and its
+[broad](figures/emulator_accuracy_w0wa_broad.txt) and
+[focused](figures/emulator_accuracy_w0wa_focused.txt) summaries used
+different points and a different nonlinear matter power model. In that
+run the focused nuisance parameters were fixed. Open symbols show broad
+points and filled symbols show focused points. The solid and dashed
+curves enclose 68% and 95% of the earlier bounded Fisher distribution
+after marginalizing over nuisance parameters.
 
-> [!NOTE]
-> Pending (regeneration): the figure, the counts and the maxima below come
-> from a run on the saved tables at Halofit `takahashi`, the CAMB block the
-> CPL benchmark carried for that run.
-
-The counts below give, for each saved table, how many points fall under
-each $`\Delta\chi^2`$ threshold; every comparison gave a finite value.
-They are quoted from the committed
-[broad summary](figures/emulator_accuracy_w0wa_broad.txt) and
-[focused summary](figures/emulator_accuracy_w0wa_focused.txt), verbatim
-copies of the summaries of the CPL benchmark run (two
-MPI ranks with four OpenMP threads each, the saved `w0wa` benchmark).
-
-| Case | $`\Delta\chi^2<0.2`$ | $`<0.5`$ | $`<1`$ | $`<4`$ | Nonfinite |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Broad (50) | 39 | 40 | 42 | 43 | 0 |
-| Focused (25) | 25 | 25 | 25 | 25 | 0 |
-
-The broad maximum was $`\Delta\chi^2=27417.0086`$ at draw 43 of
-[the broad table](../fisher_reference/w0wa/prior_50.txt)
-($`w_0=-0.975`$, $`w_a=-1.114`$, $`\Omega_m=0.420`$). The largest
-focused distance was $`\Delta\chi^2=0.0107364756`$.
+![Archived DES 3PCF emulator comparison with Takahashi](figures/emulator_precision_w0wa.png)
 
 ### Benchmarks and the physics guard <a name="emulator_benchmarks"></a>
 
@@ -602,12 +591,11 @@ CAMB block differs. E5 also refuses a saved reference, or a focused
 table taken from one, whose recorded physics differs or is missing. The
 error names the file, each difference and the regeneration command.
 
-> [!NOTE]
-> The saved reference in `tests/fisher_reference/w0wa/` records no
-> physics, and its broad table holds points with $`n_s > 1.0625`$.
-> E5 refuses it, with or without `--no-fisher`, until it is
-> regenerated; see
-> [Regenerating the saved reference](#fisher_reference_regeneration).
+The [saved physics](../fisher_reference/w0wa/reference.json) matches
+the benchmark. The [EMUL2 baseline](../baseline_yamls/mcmc/EXAMPLE_EMUL2_MCMC6.yaml)
+identifies the example the comparison uses. See
+[Regenerating the saved reference](#fisher_reference_regeneration)
+when the physics changes.
 
 ### Running the comparison <a name="emulator_running"></a>
 
@@ -667,7 +655,7 @@ and then draws both point tables anew:
 | Table | How the run draws it |
 | --- | --- |
 | `prior_50.txt` | 50 uniform draws, seed 137, inside the test box (support caps included), with $`\Omega_b h^2 < 0.035`$, inside the EMUL2 support cuts and with CAMB $`\sigma_8`$ in $`[0.6, 1.0]`$ |
-| `focused_25.txt` | 25 draws from the bounded samples of the new Fisher matrix, seed 10137 |
+| `focused_25.txt` | 25 joint Gaussian draws using the prior-bounded Fisher covariance, seed 10137 |
 
 `reference.json` records the physics of the run and how both tables were
 drawn. The run refuses `--ladder` and does not use a `--points` or
@@ -688,8 +676,11 @@ launcher; on Linux, use the `mpirun` options of that section.
 The run writes the candidate to `reference/` inside the output folder;
 `tests/fisher_reference/` is not changed.
 
-**Step :two:** Review the candidate's tables and contours, then replace
-the files of `tests/fisher_reference/w0wa/` with them.
+**Step :two:** Check the recorded physics, sample bounds and joint radii,
+then run the comparison on both candidate tables. After review and approval,
+install the files from `reference/` and the matching
+`fisher/sampling_convergence.txt` in `tests/fisher_reference/w0wa/`.
+Keep the benchmark comments if the parsed settings are identical.
 
 ## FoM convergence <a name="fom-convergence"></a>
 

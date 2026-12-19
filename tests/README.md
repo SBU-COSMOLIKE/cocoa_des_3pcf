@@ -22,9 +22,8 @@ The tests are organized by the quantity being checked.
 - Two slower numerical checks have their own sections in the data-vector
   guide: the
   [matter-spectrum emulator accuracy test](data_vector/README.md#matter-spectrum-emulator-accuracy-test),
-  which refuses the saved reference until it is
-  [regenerated](data_vector/README.md#fisher_reference_regeneration)
-  at the examples' physics, and
+  which checks the [saved reference](fisher_reference/w0wa/reference.json)
+  against the physics in the example, and
   [FoM convergence](data_vector/README.md#fom-convergence), which gives
   the candidate Fisher setting from a `--ladder` run and a quick screen:
   four settings with the non-Limber early exit disabled during derivatives,
