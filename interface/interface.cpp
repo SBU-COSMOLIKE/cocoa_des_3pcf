@@ -623,7 +623,26 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
   // ss measures shear, gs galaxy-galaxy lensing and gg clustering.
   // The two-point part of this likelihood varies only ss.
   module.def("init_accuracy_boost",
-      &cosmolike_interface::init_accuracy_boost,
+      [](double accuracy_boost, int integration_accuracy,
+         double integration_accuracy_ss,
+         double integration_accuracy_gs,
+         double integration_accuracy_gg) {
+        cosmolike_interface::validate_accuracy_boost(
+          accuracy_boost, integration_accuracy);
+        cosmolike_interface::apply_cosmo2D_accuracy_boost(
+          accuracy_boost, integration_accuracy, integration_accuracy_ss,
+          integration_accuracy_gs, integration_accuracy_gg);
+        cosmolike_interface::apply_redshift_spline_accuracy_boost(
+          accuracy_boost);
+        cosmolike_interface::apply_nonlimber_accuracy_boost(
+          accuracy_boost);
+        cosmolike_interface::apply_halo_accuracy_boost(accuracy_boost);
+        cosmolike_interface::apply_cosmo3D_accuracy_boost(
+          accuracy_boost);
+        cosmolike_interface::apply_pt_cfastpt_accuracy_boost(
+          accuracy_boost);
+        cosmolike_interface::finalize_accuracy_boost();
+      },
       "Init accuracy and sampling Boost (may slow down Cosmolike a lot)",
       (py::arg("accuracy_boost") = 1.0).none(false),
       (py::arg("integration_accuracy") = 0).none(false),
@@ -711,6 +730,12 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
   module.def("initial_setup",
       []() {
         cosmolike_interface::initial_setup();
+        cosmolike_interface::reset_cosmo2D_accuracy_baseline();
+        cosmolike_interface::reset_redshift_spline_accuracy_baseline();
+        cosmolike_interface::reset_nonlimber_accuracy_baseline();
+        cosmolike_interface::reset_halo_accuracy_baseline();
+        cosmolike_interface::reset_cosmo3D_accuracy_baseline();
+        cosmolike_interface::reset_pt_cfastpt_accuracy_baseline();
         reset_threepcf_core_bridge();
         cosmolike_interface::reset_threepcf_state();
       },
