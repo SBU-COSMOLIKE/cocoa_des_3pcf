@@ -1,0 +1,10 @@
+Default full Fisher weights; refined selected stencils.
+Measured: omegam, H0, w0pwa, w, omegab, As_1e9
+Omitted: ns, DES_DZ_S1, DES_DZ_S2, DES_DZ_S3, DES_DZ_S4, DES_A1_1, DES_A1_2, DES_M1, DES_M2, DES_M3, DES_M4
+Zeros for unmeasured columns omit unknown contributions.
+h: predicted refined/default FoM ratio=0.99541894475460801; first-order delta log FoM=-0.0046277142754667013
+h: target w0_wa ('w', 'w0pwa'): predicted refined/default FoM ratio=0.99541894475460801
+h: target As_Om_w0wa ('As_1e9', 'omegam'): predicted refined/default FoM ratio=0.99481756056070447
+h: target As_Om_lcdm ('As_1e9', 'omegam'): predicted refined/default FoM ratio=0.99931169187248892
+These ratios use the same default full Fisher and selected columns.
+Omitted noise is not bounded.
