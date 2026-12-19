@@ -548,6 +548,40 @@ def test_changed_power_rebuilds_and_restored_power_restores(compiled):
     )
 
 
+def test_replace_only_nonlinear_power(compiled):
+    """Baryonic feedback replaces the nonlinear spectrum after setup.
+
+    The same redshift and log-k columns used by set_cosmology must also
+    be accepted on this route. Restoring the unmodified table should
+    restore every shear spectrum, including its cached values.
+    """
+    tables = install(compiled=compiled, ia=IA)
+    logk = np.log10(tables["k"])
+    z = tables["z"]
+    log_power = np.log(tables["p_nonlinear"]).flatten(order="F")
+
+    first, _ = compiled.shear_power_rows(ell=ELL, bins=PAIRS)
+    compiled.set_non_linear_power_spectrum(
+        log10k=logk, z=z, lnP=log_power + np.log(1.05),
+    )
+    changed, _ = compiled.shear_power_rows(ell=ELL, bins=PAIRS)
+    assert np.isfinite(changed).all()
+    assert not np.array_equal(changed, first)
+
+    # A matrix cannot stand in for the flattened column.
+    with pytest.raises(ValueError, match="lnP must be one-dimensional"):
+        compiled.set_non_linear_power_spectrum(
+            log10k=logk, z=z, lnP=log_power.reshape(-1, 1),
+        )
+    with pytest.raises(TypeError):
+        compiled.set_non_linear_power_spectrum(
+            log10k=None, z=z, lnP=log_power,
+        )
+    compiled.set_non_linear_power_spectrum(log10k=logk, z=z, lnP=log_power)
+    restored, _ = compiled.shear_power_rows(ell=ELL, bins=PAIRS)
+    assert first.tobytes() == restored.tobytes()
+
+
 def test_thread_count_does_not_change_a_bit(compiled):
     """One, two, three and four workers return the same float64 bits."""
     results = []

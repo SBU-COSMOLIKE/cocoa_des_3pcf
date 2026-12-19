@@ -762,11 +762,22 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
   // 3pcf model has copied its DMO inputs. The shared setter performs the
   // same validation and cache invalidation as set_cosmology below.
   module.def("set_non_linear_power_spectrum",
-      &cosmolike_interface::set_non_linear_power_spectrum,
+      [](const cosmolike_interface::CosmologyArray& io_logk,
+         const cosmolike_interface::CosmologyArray& io_z,
+         const cosmolike_interface::CosmologyArray& io_power)
+      {
+        using namespace cosmolike_interface;
+        // These views borrow the NumPy columns until the setter copies
+        // the feedback spectrum into the core's own power table.
+        const auto logk = cosmology_column(io_logk, "log10k");
+        const auto redshift = cosmology_column(io_z, "z");
+        const auto power = cosmology_column(io_power, "lnP");
+        set_non_linear_power_spectrum(logk, redshift, power);
+      },
       "Set ln P_nonlinear on the current log10(k), z grid in Fortran order",
-      py::arg("log10k"),
-      py::arg("z"),
-      py::arg("lnP")
+      py::arg("log10k").none(false),
+      py::arg("z").none(false),
+      py::arg("lnP").none(false)
     );
 
   module.def("set_cosmology",
