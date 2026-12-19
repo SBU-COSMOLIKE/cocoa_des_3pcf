@@ -9,6 +9,7 @@
 #include <gsl/gsl_integration.h>
 #include <gsl/gsl_spline.h>
 #include "cosmolike/generic_interface.hpp"
+#include "cosmolike/cosmo2D.h"
 #include "cosmolike/cosmo2D_wrapper.hpp"
 namespace py = pybind11;
 #include "cosmolike/3pcf/threepcf_interface.hpp"
@@ -651,6 +652,9 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
       (py::arg("integration_accuracy_gs") = 1.0).none(false),
       (py::arg("integration_accuracy_gg") = 1.0).none(false)
     );
+
+  module.def("get_shear_quadrature_nodes", &get_shear_quadrature_nodes,
+      "Last resolved shear order in this model, or zero if unavailable.");
 
   module.def("init_photoz_histogram_akima",
       &cosmolike_interface::init_photoz_histogram_akima,
