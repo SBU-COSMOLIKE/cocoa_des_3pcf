@@ -636,8 +636,10 @@ def test_supplied_refusals_in_fresh_process(
         "missing_baseline": "theory-supplied matter bispectrum",
         "cleared_baseline": "theory-supplied matter bispectrum",
         "out_of_date_baseline": "supplied matter bispectrum is out of date",
-        "one_halo": "no fitted one-/three-halo",
-        "three_halo": "no fitted one-/three-halo",
+        # Matter operation accepts supplied B (0) and tree (1) only.
+        # The interface rejects the unsupported components before lookup.
+        "one_halo": "Invalid 3pcf operation component.",
+        "three_halo": "Invalid 3pcf operation component.",
         "domain": "exceeds its declared table domain",
         "nonfinite": "nonfinite",
         "background_size": "Omega_m(z) must match its redshift axis",

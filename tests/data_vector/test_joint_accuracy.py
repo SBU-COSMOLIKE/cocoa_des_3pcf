@@ -54,7 +54,33 @@ def test_control_isolation():
     """An isolated refinement must leave the other native factors alone."""
     trials = scan.settings(baseline={"accuracy_boost": 1.1})
     base = trials["ordinary"]
-    assert len(base) == 33
+    # The native resolver owns these controls. Bispectrum refinement and
+    # fit-redshift sampling belong to the Python theory, so neither
+    # bispectrum_boost nor fit_z_boost is a native control.
+    expected_controls = {
+        "accuracy_boost", "integration_accuracy_boost",
+        "chi_boost", "kernel_boost", "source_boost",
+        "power_table_boost", "feedback_table_boost",
+        "feedback_z_boost", "feedback_k_boost",
+        "feedback_u_boost", "feedback_v_boost",
+        "variance_mass_boost", "variance_a_boost",
+        "variance_radius_boost", "variance_inverse_boost",
+        "triangle_boost", "multipole_boost", "angular_boost",
+        "fft_boost", "profile_boost", "profile_upsample_boost",
+        "aperture_ell_boost", "aperture_phi_boost",
+        "xi_ell_boost", "xi_theta_boost",
+        "covariance_ell_boost", "covariance_window_boost",
+        "covariance_phi_boost", "covariance_radius_boost",
+        "covariance_k_boost", "covariance_mass_boost",
+    }
+    expected_refinements = {
+        "xi_ell_boost", "xi_theta_boost", "chi_boost",
+        "kernel_boost", "source_boost", "power_table_boost",
+        "triangle_boost", "multipole_boost", "angular_boost",
+        "fft_boost",
+    }
+    assert set(base) == expected_controls
+    assert set(scan.FACTORS) == expected_refinements
     for key in scan.FACTORS:
         assert trials[key][key] == trials["reference"][key]
         assert base[key] < trials[key][key] < trials["finer"][key]

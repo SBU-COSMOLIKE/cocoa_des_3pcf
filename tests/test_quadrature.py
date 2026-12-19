@@ -10,7 +10,8 @@ function docstring defines it) and requires bitwise restoration.
 
 Passing means the rules agree with the references at rounding level
 (atol 3e-15 to 2e-11, growing with the node count) and the native
-transform keeps no state between calls.
+transform never reuses stale quadrature weights. A second check edits the
+borrowed xi quadratures in place and compares with a fresh native process.
 
 To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh
 sourced):
@@ -201,3 +202,77 @@ def test_xi_quadrature_changes_and_restores_without_retained_state(compiled):
         compiled.production.xi_from_power(**arguments),
         baseline,
     )
+
+
+def test_xi_plan_rebuilds_after_in_place_geometry_edits(compiled, tmp_path):
+    """Mutating borrowed quadrature arrays must rebuild the cached xi plan.
+
+    Keep each NumPy object and pointer fixed while changing its values.
+    A fresh process computes the same native route with no earlier plan.
+    Restoring the values must restore the original result bit for bit.
+    """
+    ell = np.geomspace(20.0, 1800.0, 12)
+    dell = np.gradient(ell)
+    theta = np.array([
+        [0.003, 0.005, 0.007],
+        [0.009, 0.012, 0.015],
+    ])
+    theta_weight = np.array([
+        [0.25, 0.5, 0.25],
+        [0.25, 0.5, 0.25],
+    ])
+    spectrum = 1.0e-8/(1.0 + (ell/200.0)**2)
+    spectra_e = np.vstack((spectrum, 0.7*spectrum))
+    spectra_b = 0.1*spectra_e
+    arguments = {
+        "ell": ell,
+        "dell": dell,
+        "theta": theta,
+        "theta_weight": theta_weight,
+        "spectra_e": spectra_e,
+        "spectra_b": spectra_b,
+        "sign": np.array([1, -1], dtype=np.int32),
+    }
+    baseline = compiled.production.xi_from_power(**arguments)
+    factors = {"ell": 1.1, "dell": 1.25, "theta": 1.2}
+    program = """
+import sys
+import numpy as np
+sys.path.insert(0, sys.argv[1])
+import cosmolike_des_3pcf_interface as native
+with np.load(sys.argv[2]) as data:
+    result = native.production.xi_from_power(**dict(data.items()))
+np.save(sys.argv[3], result)
+"""
+    for name in (*factors, "theta_weight", "sign"):
+        target = arguments[name]
+        original = target.copy()
+        address = target.__array_interface__["data"][0]
+        if "theta_weight" == name:
+            target[0] = [0.5, 0.25, 0.25]
+        elif "sign" == name:
+            target[0] *= -1
+        else:
+            target *= factors[name]
+        assert target.__array_interface__["data"][0] == address
+        changed = compiled.production.xi_from_power(**arguments)
+        assert not np.array_equal(changed, baseline), name
+
+        inputs = tmp_path/f"{name}.npz"
+        expected_path = tmp_path/f"{name}.npy"
+        np.savez(inputs, **arguments)
+        result = run_worker(
+            args=[sys.executable, "-B", "-c", program,
+                  str(Path(compiled.__file__).parent),
+                  str(inputs), str(expected_path)],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=30,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert changed.tobytes() == np.load(expected_path).tobytes(), name
+
+        np.copyto(target, original)
+        restored = compiled.production.xi_from_power(**arguments)
+        assert restored.tobytes() == baseline.tobytes(), name
