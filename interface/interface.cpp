@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <vector>
 #include <pybind11/pybind11.h>
@@ -429,9 +430,17 @@ static py::array_t<double> velocity_shear_power_rows(
     throw py::value_error("velocity_shear_power_rows: the halo-model IA "
       "branch replaces the TATT integrand; set include_halo_IA = 0.");
   }
+  const auto max_count = std::numeric_limits<int>::max();
+  if (bins.shape(0) > max_count || ell.shape(0) > max_count) {
+    throw py::value_error("velocity_shear_power_rows: input shape exceeds "
+      "the native index range.");
+  }
   const int nrow = (int) bins.shape(0);
   const int nell = (int) ell.shape(0);
   const int nbin = redshift.shear_nbin;
+  if (nbin > 0 && nbin > max_count/nbin) {
+    throw py::value_error("velocity_shear_power_rows: too many source bins.");
+  }
   for (int row=0; row<nrow; row++) {
     const int first = bins.data()[2*row];
     const int second = bins.data()[2*row + 1];
@@ -466,12 +475,31 @@ static py::array_t<double> velocity_shear_power_rows(
                     (4 == hdi) ? 1024 :
                     (5 == hdi) ? 2048 :
                     (6 == hdi) ? 4096 : 8192;
-  gsl_integration_glfixed_table* w = malloc_gslint_glfixed_scaled(szint,
-    Ntable.integration_accuracy_ss, 1, "integration_accuracy_ss");
-  const int npts = (int) w->n;
+  if (NULL == cosmology.chi || NULL == cosmology.G ||
+      NULL == redshift.shear_zdist_table) {
+    throw py::value_error("velocity_shear_power_rows: initialize distances, "
+      "growth and source redshifts first.");
+  }
   const double amin = 1.0/(zmax_source_photoz() + 1.0);
   const double amax = 1.0/(1.0 +
     fmax(redshift.shear_zdist_zall[RANGE_MIN], 1.0e-6));
+  if (!std::isfinite(amin) || !std::isfinite(amax) || !(amin < amax)) {
+    throw py::value_error("velocity_shear_power_rows: invalid source "
+      "integration interval.");
+  }
+  const double requested = std::ceil(szint*Ntable.integration_accuracy_ss);
+  const int per_node_limit = max_count/std::max(4, nbin);
+  if (!(requested >= 1.0 && requested <= per_node_limit)) {
+    throw py::value_error("velocity_shear_power_rows: integration grid "
+      "exceeds the native index range.");
+  }
+  gsl_integration_glfixed_table* w = malloc_gslint_glfixed_scaled(szint,
+    Ntable.integration_accuracy_ss, 1, "integration_accuracy_ss");
+  if (NULL == w) {
+    throw py::value_error("velocity_shear_power_rows: quadrature allocation "
+      "failed.");
+  }
+  const int npts = (int) w->n;
 
   // ---------------------------------------------------------------------
   // Per node, single-threaded (the kernel functions build their static
@@ -486,6 +514,11 @@ static py::array_t<double> velocity_shear_power_rows(
     gsl_integration_glfixed_point(amin, amax, p, &a, &weight, w);
     const struct chis chidchi = chi_all(a);
     const double fK = chidchi.chi;
+    if (!(fK > 0.0) || !std::isfinite(fK)) {
+      gsl_integration_glfixed_table_free(w);
+      throw py::value_error("velocity_shear_power_rows: comoving distance "
+        "must be finite and positive.");
+    }
     const double growth = growfac(a);
     const double hoh0 = hoverh0v2(a, chidchi.dchida);
     measure[p] = weight*chidchi.dchida/(fK*fK)*growth*growth*growth*growth;
@@ -558,7 +591,7 @@ static py::array_t<double> velocity_shear_power_rows(
       const double prefactor = l*(l - 1.0)*(l + 1.0)*(l + 2.0)/(x*x*x*x);
       for (int p=0; p<npts; p++) {
         const double lnk = lnell - lnchi[p];
-        if (lnk < lnk_min || lnk > lnk_max) {
+        if (!(lnk >= lnk_min && lnk <= lnk_max)) {
           for (int m=0; m<4; m++) {
             value[m*npts + p] = 0.0;
           }
@@ -737,6 +770,7 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
         cosmolike_interface::initial_setup();
         reset_threepcf_core_bridge();
         cosmolike_interface::reset_threepcf_state();
+        velocity_shear = {};
       },
       "Initialize Cosmolike Variables to their Default Values"
     );
@@ -843,7 +877,7 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
 
   module.def("set_nuisance_ia",
       &cosmolike_interface::set_nuisance_IA,
-      "Set nuisance Intrinsic Aligment (IA) amplitudes",
+      "Set nuisance Intrinsic Alignment (IA) amplitudes",
       py::arg("A1").none(false),
       py::arg("A2").none(false),
       py::arg("B_TA").none(false),
@@ -887,7 +921,7 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
       ),
       "Compute shear-shear (fourier - limber) data vector at a single"
       " tomographic bin and ell value",
-      py::arg("l").none(false).noconvert(),
+      py::arg("l").none(false),
       py::arg("ni").none(false).noconvert(),
       py::arg("nj").none(false).noconvert()
     );

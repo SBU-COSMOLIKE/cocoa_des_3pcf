@@ -241,3 +241,64 @@ def test_integer_refusals(
     assert 0 != result.returncode, output
     assert "evaluated" not in output
     assert message in output, output
+
+
+def test_shape_noise_keeps_real_list_support_and_rejects_masks(compiled):
+    """The notebook accepts real lists and refuses masked source counts."""
+    noise = compiled.shape_noise(number_density=[2.0], sigma_component=[0.3])
+    assert noise.shape == (1, 1)
+    masked = np.ma.array([2.0], mask=[True])
+    with pytest.raises(ValueError, match="MaskedArray"):
+        compiled.shape_noise(number_density=masked, sigma_component=[0.3])
+
+
+def test_covariance_inputs_rejects_complex_before_grid_preparation(compiled):
+    """A complex angle cannot lose its imaginary part in the typed caster."""
+    with pytest.raises(TypeError, match="real numeric"):
+        compiled.covariance_inputs(
+            kind=["map3"], bins=np.array([[0, 0, 0]], dtype=np.int32),
+            angles=np.array([[1.0+5.0j]*3]), noise=np.eye(1),
+            grids={}, physical={}, theta_count=64, pair_weight=None,
+        )
+
+
+def test_joint_data_rejects_mask_before_state_reset(compiled):
+    """A masked data vector fails before init_joint_data mutates its state."""
+    data = np.ma.array([1.0], mask=[True])
+    with pytest.raises(ValueError, match="MaskedArray"):
+        compiled.init_joint_data(
+            data=data, covariance=np.eye(1),
+            indices=np.array([0], dtype=np.int32),
+            compression=np.empty((0, 0)),
+        )
+
+
+def test_transform_rejects_mask_and_non_real_notebook_dtype(compiled):
+    """Both transform routes inspect the original array dtype and mask."""
+    ell, indices = compiled.aligned_fft_grid(
+        theta_lower=[0.001, 0.002, 0.004], dlnt=np.log(2.0),
+        ell_min=0.1, ell_max=1.e5, minimum_size=32,
+    )
+    assert ell.size >= 32 and len(indices) == 3
+    with pytest.raises(ValueError, match="MaskedArray"):
+        compiled.aligned_fft_grid(
+            theta_lower=np.ma.array([0.01, 0.02], mask=[False, True]),
+            dlnt=np.log(2.0), ell_min=0.1, ell_max=1000.0,
+            minimum_size=32,
+        )
+    with pytest.raises(ValueError, match="real numeric"):
+        compiled.notebook.legendre_coupling(
+            np.array(["2026-01-01"], dtype="datetime64[D]"), 2, 2, 0,
+        )
+
+
+def test_masked_wide_source_labels_fail_before_integer_narrowing(compiled):
+    """A masked int64 value cannot wrap into a valid source-bin label."""
+    bins = np.ma.array([[0, 1, 2**40]],
+                       mask=[[False, False, True]], dtype=np.int64)
+    with pytest.raises(ValueError, match="MaskedArray"):
+        compiled.covariance_inputs(
+            kind=["map3"], bins=bins,
+            angles=np.array([[0.01, 0.02, 0.03]]), noise=np.eye(2),
+            grids={}, physical={}, theta_count=64, pair_weight=None,
+        )
