@@ -111,101 +111,115 @@ OBJECTS := $(filter-out $(BUILD)/covariance_3pcf.o \
   $(BUILD)/covariance_interface.o,$(OBJECTS))
 endif
 
+# Each object still has its own compiler call and header dependencies.
+# Make expands a recipe only when the object needs rebuilding. Collect
+# just those file names and print each set of flags once before linking.
+# For the individual commands, use make -f MakefileCosmolike V=1.
+c_command   = $(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP
+cpp_command = $(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP
+ifeq ($(V),1)
+compile_c   = $(c_command) -c $< -o $@
+compile_cpp = $(cpp_command) -c $< -o $@
+else
+compile_c   = @$(eval built_c += $(notdir $<))$(c_command) -c $< -o $@
+compile_cpp = @$(eval built_cpp += $(notdir $<))$(cpp_command) -c $< -o $@
+endif
+
 $(BUILD)/bias.o: $(CORE)/cosmolike/bias.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(BUILD)/halo_ia.o: $(CORE)/cosmolike/halo_model/halo_ia.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(BUILD)/cosmo2D_nonlimber.o: $(CORE)/cosmolike/nonlimber/cosmo2D_nonlimber.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(BUILD)/cosmo2D_nonlimber_svd.o: $(CORE)/cosmolike/nonlimber/cosmo2D_nonlimber_svd.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(BUILD)/cosmo2D_nonlimber_fkem.o: $(CORE)/cosmolike/nonlimber/cosmo2D_nonlimber_fkem.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(BUILD)/cosmo2D.o: $(CORE)/cosmolike/cosmo2D.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(BUILD)/cosmo2D_scuts.o: $(CORE)/cosmolike/cosmo2D_scuts.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(BUILD)/halo.o: $(CORE)/cosmolike/halo_model/halo.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(BUILD)/IA.o: $(CORE)/cosmolike/IA.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(BUILD)/radial_weights.o: $(CORE)/cosmolike/radial_weights.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(BUILD)/redshift_spline.o: $(CORE)/cosmolike/redshift_spline.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(BUILD)/pt_cfastpt.o: $(CORE)/cosmolike/pt_cfastpt.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(BUILD)/basics_interface.o: $(CORE)/cosmolike/basics_interface.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(compile_cpp)
 
 $(BUILD)/cosmo3D_interface.o: $(CORE)/cosmolike/cosmo3D_interface.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(compile_cpp)
 
 $(BUILD)/cosmo3D_wrapper.o: $(CORE)/cosmolike/cosmo3D_wrapper.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(compile_cpp)
 
 $(BUILD)/cosmo2D_interface.o: $(CORE)/cosmolike/cosmo2D_interface.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(compile_cpp)
 
 $(BUILD)/pt_cfastpt_interface.o: $(CORE)/cosmolike/pt_cfastpt_interface.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(compile_cpp)
 
 $(BUILD)/bias_interface.o: $(CORE)/cosmolike/bias_interface.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(compile_cpp)
 
 $(BUILD)/bias_wrapper.o: $(CORE)/cosmolike/bias_wrapper.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(compile_cpp)
 
 $(BUILD)/IA_interface.o: $(CORE)/cosmolike/IA_interface.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(compile_cpp)
 
 $(BUILD)/halo_ia_wrapper.o: $(CORE)/cosmolike/halo_model/halo_ia_wrapper.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(compile_cpp)
 
 $(BUILD)/baryons_interface.o: $(CORE)/cosmolike/baryons_interface.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(compile_cpp)
 
 $(BUILD)/redshift_spline_interface.o: $(CORE)/cosmolike/redshift_spline_interface.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(compile_cpp)
 
 $(BUILD)/cosmo2D_nonlimber_interface.o: $(CORE)/cosmolike/nonlimber/cosmo2D_nonlimber_interface.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(compile_cpp)
 
 $(BUILD)/halo_interface.o: $(CORE)/cosmolike/halo_model/halo_interface.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(compile_cpp)
 
 $(BUILD)/generic_interface.o: $(CORE)/cosmolike/generic_interface.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(compile_cpp)
 
 $(BUILD)/cosmo2D_wrapper.o: $(CORE)/cosmolike/cosmo2D_wrapper.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(compile_cpp)
 
 $(BUILD)/cosmo2D_scuts_wrapper.o: $(CORE)/cosmolike/cosmo2D_scuts_wrapper.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(compile_cpp)
 
 $(BUILD)/halo_wrapper.o: $(CORE)/cosmolike/halo_model/halo_wrapper.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(compile_cpp)
 
 $(BUILD)/cfastpt.o: $(CORE)/cfastpt/cfastpt.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(BUILD)/utils_cfastpt.o: $(CORE)/cfastpt/utils_cfastpt.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(BUILD)/utils_complex_cfastpt.o: $(CORE)/cfastpt/utils_complex_cfastpt.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 .PHONY: all clean FORCE
 all: $(TARGET)
@@ -218,40 +232,42 @@ $(BUILD):
 	mkdir -p $(BUILD)
 
 $(BUILD)/%.o: $(SOURCE)/%.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(BUILD)/%.o: $(SOURCE)/%.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(compile_cpp)
 
 $(BUILD)/interface.o: interface.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(compile_cpp)
 
 # Core translation units outside the 3pcf directory: basics.c carries the
 # shared allocators, log.c the shared error reporter, and structs.c the
 # globals basics.c references (the module loader needs every data symbol
 # resolved). All compile with the same strict flags as the sources above.
 $(BUILD)/basics.o: $(CORE)/cosmolike/basics.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(BUILD)/structs.o: $(CORE)/cosmolike/structs.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(BUILD)/log.o: $(CORE)/log.c/src/log.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 # The shared NFW and variance readers resolve inside this extension.
 # cosmo3D also references the baryon reader, whose file input uses HDF5.
 # These dependencies must not come from another project's loaded module.
 $(BUILD)/halo_profile.o: $(CORE)/cosmolike/halo_model/halo_profile.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(BUILD)/cosmo3D.o: $(CORE)/cosmolike/cosmo3D.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(BUILD)/baryons.o: $(CORE)/cosmolike/baryons.c | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(compile_c)
 
 $(TARGET): $(OBJECTS) FORCE
+	@$(if $(built_c),printf '%s\n' "  C    $(c_command)  [$(built_c)]")
+	@$(if $(built_cpp),printf '%s\n' "  C++  $(cpp_command)  [$(built_cpp)]")
 	$(CXX) $(COMMON) $(SOFLAGS) $(OBJECTS) $(LDFLAGS) $(LDLIBS) -o $@
 
 # Recompile after flag changes, including the inactive covariance build
