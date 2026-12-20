@@ -687,6 +687,44 @@ def test_geometry_is_owned_and_symmetric_shortcut_agrees(compiled):
     assert np.all(0 < general.theta)
 
 
+@pytest.mark.parametrize(
+    "window,width", [(False, 0.25), (True, 1.e-9), (True, 0.25)]
+)
+def test_ordered_reflection_matches_independent_signed_modes(compiled, window, width):
+    """A symmetric input may use reflection only when the signed FFT agrees."""
+    ell, phi, indices, multipoles = u.small_transform_inputs()
+    symmetric = np.ascontiguousarray(
+        0.5*(multipoles + multipoles.transpose(0, 2, 1))
+    )
+    common = {
+        "ell": ell,
+        "phi": phi,
+        "indices": indices,
+        "lmax": symmetric.shape[0]-1,
+        "mmax": 5,
+        "npsi": 0,
+        "projection": "centroid",
+        "ordered_legs": True,
+        "window": window,
+        "window_width": width,
+        "nu1": 1.01,
+    }
+    reflected = compiled.production.TransformPlan(**common, nu2=1.01)
+    # A neighboring, unequal FFTLog bias forces independently computed
+    # signed modes while changing the numerical kernel by one ulp only.
+    independent = compiled.production.TransformPlan(
+        **common, nu2=np.nextafter(1.01, 2.0)
+    )
+    for actual, expected in zip(
+        reflected.natural_components(b_l=symmetric),
+        independent.natural_components(b_l=symmetric),
+        strict=True,
+    ):
+        scale = np.max(np.abs(expected))
+        np.testing.assert_allclose(actual, expected, rtol=3e-11,
+                                   atol=3e-13*scale)
+
+
 def test_smooth_lengths_and_explicit_coupling_interpolation(compiled):
     """Grid choices are explicit; interpolation uses the requested table."""
     for minimum, expected in (
