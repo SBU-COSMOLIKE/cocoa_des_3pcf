@@ -371,6 +371,7 @@ def test_reference_variance_rejects_invalid_controls(
 
 
 def test_shared_variance_noreset_on_cold_core(compiled):
+    """Compare a first call in a new process with a fully initialized fit."""
     program = """
 import shared_test_units.worker_process
 import numpy as np
@@ -385,17 +386,27 @@ engine = SharedVariance(compiled=compiled, reset_core=False)
 assert core.variance_sampling() == cold
 tables, parameters = toy_tables()
 redshifts = np.array([0.0, 0.5, 1.0])
-snapshot, record = engine.prepare(
+inputs = dict(
     tables=tables,
     parameters=parameters,
     metadata={},
     z=redshifts,
+    mass=np.geomspace(1.e11, 1.e15, 5),
 )
+snapshot, record = engine.prepare(**inputs)
 assert core.variance_sampling() == record["sampling"] == engine.baseline
 np.testing.assert_array_equal(snapshot["z"], redshifts)
 assert np.all(np.isfinite(snapshot["neff"]))
 assert np.all(0.0 < snapshot["rnl"])
 assert np.all(0.0 < snapshot["sigma8"])
+
+# A new owner with the usual setup recomputes the fit and the halo rows.
+ready = SharedVariance(compiled=compiled, reset_core=True)
+expected, settings = ready.prepare(**inputs)
+assert settings == record
+assert expected.keys() == snapshot.keys()
+for name, values in expected.items():
+    np.testing.assert_array_equal(snapshot[name], values, err_msg=name)
 """
     environment = dict(os.environ)
     paths = [
