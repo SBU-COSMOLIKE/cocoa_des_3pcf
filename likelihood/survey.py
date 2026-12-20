@@ -23,6 +23,7 @@ rebuilt rows; no likelihood code opens a FITS file.
 from itertools import combinations_with_replacement
 
 import numpy as np
+from scipy.integrate import trapezoid
 from scipy.interpolate import PchipInterpolator
 
 from cosmolike_notebook_utils.fisher import symmetric_matrix
@@ -570,7 +571,7 @@ def shifted_sources(
         # the source grid if appreciable probability reaches that cell.
         if 0.0 == z[0]:
             output[index, 0] = 0.0
-        normalization = np.trapz(output[index], x=z)
+        normalization = trapezoid(output[index], x=z)
         if 0.0 >= normalization:
             raise ValueError(f"Photo-z shift removes all sources in bin {index + 1}.")
         output[index] /= normalization
@@ -868,7 +869,7 @@ def reconstructed_sources(
             raise ValueError(
                 "Source reconstruction produced invalid density; no clipping.",
             )
-        normalization = np.trapz(output[index], x=nodes)
+        normalization = trapezoid(output[index], x=nodes)
         if not np.isfinite(normalization) or 0.0 >= normalization:
             raise ValueError(f"Photo-z shift removes sources in bin {index + 1}.")
         normalizations[index] = normalization
