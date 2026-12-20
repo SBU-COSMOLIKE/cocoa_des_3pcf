@@ -1,0 +1,75 @@
+"""Small Python checks for OpenMP input parsing and Map3 cache eligibility."""
+
+import numpy as np
+import pytest
+
+from cobaya.likelihoods.des_3pcf._cosmolike_prototype_base import (
+    _map3_model_inputs,
+    _resolve_omp_threads,
+)
+
+
+@pytest.mark.parametrize(
+    "configured, environment, expected",
+    [
+        (None, None, 1),
+        (None, "", 1),
+        (None, "  \t", 1),
+        (None, " 8, 4 ", 8),
+        (3, "12,2", 3),
+    ],
+)
+def test_openmp_count_resolves_before_native_call(configured, environment, expected):
+    assert _resolve_omp_threads(configured, environment) == expected
+
+
+@pytest.mark.parametrize(
+    "configured, environment",
+    [
+        (False, None),
+        (0, None),
+        (-1, None),
+        (1.0, None),
+        ("2", None),
+        (None, "8,"),
+        (None, "8,-1"),
+        (None, "not-a-count"),
+        (None, "2147483648"),
+    ],
+)
+def test_openmp_count_rejects_invalid_values(configured, environment):
+    with pytest.raises(ValueError, match="positive integer"):
+        _resolve_omp_threads(configured, environment)
+
+
+def test_map3_cache_refuses_changed_array_layout_and_malformed_baseline():
+    """Equal bytes cannot let an invalid C layout skip constructor checks."""
+    values = np.arange(8.0)
+    baseline = {
+        "z": np.arange(4.0),
+        "logk": np.arange(4.0),
+        "logu": np.arange(4.0),
+        "v": np.arange(4.0),
+        "log_bispectrum": values.copy(),
+        "boost": 1,
+        "clamp": 0,
+    }
+    inputs = {"baseline": baseline, "feedback": {}, "k": values.copy()}
+    assert _map3_model_inputs(inputs) is not None
+
+    inputs["k"] = np.repeat(values, 2)[::2]
+    np.testing.assert_array_equal(inputs["k"], values)
+    assert _map3_model_inputs(inputs) is None
+
+    storage = bytearray(values.nbytes + 1)
+    misaligned = np.frombuffer(storage, dtype=np.float64, count=8, offset=1)
+    misaligned[:] = values
+    assert not misaligned.flags.aligned
+    inputs["k"] = misaligned
+    assert _map3_model_inputs(inputs) is None
+
+    inputs["k"] = values.copy()
+    del baseline["log_bispectrum"]
+    assert _map3_model_inputs(inputs) is None
+    inputs["baseline"] = None
+    assert _map3_model_inputs(inputs) is None

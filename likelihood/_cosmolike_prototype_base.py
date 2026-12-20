@@ -105,16 +105,48 @@ survey = "DES"
 Z_1D_REFINE = 8
 
 
+def _resolve_omp_threads(configured, environment):
+    """Resolve one process-wide OpenMP count before calling the C interface.
+
+    OpenMP accepts a comma-separated count for nested levels. This likelihood
+    uses the first level; validate the whole list so a malformed environment
+    value cannot pass silently. An empty environment value means one thread.
+    """
+    if configured is None:
+        raw = (environment or "").strip()
+        if not raw:
+            return 1
+        counts = []
+        for token in raw.split(","):
+            token = token.strip()
+            if not token.isascii() or not token.isdigit():
+                raise ValueError("OMP_NUM_THREADS needs positive integer counts.")
+            count = int(token)
+            if count < 1 or count > 2**31 - 1:
+                raise ValueError("OMP_NUM_THREADS needs positive integer counts.")
+            counts.append(count)
+        return counts[0]
+    if type(configured) is not int or configured < 1 or configured > 2**31 - 1:
+        raise ValueError("omp_threads must be a positive integer.")
+    return configured
+
+
 def _map3_model_inputs(inputs):
     """Save the small model inputs by value, or return None to build afresh.
 
-    With boost one, the model owns an exact copy of the supplied ln B.
-    Compare that large array directly in C instead of saving another
-    231 MiB here. Feedback and internally refined tables use the full
-    constructor on each call.
+    Cobaya can change IA or shear calibration while retaining cosmology
+    and source shifts. With boost one, the model owns an exact copy of
+    the supplied ln B, so C compares that large array without a second
+    231 MiB Python copy. Other arrays are saved by shape, dtype, and
+    bytes: type() excludes subclasses with different ownership, and the
+    layout checks prevent equal tobytes() values in a noncontiguous or
+    misaligned view from bypassing the native constructor's validation.
+    Feedback and internally refined baselines use that constructor anew.
     """
-    native = inputs["baseline"]
-    log_b = native["log_bispectrum"]
+    native = inputs.get("baseline")
+    if not isinstance(native, dict):
+        return None
+    log_b = native.get("log_bispectrum")
     if (inputs["feedback"] or native.get("boost") != 1
             or type(log_b) is not np.ndarray or log_b.ndim != 1
             or log_b.dtype != np.float64 or not log_b.flags.c_contiguous
@@ -127,6 +159,8 @@ def _map3_model_inputs(inputs):
             if name in ("baseline", "feedback", "log_bispectrum"):
                 continue
             if type(value) is np.ndarray:
+                if not value.flags.c_contiguous or not value.flags.aligned:
+                    return None
                 fields.append((name, value.shape, value.dtype.str, value.tobytes()))
             elif np.isscalar(value):
                 fields.append((name, type(value), value))
@@ -149,7 +183,10 @@ class _cosmolike_prototype_base(DataSetLikelihood):
     each key as an attribute of self before initialize runs:
       path, data_file  = directory (default: the project's data/) and name
                          of the .dataset file
-      omp_threads      = OpenMP thread count of cosmolike's parallel loops
+      omp_threads      = OpenMP thread count of cosmolike's parallel loops;
+                         this sets the process-wide runtime shared with
+                         bihalofit when both extensions use the same OpenMP
+                         library (None reads the first OMP_NUM_THREADS level)
       accuracyboost    = multiplies cosmolike's internal sampling (1 = default)
       integration_accuracy = cosmolike's integration accuracy level (0 = default)
       fpt_internal_boost = sampling boost of the FAST-PT intrinsic-alignment
@@ -387,12 +424,12 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # call. initial_setup resets cosmolike's global configuration to its
         # defaults; every option below is then set from its yaml key.
         # ------------------------------------------------------------------
-        if self.omp_threads is None:
-            # Honour the rank's OpenMP allocation when the YAML leaves
-            # the count open. A list gives the count for each nested level.
-            self.omp_threads = int(os.environ.get("OMP_NUM_THREADS", "1").split(",")[0])
-            if self.omp_threads < 1:
-                raise ValueError("OMP_NUM_THREADS must be positive.")
+        # omp_set_num_threads changes the OpenMP runtime shared with other
+        # extensions in this process, including bihalofit when linked to it.
+        # Keep the existing YAML option and validate before the native call.
+        self.omp_threads = _resolve_omp_threads(
+            self.omp_threads, os.environ.get("OMP_NUM_THREADS"),
+        )
         ci.initial_setup()
         ci.set_omp_threads(n=self.omp_threads)
         ci.init_accuracy_boost(
@@ -876,10 +913,9 @@ class _cosmolike_prototype_base(DataSetLikelihood):
 
         # ------------------------------------------------------------------
         # The matter bispectrum B(k1, k2, k3; z) from the custom theory
-        # block, as a table over four axes: redshift z, ln of the longest
-        # side k, ln of the short/longest and middle/longest side ratios,
-        # and the interpolation variable v of that parametrization; values
-        # are in (Mpc/h)^6. The native constructor of the physics model
+        # block, as a table over four axes: redshift z, ln of the middle
+        # side k, ln(short/middle), and v = (long-middle)/short. Stored
+        # values are ln B, with B in (Mpc/h)^6. The native constructor
         # validates the axes and their sizes; here only the presence of the
         # native table is checked.
         # ------------------------------------------------------------------
@@ -1214,8 +1250,11 @@ class _cosmolike_prototype_base(DataSetLikelihood):
 
         # IA and calibration enter later. A photo-z shift changes the
         # reconstructed source array and therefore requires a new model.
+        # Preserving self.model on a true hit also lets the transform plan
+        # reuse its uncalibrated Map3 vector when only shear calibration
+        # changes; IA changes keep the model but recompute that vector.
         signature = _map3_model_inputs(inputs)
-        log_b = inputs["baseline"]["log_bispectrum"]
+        log_b = inputs["baseline"]["log_bispectrum"] if signature is not None else None
         previous = getattr(self, "_model_inputs", None)
         if (signature is None or previous is None or previous[0] != signature
                 or previous[1] is not self.model

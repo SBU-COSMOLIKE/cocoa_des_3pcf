@@ -623,6 +623,28 @@ def test_small_native_table_matches_python_and_hash_modes():
                                   reference.ravel())
 
 
+@pytest.mark.parametrize("nv", [4, 6, 7, 8, 9])
+def test_native_shape_groups_and_reused_grid(nv):
+    """Test all four tail lengths and new coordinates on the same producer."""
+    _, tables = u.comparison_inputs()
+    axes = bispectrum_axes(zmax=2.0, counts=(4, 5, 6, nv))
+    settings = dict(fit_nz=9, table_boost=2, variance_nodes=64, slope_nodes=64)
+    producer = BiHalofitProducer(**axes, use_native_table=True)
+    for start in (0.0, 0.1, 0.0):
+        # A nonzero first v makes all three legs distinct. It must not
+        # take the shortcut that reuses P(k) for the last leg at v=0.
+        producer.v[:] = np.linspace(start, 1.0, nv)
+        expected = BiHalofitProducer(**dict(axes, v=producer.v)).prepare(
+            tables=tables, **settings,
+        )
+        actual = producer.prepare(tables=tables, **settings)
+        assert actual["metadata"]["table_builder"] == "native"
+        np.testing.assert_allclose(
+            actual["native"]["log_bispectrum"],
+            expected["native"]["log_bispectrum"], atol=1.e-12, rtol=0.0,
+        )
+
+
 def test_native_table_binding_rejects_shape_and_dtype():
     """The borrowed C-order float64 contract rejects invalid inputs before C."""
     from theory.bihalofit._native import bihalofit_fill_baseline_table as fill
@@ -631,6 +653,18 @@ def test_native_table_binding_rejects_shape_and_dtype():
         large=np.ones((2, 5, 5, 5)), shape=np.ones((3, 4, 5, 5)),
         coefficients=np.ones((4, 14)),
     )
+    # Check the original three shape planes remain accepted. A negative
+    # length is invalid even when a negative radius makes their product
+    # positive. Each input below is independent of the valid example.
+    legacy = fill(**inputs)
+    assert legacy.shape == (4, 5, 5, 5) and np.isfinite(legacy).all()
+    for key in ("middle", "small", "large", "coefficients"):
+        invalid = inputs[key].copy()
+        invalid.flat[1] = -1.0
+        with pytest.raises(ValueError, match="invalid"):
+            fill(**{**inputs, key: invalid})
+    with pytest.raises(ValueError, match="invalid"):
+        fill(**{key: -v if key != "shape" else v for key, v in inputs.items()})
     with pytest.raises(ValueError, match="dimensions disagree"):
         fill(**{**inputs, "large": inputs["large"][..., :-1].copy()})
     with pytest.raises(TypeError):
