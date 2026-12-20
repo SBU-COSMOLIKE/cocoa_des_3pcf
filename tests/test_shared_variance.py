@@ -19,6 +19,7 @@ import sys
 import numpy as np
 import pytest
 
+from shared_test_units.worker_process import run_worker
 from theory.bihalofit.variance import (
     SharedVariance, ReferenceVariance, reference_bihalofit,
 )
@@ -302,6 +303,124 @@ def test_reference_variance_controls_change_record_and_fit():
     assert not np.array_equal(second["rnl"], first["rnl"])
 
 
+def test_reference_variance_normalizes_controls():
+    tables, unused = toy_tables()
+    engine = ReferenceVariance()
+    controls = {
+        "fit_nz": 4,
+        "table_boost": 1,
+        "source_readers": False,
+        "variance_nodes": 16,
+        "slope_nodes": 16,
+        "radius_rtol": 0.015625,
+    }
+    original, multiplier, record = engine.prepare(tables=tables, **controls)
+    retained = engine._latest
+    equivalents = [
+        {
+            "fit_nz": 4.0,
+            "table_boost": 1.0,
+            "source_readers": False,
+            "variance_nodes": 16.0,
+            "slope_nodes": 16.0,
+            "radius_rtol": 0.015625,
+        },
+        {
+            "fit_nz": np.int64(4),
+            "table_boost": np.int32(1),
+            "source_readers": np.bool_(False),
+            "variance_nodes": np.int64(16),
+            "slope_nodes": np.float64(16),
+            "radius_rtol": np.float32(0.015625),
+        },
+    ]
+    for settings in equivalents:
+        fit, same_multiplier, same_record = engine.prepare(
+            tables=tables,
+            **settings,
+        )
+        assert engine._latest is retained
+        assert same_record == record
+        assert same_multiplier == multiplier
+        for name in original:
+            np.testing.assert_array_equal(fit[name], original[name])
+        for name, value in controls.items():
+            assert type(same_record["sampling"][name]) is type(value)
+
+
+@pytest.mark.parametrize("name,value", [
+    ("fit_nz", 3),
+    ("table_boost", 0),
+    ("variance_nodes", 16.5),
+    ("slope_nodes", True),
+    ("slope_nodes", np.int64(2**31)),
+    ("source_readers", 1),
+    ("radius_rtol", 0.0),
+    ("radius_rtol", 1.0),
+    ("radius_rtol", np.nan),
+    ("radius_rtol", np.array([0.01])),
+    ("radius_rtol", np.complex128(0.01 + 0.01j)),
+])
+def test_reference_variance_rejects_invalid_controls(
+    name,  # numerical control being validated
+    value,  # value outside the control's supported domain
+):
+    tables, unused = toy_tables()
+    with pytest.raises(ValueError, match=name):
+        ReferenceVariance().prepare(tables=tables, **{name: value})
+
+
+def test_shared_variance_noreset_on_cold_core(compiled):
+    program = """
+import shared_test_units.worker_process
+import numpy as np
+import cosmolike_des_3pcf_interface as compiled
+from theory.bihalofit.variance import SharedVariance
+from toy_inputs import toy_tables
+
+core = compiled.core
+cold = core.variance_sampling()
+assert all(0 == count for count in cold.values())
+engine = SharedVariance(compiled=compiled, reset_core=False)
+assert core.variance_sampling() == cold
+tables, parameters = toy_tables()
+redshifts = np.array([0.0, 0.5, 1.0])
+snapshot, record = engine.prepare(
+    tables=tables,
+    parameters=parameters,
+    metadata={},
+    z=redshifts,
+)
+assert core.variance_sampling() == record["sampling"] == engine.baseline
+np.testing.assert_array_equal(snapshot["z"], redshifts)
+assert np.all(np.isfinite(snapshot["neff"]))
+assert np.all(0.0 < snapshot["rnl"])
+assert np.all(0.0 < snapshot["sigma8"])
+"""
+    environment = dict(os.environ)
+    paths = [
+        str(Path(compiled.__file__).parent),
+        str(Path(__file__).parent),
+        environment.get("PYTHONPATH", ""),
+    ]
+    environment["PYTHONPATH"] = os.pathsep.join(paths)
+    environment["OMP_NUM_THREADS"] = "1"
+    result = run_worker(
+        args=[
+            sys.executable,
+            "-B",
+            "-c",
+            program,
+        ],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+    assert 0 == result.returncode, result.stdout + result.stderr
+
+
 def test_shared_variance_noreset_uses_defaults_without_changing_core(compiled):
     """A theory owner can read reset counts while a likelihood stays set."""
     core = compiled.core
@@ -313,6 +432,15 @@ def test_shared_variance_noreset_uses_defaults_without_changing_core(compiled):
     try:
         engine = SharedVariance(compiled=compiled, reset_core=False)
         assert engine.baseline == defaults
+        assert core.variance_sampling() == active
+        tables, parameters = toy_tables()
+        snapshot, record = request(
+            engine=engine,
+            tables=tables,
+            parameters=parameters,
+        )
+        assert record["sampling"] == defaults
+        assert np.all(0.0 < snapshot["rnl"])
         assert core.variance_sampling() == active
     finally:
         core.set_variance_sampling(**defaults)
