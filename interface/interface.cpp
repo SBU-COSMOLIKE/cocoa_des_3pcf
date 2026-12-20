@@ -868,12 +868,12 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
        py::arg("G").none(false),
        py::arg("z_1D").none(false),
        py::arg("chi").none(false),
-       py::arg("omegab") = 0.0,
-       py::arg("z_G") = cosmolike_interface::CosmologyArray(0),
+       py::arg("omegab").none(false) = 0.0,
+       py::arg("z_G").none(false) = cosmolike_interface::CosmologyArray(0),
        // Omega_nu h^2 of the massive neutrinos (CAMB's omnuh2)
-       py::arg("omegan2") = 0.0,
+       py::arg("omegan2").none(false) = 0.0,
        // ln P_cb [(Mpc/h)^3], flattened as lnP_linear; empty = none
-       py::arg("lnP_linear_cb") = cosmolike_interface::CosmologyArray(0),
+       py::arg("lnP_linear_cb").none(false) = cosmolike_interface::CosmologyArray(0),
        py::return_value_policy::move
     );
 
