@@ -33,7 +33,6 @@ stated conditions.
     2. [Saved comparison figures](#emulator_figures)
     3. [Benchmarks and the physics guard](#emulator_benchmarks)
     4. [Running the comparison](#emulator_running)
-    5. [Regenerating the saved reference](#fisher_reference_regeneration)
 10. [FoM convergence](#fom-convergence)
     1. [Measured FoM changes along the ladder](#fom_ladder_results)
     2. [What the FoM measures](#fom_definition)
@@ -585,17 +584,14 @@ untracked `chains/`.
 
 **Physics guard.** The benchmark carries the CAMB block of its example:
 plain `mead2020` with `nnu: 3.046` and `standard_neutrino_neff: 3.046`.
-Before any model is built, E5, the [FoM screen](#fom-convergence) and the
-[regeneration](#fisher_reference_regeneration) refuse the benchmark if its
-CAMB block differs. E5 also refuses a saved reference, or a focused
+Before any model is built, E5 and the [FoM screen](#fom-convergence)
+refuse the benchmark if its CAMB block differs. E5 also refuses a saved reference, or a focused
 table taken from one, whose recorded physics differs or is missing. The
-error names the file, each difference and the regeneration command.
+error names the file and each difference.
 
 The [saved physics](../fisher_reference/w0wa/reference.json) matches
 the benchmark. The [EMUL2 baseline](../baseline_yamls/mcmc/EXAMPLE_EMUL2_MCMC6.yaml)
-identifies the example the comparison uses. See
-[Regenerating the saved reference](#fisher_reference_regeneration)
-when the physics changes.
+identifies the example the comparison uses.
 
 ### Running the comparison <a name="emulator_running"></a>
 
@@ -645,42 +641,6 @@ Use `--plot-only /path/to/run` to redraw a completed result.
 benchmark in `tests/fisher_reference/w0wa/`; ΛCDM is the plane
 $`w_0 = -1`$, $`w_a = 0`$ of the same emulators, so it has no separate
 benchmark.
-
-### Regenerating the saved reference <a name="fisher_reference_regeneration"></a>
-
-`check_fom_convergence.py --save-fisher-contours` rebuilds the saved
-reference of the CPL benchmark. It runs the [quick FoM screen](#fom-convergence)
-and then draws both point tables anew:
-
-| Table | How the run draws it |
-| --- | --- |
-| `prior_50.txt` | 50 uniform draws, seed 137, inside the test box (support caps included), with $`\Omega_b h^2 < 0.035`$, inside the EMUL2 support cuts and with CAMB $`\sigma_8`$ in $`[0.6, 1.0]`$ |
-| `focused_25.txt` | 25 joint Gaussian draws using the prior-bounded Fisher covariance, seed 10137 |
-
-`reference.json` records the physics of the run and how both tables were
-drawn. The run refuses `--ladder` and does not use a `--points` or
-`--local-points` table. E5 comparisons read the saved tables; only this
-run replaces them.
-
-Use the activated `Cocoa/` directory and the thread settings of
-[FoM convergence](#fom-convergence). The command below uses the macOS
-launcher; on Linux, use the `mpirun` options of that section.
-
-**Step :one:** Compute a candidate reference.
-
-      mpirun -n 2 --bind-to none python -m mpi4py \
-        projects/des_3pcf/tests/check_fom_convergence.py --mpi \
-        --save-fisher-contours \
-        --output projects/des_3pcf/chains/fisher_reference_candidate/w0wa
-
-The run writes the candidate to `reference/` inside the output folder;
-`tests/fisher_reference/` is not changed.
-
-**Step :two:** Check the recorded physics, sample bounds and joint radii,
-then run the comparison on both candidate tables. After review and approval,
-install the files from `reference/` and the matching
-`fisher/sampling_convergence.txt` in `tests/fisher_reference/w0wa/`.
-Keep the benchmark comments if the parsed settings are identical.
 
 ## FoM convergence <a name="fom-convergence"></a>
 

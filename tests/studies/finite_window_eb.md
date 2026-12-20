@@ -97,7 +97,7 @@ The finite calculation instead contracts natural components with weights
 only over kept triangles. Schematically it evaluates
 
 ```math
-X_S=\frac14\operatorname{Re}\sum_{\mu=0}^{3}
+X_S=\frac14\mathrm{Re}\sum_{\mu=0}^{3}
      \int d\Pi\,S(\triangle)T_\mu(\triangle)
                          \Gamma_\mu(\triangle),
 ```
