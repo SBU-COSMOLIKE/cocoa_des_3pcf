@@ -674,6 +674,27 @@ def test_producer_rechecks_edited_axes(native):
     assert producer.prepare(tables=tables, **settings) is saved
 
 
+def test_native_leg_interpolation_tracks_grid_and_power():
+    """The cell positions depend on k, while the slopes depend on P(k)."""
+    _, tables = u.comparison_inputs()
+    producer = make_producer()
+    # Include nodes beyond both ends of the supplied spectrum.
+    producer.logk[:] = np.linspace(-18.0, 12.0, producer.logk.size)
+    sides = producer._triangle_grid()[0]
+    for scale, tilt, boost in (
+        (1.0, 0.0, 2), (1.0, 0.1, 2), (1.05, 0.0, 2), (1.05, 0.0, 4),
+    ):
+        # Tilt the power to change both end slopes after normalization.
+        changed = dict(tables, k=scale*tables["k"],
+                       p_linear0=tables["p_linear0"]*tables["k"]**tilt)
+        linear = BiHalofit(**changed, table_boost=boost)._linear
+        actual = producer._leg_tables(sides, linear)
+        for (wave, logwave), pair in zip(sides, actual):
+            direct = linear.read(logwave, endpoint_power=True)
+            np.testing.assert_array_equal(pair[0], wave)
+            np.testing.assert_array_equal(pair[1], np.exp(direct))
+
+
 def test_native_table_binding_rejects_shape_and_dtype():
     """The borrowed C-order float64 contract rejects invalid inputs before C."""
     from theory.bihalofit._native import bihalofit_fill_baseline_table as fill
