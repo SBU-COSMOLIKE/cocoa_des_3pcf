@@ -24,8 +24,8 @@ use_emulator: 0
 # (cocoa_hybrid_sampling) sets it to false
 print_datavector: false
 
-# omp_threads: OpenMP thread count of CosmoLike's parallel loops
-omp_threads: 1
+# Use the rank's OMP_NUM_THREADS (one if unset), or set an explicit count.
+omp_threads: null
 
 # numerical accuracy
 # accuracyboost: the global CosmoLike accuracy knob: it multiplies the density of

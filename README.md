@@ -83,9 +83,10 @@ source start_cocoa.sh
 ```
 
 > [!NOTE]
-> To recompile only this project, there is no need to rerun the Cocoa
-> general scripts; run
+> Cocoa builds BiHalofit and the likelihood separately. To rebuild both
+> after a core update, leave `IGNORE_BIHALOFIT_CODE` unset and run
 >
+>     source external_modules/code/cosmolike_core/theory/bihalofit/compile_bihalofit.sh
 >     source ./projects/des_3pcf/scripts/compile_des_3pcf.sh
 
 **Step :two:**: Select the number of OpenMP cores (the commands below set it to 8).
@@ -125,9 +126,9 @@ one evaluation checks the installation ([case table](#examples)).
 The theory blocks run CAMB (the evaluate examples) or the trained
 emulators (the EMUL2 sampler examples, [sampling](#sampling)) and the
 BiHalofit matter bispectrum through Cobaya ([theory FAQ](#theory)); no
-separate theory-table preparation command exists. The likelihood's `omp_threads` key in
-`likelihood/joint_shear.yaml` sets the OpenMP workers of each likelihood
-evaluation (the examples ship 1).
+separate table preparation is needed. With `omp_threads: null`, the
+likelihood uses the first thread count from `OMP_NUM_THREADS` or one
+worker if unset. An explicit positive YAML count takes precedence.
 
 # The six cases <a name="examples"></a>
 

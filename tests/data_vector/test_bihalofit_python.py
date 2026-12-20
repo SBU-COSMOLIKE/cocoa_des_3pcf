@@ -24,12 +24,14 @@ import numpy as np
 import pytest
 from scipy.integrate import quad, simpson
 from native_inputs import check_bispectrum
+from shared_test_units.worker_process import run_worker
 from theory.bihalofit.bihalofit import bihalofit
 from theory.bihalofit.model import (
     BiHalofit,
     BiHalofitProducer,
     _simpson_uniform,
     _upper_gamma,
+    bispectrum_axes,
     fit_redshifts,
     input_hashes,
 )
@@ -545,6 +547,104 @@ def test_table_matches_direct_nodes_and_block_sizes():
         "clamp",
     }
     assert 0 == first["native"]["clamp"]
+
+
+@pytest.mark.parametrize("order", [("theory", "cobaya.theories"),
+                                    ("cobaya.theories", "theory")])
+def test_native_table_imports_and_exits_cleanly(order):
+    """Both import paths must work in one interpreter through finalization."""
+    # The fault occurred after all in-process assertions passed. Run both
+    # imports in a child and check its exit status after Python cleanup.
+    code = """
+from importlib import import_module
+from pathlib import Path
+import sys
+import cobaya.theories
+import theory.bihalofit
+
+# Use the very same library even when testing a separate build directory.
+package = Path(theory.bihalofit.__file__).resolve().parents[1]
+cobaya.theories.__path__.insert(0, str(package))
+a, b = [import_module(prefix + ".bihalofit._native") for prefix in sys.argv[1:]]
+assert Path(a.__file__).samefile(b.__file__)
+for module in (a, b):
+    assert callable(module.bihalofit_fill_baseline_table)
+print("loaded both names", flush=True)
+"""
+    child = run_worker(
+        args=[sys.executable, "-B", "-c", code, *order],
+        text=True, capture_output=True, timeout=60, check=False,
+    )
+    assert child.returncode == 0, child.stdout + child.stderr
+    assert "loaded both names" in child.stdout
+
+
+def test_small_native_table_matches_python_and_hash_modes():
+    """Keep squeezed corners, the odd-v tail and cache ownership in both routes."""
+    unused, supplied = u.comparison_inputs()
+    axes = bispectrum_axes(zmax=2.0, counts=(4, 5, 5, 5))
+    assert (axes["logk"][0], axes["logk"][-1]) == (-18.0, 12.0)
+    assert (axes["logu"][0], axes["logu"][-1]) == (-24.0, 0.0)
+    assert (axes["v"][0], axes["v"][-1]) == (0.0, 1.0)
+    controls = dict(fit_nz=9, table_boost=2, variance_nodes=64, slope_nodes=64)
+    python = BiHalofitProducer(**axes, use_native_table=False).prepare(
+        tables=supplied, native_input_hash=False, **controls,
+    )
+    producer = BiHalofitProducer(**axes, use_native_table=True)
+    native = producer.prepare(tables=supplied, native_input_hash=False, **controls)
+    assert python["metadata"]["table_builder"] == "python"
+    assert native["metadata"]["table_builder"] == "native"
+    assert "native_input_sha256" not in native["metadata"]
+    assert native["metadata"]["input_sha256"] == python["metadata"]["input_sha256"]
+    reference = python["native"]["log_bispectrum"].reshape(4, 5, 5, 5)
+    measured = native["native"]["log_bispectrum"].reshape(reference.shape)
+    assert np.isfinite(measured).all()
+    assert np.max(np.abs(measured-reference)) < 1.e-12
+    for point in ((0, 0, 0, 0), (0, 4, 0, 4), (3, 4, 0, 4), (3, 4, 4, 4)):
+        assert abs(measured[point]-reference[point]) < 1.e-12
+    assert producer.prepare(tables=supplied, native_input_hash=False,
+                            **controls) is native
+
+    native["native"]["log_bispectrum"][0] = -123.0
+    hashed = producer.prepare(tables=supplied, native_input_hash=True, **controls)
+    assert hashed is not native
+    assert hashed["metadata"]["table_builder"] == "native"
+    assert "native_input_sha256" in hashed["metadata"]
+    assert hashed["metadata"]["input_sha256"] == python["metadata"]["input_sha256"]
+    np.testing.assert_allclose(hashed["native"]["log_bispectrum"],
+                               reference.ravel(), rtol=0.0, atol=1.e-12)
+
+    # Switching to the reference must bypass the cached native table.
+    producer.use_native_table = False
+    fallback = producer.prepare(tables=supplied, native_input_hash=True, **controls)
+    assert fallback is not hashed
+    assert fallback["metadata"]["table_builder"] == "python"
+    np.testing.assert_array_equal(fallback["native"]["log_bispectrum"],
+                                  reference.ravel())
+
+
+def test_native_table_binding_rejects_shape_and_dtype():
+    """The borrowed C-order float64 contract rejects invalid inputs before C."""
+    from theory.bihalofit._native import bihalofit_fill_baseline_table as fill
+    inputs = dict(
+        middle=np.ones((2, 5)), small=np.ones((2, 5, 5)),
+        large=np.ones((2, 5, 5, 5)), shape=np.ones((3, 4, 5, 5)),
+        coefficients=np.ones((4, 14)),
+    )
+    with pytest.raises(ValueError, match="dimensions disagree"):
+        fill(**{**inputs, "large": inputs["large"][..., :-1].copy()})
+    with pytest.raises(TypeError):
+        fill(**{**inputs, "middle": inputs["middle"].astype(np.float32)})
+    with pytest.raises(TypeError):
+        fill(**{**inputs, "small": inputs["small"][:, :, ::-1]})
+    misaligned = np.ndarray((2, 5), dtype=np.float64,
+                            buffer=bytearray(81), offset=1)
+    with pytest.raises(ValueError, match="aligned"):
+        fill(**{**inputs, "middle": misaligned})
+    bad = inputs["coefficients"].copy()
+    bad[1, 0] = np.nan
+    with pytest.raises(ValueError, match="nonfinite"):
+        fill(**{**inputs, "coefficients": bad})
 
 
 @pytest.mark.parametrize(

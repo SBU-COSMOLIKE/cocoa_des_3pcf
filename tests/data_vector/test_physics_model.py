@@ -2045,6 +2045,96 @@ def test_native_aperture_decomposition_closure_and_restoration(
         plan.aperture_components(model=model, ia=dict(ia, operator_component=2))
 
 
+def test_owned_bispectrum_content_match(compiled):
+    """The boost-one owner compares its copied ln B, including in-place edits."""
+    baseline = u.baseline_input(boost=1)
+    model = compiled.production.PhysicsModelWithBispectrum(
+        **u.supplied_inputs(), baseline=baseline,
+    )
+    values = baseline["log_bispectrum"]
+    original = values.copy()
+    assert model.matches_bispectrum(log_bispectrum=values)
+    values[values.size//2] = np.nextafter(values[values.size//2], np.inf)
+    assert not model.matches_bispectrum(log_bispectrum=values)
+    assert model.matches_bispectrum(log_bispectrum=original)
+    assert not model.matches_bispectrum(log_bispectrum=original[:-1].copy())
+    boosted = compiled.production.PhysicsModelWithBispectrum(
+        **u.supplied_inputs(), baseline=u.baseline_input(boost=2),
+    )
+    assert not boosted.matches_bispectrum(
+        log_bispectrum=u.baseline_input(boost=2)["log_bispectrum"],
+    )
+
+
+def test_aperture_uncalibrated_cache_invalidation(compiled):
+    """Calibration reuses raw rows; IA, owner, and plan changes recompute them."""
+    inputs = u.supplied_inputs()
+    model = compiled.production.PhysicsModelWithBispectrum(
+        **inputs, baseline=u.baseline_input(boost=1, amplitude=7.0),
+    )
+    changed_model = compiled.production.PhysicsModelWithBispectrum(
+        **u.supplied_inputs(), baseline=u.baseline_input(boost=1, amplitude=9.0),
+    )
+    bins = np.array([[0, 1, 0], [1, 1, 1]], dtype=np.int32)
+
+    def make_plan(scale):
+        return compiled.production.TransformPlan.for_aperture(
+            bins=bins,
+            filters=np.array([[0.003, 0.003, 0.003],
+                              [0.003, 0.004, 0.005]])*scale,
+            theta_lower=0.001*np.exp(0.3*np.arange(3)),
+            phi=(np.arange(4)+0.5)*np.pi/4,
+            dlnt=0.3,
+            dphi=np.pi/4,
+            ell_min=20.0,
+            ell_max=3000.0,
+            minimum_size=64,
+            lmax=2,
+            mmax=2,
+            nmu=8,
+            transform_options={"npsi": 20},
+            projection_mode="prepared",
+            projection_settings={
+                "nr": 8, "nu": 8, "nv": 8, "np": 8, "nshape": 8,
+                "ell_min": 0.001, "ell_max": 300000.0,
+                "signed_baseline": 1,
+            },
+        )
+
+    plan = make_plan(1.0)
+    ia = {"a1": 0.4, "a2": 0.5, "bta": 0.6, "ct": 0.1}
+    raw = plan.aperture_vector(model=model, ia=ia)
+    first = np.array([0.02, -0.01])
+    first_factor = np.array([(1.02*0.99)*1.02, (0.99*0.99)*0.99])
+    np.testing.assert_array_equal(
+        plan.aperture_vector(model=model, ia=ia, calibration=first),
+        raw*first_factor,
+    )
+    # A zero 1+m factor is applied afresh; no previous calibration is
+    # divided out. The second row has source bin 1 on all three legs.
+    second = np.array([-1.0, 0.03])
+    np.testing.assert_array_equal(
+        plan.aperture_vector(model=model, ia=ia, calibration=second),
+        raw*np.array([0.0, (1.03*1.03)*1.03]),
+    )
+    changed_ia = plan.aperture_vector(model=model, ia=dict(ia, a2=0.8))
+    assert not np.array_equal(changed_ia, raw)
+    np.testing.assert_array_equal(plan.aperture_vector(model=model, ia=ia), raw)
+
+    fresh = make_plan(1.0)
+    new_owner = plan.aperture_vector(model=changed_model, ia=ia)
+    np.testing.assert_array_equal(
+        new_owner, fresh.aperture_vector(model=changed_model, ia=ia),
+    )
+    assert not np.array_equal(new_owner, raw)
+    np.testing.assert_array_equal(plan.aperture_vector(model=model, ia=ia), raw)
+
+    different_plan = make_plan(1.2)
+    different = different_plan.aperture_vector(model=model, ia=ia)
+    assert not np.array_equal(different, raw)
+    np.testing.assert_array_equal(plan.aperture_vector(model=model, ia=ia), raw)
+
+
 # Check squeezed geometry against 80-digit, unrearranged equations.
 #
 # The reference deliberately uses the ordinary squared-side cosine and

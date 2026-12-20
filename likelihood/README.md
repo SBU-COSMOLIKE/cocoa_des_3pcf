@@ -33,6 +33,14 @@ BiHalofit reads CAMB products through Cobaya and supplies the
 `matter_bispectrum` product. A different theory block can supply that
 same product; the likelihood has no BiHalofit import.
 
+The Map3 model owns the bispectrum, source curves and cosmological
+tables. A change in a photo-z shift rebuilds the model. A change in
+intrinsic alignment keeps those tables and recomputes the projected
+moments. A shear-calibration-only step reuses the uncalibrated moments
+and applies one factor of $`1+m_i`$ for each source leg. This reuse
+requires identical inputs and a baseline boost of one. Feedback and
+internally refined tables follow the full construction path.
+
 # Files <a name="files"></a>
 
 | File | Purpose |

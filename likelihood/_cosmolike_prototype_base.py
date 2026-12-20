@@ -57,6 +57,7 @@ fitting formula.
 """
 
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -102,6 +103,37 @@ survey = "DES"
 
 # Refinement of z_interp_2D that gives the 1D grid z_interp_1D (initialize).
 Z_1D_REFINE = 8
+
+
+def _map3_model_inputs(inputs):
+    """Save the small model inputs by value, or return None to build afresh.
+
+    With boost one, the model owns an exact copy of the supplied ln B.
+    Compare that large array directly in C instead of saving another
+    231 MiB here. Feedback and internally refined tables use the full
+    constructor on each call.
+    """
+    native = inputs["baseline"]
+    log_b = native["log_bispectrum"]
+    if (inputs["feedback"] or native.get("boost") != 1
+            or type(log_b) is not np.ndarray or log_b.ndim != 1
+            or log_b.dtype != np.float64 or not log_b.flags.c_contiguous
+            or not log_b.flags.aligned):
+        return None
+
+    fields = []
+    for block in (inputs, native):
+        for name, value in block.items():
+            if name in ("baseline", "feedback", "log_bispectrum"):
+                continue
+            if type(value) is np.ndarray:
+                fields.append((name, value.shape, value.dtype.str, value.tobytes()))
+            elif np.isscalar(value):
+                fields.append((name, type(value), value))
+            else:
+                # Let the constructor validate unfamiliar array types.
+                return None
+    return tuple(fields)
 
 
 class _cosmolike_prototype_base(DataSetLikelihood):
@@ -355,6 +387,12 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # call. initial_setup resets cosmolike's global configuration to its
         # defaults; every option below is then set from its yaml key.
         # ------------------------------------------------------------------
+        if self.omp_threads is None:
+            # Honour the rank's OpenMP allocation when the YAML leaves
+            # the count open. A list gives the count for each nested level.
+            self.omp_threads = int(os.environ.get("OMP_NUM_THREADS", "1").split(",")[0])
+            if self.omp_threads < 1:
+                raise ValueError("OMP_NUM_THREADS must be positive.")
         ci.initial_setup()
         ci.set_omp_threads(n=self.omp_threads)
         ci.init_accuracy_boost(
@@ -1130,6 +1168,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # would otherwise carry a gravity-only bispectrum, is not built.
         # ------------------------------------------------------------------
         if self.external_baryon_suppression:
+            self._model_inputs = None
             self.model = None
             return
 
@@ -1151,7 +1190,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             kernel_nz=self.kernel_nz,
             table_boost=self.table_boost,
         )
-        self.model = ci.production.PhysicsModelWithBispectrum(
+        inputs = dict(
             k=10.0**self.log10k_interp_2D,
             p_linear0=self.p_linear[0] * normalization,
             z=self.z_interp_2D,
@@ -1172,6 +1211,20 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             source_readers=False,
             feedback=self.feedback,
         )
+
+        # IA and calibration enter later. A photo-z shift changes the
+        # reconstructed source array and therefore requires a new model.
+        signature = _map3_model_inputs(inputs)
+        log_b = inputs["baseline"]["log_bispectrum"]
+        previous = getattr(self, "_model_inputs", None)
+        if (signature is None or previous is None or previous[0] != signature
+                or previous[1] is not self.model
+                or not hasattr(self.model, "matches_bispectrum")
+                or not self.model.matches_bispectrum(log_bispectrum=log_b)):
+            self.model = ci.production.PhysicsModelWithBispectrum(**inputs)
+            self._model_inputs = (
+                (signature, self.model) if signature is not None else None
+            )
 
         # ------------------------------------------------------------------
         # Optional baryonic feedback of the two-point probe. The Map3 model

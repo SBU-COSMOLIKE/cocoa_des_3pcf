@@ -183,6 +183,21 @@ def test_photoz_conventions():
                     restored.view(np.uint64),
                     reference.view(np.uint64),
                 )
+
+            # The bispectrum model owns the shifted distributions. A
+            # calibration or IA change reuses them, while a photo-z shift
+            # must rebuild them even at the very same cosmology.
+            owner = likelihood.model
+            likelihood.set_source_related(**dict(point, DES_M1=0.01))
+            assert likelihood.model is owner
+            likelihood.set_source_related(**dict(point, DES_A1_1=0.15))
+            assert likelihood.model is owner
+            likelihood.set_source_related(**dict(point, DES_DZ_S1=0.005))
+            assert likelihood.model is not owner
+            assert not np.array_equal(sources, likelihood.sources)
+            restored = prediction(interpolation=1, zmid=1)
+            np.testing.assert_array_equal(restored.view(np.uint64),
+                                          reference.view(np.uint64))
         finally:
             ci.init_photoz_conventions(interpolation_type=1, zmid_convention=1)
             likelihood.set_cache_size(cache_size)
