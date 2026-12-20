@@ -278,6 +278,46 @@ def test_native_model_preserves_supplied_power_amplitude(compiled):
         compiled.production.PhysicsModel(**tables, baseline=baseline, variance=uneven)
 
 
+def test_reference_variance_controls_change_record_and_fit():
+    """The local engine forwards its declared numerical controls."""
+    tables, unused = toy_tables()
+    reference = ReferenceVariance()
+    controls = {
+        "tables": tables,
+        "fit_nz": 4,
+        "table_boost": 1,
+        "variance_nodes": 16,
+        "slope_nodes": 16,
+        "radius_rtol": 0.01,
+    }
+    first, multiplier, record = reference.prepare(**controls)
+    assert np.isfinite(multiplier)
+    assert record["sampling"]["variance_nodes"] == 16
+    assert record["sampling"]["slope_nodes"] == 16
+    assert record["sampling"]["radius_rtol"] == 0.01
+    controls["variance_nodes"] = 24
+    controls["slope_nodes"] = 24
+    second, unused, changed = reference.prepare(**controls)
+    assert changed["input_sha256"] != record["input_sha256"]
+    assert not np.array_equal(second["rnl"], first["rnl"])
+
+
+def test_shared_variance_noreset_uses_defaults_without_changing_core(compiled):
+    """A theory owner can read reset counts while a likelihood stays set."""
+    core = compiled.core
+    core.initial_setup()
+    defaults = core.variance_sampling()
+    assert core.default_variance_sampling() == defaults
+    active = dict(defaults, mass_nodes=2*defaults["mass_nodes"])
+    core.set_variance_sampling(**active)
+    try:
+        engine = SharedVariance(compiled=compiled, reset_core=False)
+        assert engine.baseline == defaults
+        assert core.variance_sampling() == active
+    finally:
+        core.set_variance_sampling(**defaults)
+
+
 def test_snapshot_ownership_and_interleaved_owners(compiled):
     """A second owner or a changed spectrum cannot alter an earlier result."""
     tables, parameters = toy_tables()
