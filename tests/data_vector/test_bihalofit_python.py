@@ -645,6 +645,35 @@ def test_native_shape_groups_and_reused_grid(nv):
         )
 
 
+@pytest.mark.parametrize("native", [False, True])
+def test_producer_rechecks_edited_axes(native):
+    """An invalid edit cannot publish a table or erase the last valid one."""
+    _, tables = u.comparison_inputs()
+    producer = make_producer()
+    producer.use_native_table = native
+    settings = dict(variance_nodes=64, slope_nodes=64, table_boost=2)
+    saved = producer.prepare(tables=tables, **settings)
+    for axis, shift in (
+        (producer.z, -0.1), (producer.logu, 0.1),
+        (producer.v, -0.1), (producer.v, 0.1),
+    ):
+        original = axis.copy()
+        axis += shift
+        with pytest.raises(ValueError, match="Baseline"):
+            producer.prepare(tables=tables, **settings)
+        axis[:] = original
+
+    logk = producer.logk.copy()
+    producer.logk[1] += 0.01
+    with pytest.raises(ValueError, match="uniform"):
+        producer.prepare(tables=tables, **settings)
+    producer.logk = logk[:3]
+    with pytest.raises(ValueError, match="four nodes"):
+        producer.prepare(tables=tables, **settings)
+    producer.logk = logk
+    assert producer.prepare(tables=tables, **settings) is saved
+
+
 def test_native_table_binding_rejects_shape_and_dtype():
     """The borrowed C-order float64 contract rejects invalid inputs before C."""
     from theory.bihalofit._native import bihalofit_fill_baseline_table as fill
@@ -653,6 +682,27 @@ def test_native_table_binding_rejects_shape_and_dtype():
         large=np.ones((2, 5, 5, 5)), shape=np.ones((3, 4, 5, 5)),
         coefficients=np.ones((4, 14)),
     )
+    # A MaskedArray can have a valid dtype and strides. Its hidden
+    # entries must never become unmasked physical inputs at the C boundary.
+    for name, values in inputs.items():
+        masked = np.ma.array(values, mask=False)
+        masked.mask.flat[0] = True
+        with pytest.raises(ValueError, match="masked"):
+            fill(**{**inputs, name: masked})
+
+    # Test a coefficient that enters a reciprocal and all factored powers.
+    # A scalar fallback must not silently conceal malformed extra planes.
+    for column, value in ((3, 0.0), (3, np.inf), (12, np.inf)):
+        coefficients = inputs["coefficients"].copy()
+        coefficients[0, column] = value
+        with pytest.raises(ValueError, match="invalid"):
+            fill(**{**inputs, "coefficients": coefficients})
+    for plane, value in enumerate((0.0, np.nan, np.inf, 1.e-310), start=3):
+        factors = np.ones((7, 4, 5, 5))
+        factors[plane, 0, 0, 0] = value
+        with pytest.raises(ValueError, match="invalid"):
+            fill(**{**inputs, "shape": factors})
+
     # Check the original three shape planes remain accepted. A negative
     # length is invalid even when a negative radius makes their product
     # positive. Each input below is independent of the valid example.
@@ -768,6 +818,47 @@ def test_matching_background_preserves_supplied_bytes():
     saved = baseline["background_omega_m_z"].copy()
     supplied["omega_m_z"][:] = 0.8
     np.testing.assert_array_equal(baseline["background_omega_m_z"], saved)
+
+
+def test_reference_variance_separate_matter_grid():
+    """Keep the density-fraction axis in reference preparation and its key."""
+    from theory.bihalofit.model import prepare_reference_bispectrum
+    from theory.bihalofit.variance import ReferenceVariance
+
+    unused, tables = u.comparison_inputs()
+    assert tables["omega_m_redshift"].size != tables["z"].size
+    engine = ReferenceVariance()
+    fit, multiplier, record = engine.prepare(tables=tables)
+    model = BiHalofit(**tables)
+    for name, anchors in (
+        ("z", model.fit_anchors),
+        ("rnl", model.radius_anchors),
+        ("neff", model.neff_anchors),
+        ("sigma8", model.sigma8_anchors),
+    ):
+        np.testing.assert_array_equal(fit[name], anchors)
+    assert multiplier == model.power_normalization
+    producer = make_producer()
+    axes = {name: getattr(producer, name) for name in ("z", "logk", "logu", "v")}
+    prepared, result = prepare_reference_bispectrum(tables=tables, axes=axes)
+    np.testing.assert_array_equal(
+        prepared["p_linear0"], tables["p_linear0"] * multiplier,
+    )
+    np.testing.assert_array_equal(
+        result["background_omega_m_z"], model.background_omega_m_z,
+    )
+    direct = producer.prepare(tables=tables)
+    np.testing.assert_allclose(
+        result["native"]["log_bispectrum"],
+        direct["native"]["log_bispectrum"],
+        atol=2.0e-13,
+        rtol=2.0e-13,
+    )
+    changed = dict(tables)
+    changed["omega_m_redshift"] = tables["omega_m_redshift"].copy()
+    changed["omega_m_redshift"][1:-1] += 0.001
+    unused, unused, different = engine.prepare(tables=changed)
+    assert different["input_sha256"] != record["input_sha256"]
 
 
 def test_shared_producer_never_pairs_one_key_with_another_result():
@@ -940,6 +1031,70 @@ class ArrayProvider:
         return ArrayPower(little_h=self.little_h)
 
 
+@pytest.mark.parametrize("name,value", [
+    ("growth_k", 0.0),
+    ("growth_k", np.nan),
+    ("power_nk", 3),
+    ("power_nk", 4.5),
+    ("background_nz", 3),
+    ("background_nz", 4.5),
+])
+def test_theory_invalid_sampling(name, value):
+    with pytest.raises(ValueError, match=name):
+        bihalofit(info={name: value})
+
+
+@pytest.mark.parametrize("hubble0", [0.0, -1.0, np.nan, np.inf])
+def test_theory_invalid_emulator_hubble0(hubble0):
+    class EmulatorProvider(ArrayProvider):
+        def get_param(self, name):
+            assert name == "H0"
+            return hubble0
+
+    theory = bihalofit(info={"use_emulator": 2})
+    provider = EmulatorProvider()
+    theory.initialize_with_provider(provider=provider)
+    with pytest.raises(ValueError, match="positive H0"):
+        theory.calculate(state={})
+    assert provider.pk_requests == []
+
+
+@pytest.mark.parametrize("bad_power", [0.0, -1.0, np.nan, np.inf])
+def test_theory_invalid_growth_power(bad_power):
+    class InvalidGrowthPower(ArrayPower):
+        def P(self, z, k):
+            result = super().P(z=z, k=k)
+            if np.ndim(z) == 1:
+                result[-1, 0] = bad_power
+            return result
+
+    class InvalidGrowthProvider(ArrayProvider):
+        def get_Pk_interpolator(self, **arguments):
+            return InvalidGrowthPower(little_h=self.little_h)
+
+    theory = bihalofit(info={})
+    theory.initialize_with_provider(provider=InvalidGrowthProvider())
+    with pytest.raises(ValueError, match="positive finite growth power"):
+        theory.calculate(state={})
+
+
+@pytest.mark.parametrize("omega_nu", [0.1, 0.11])
+def test_shared_variance_requires_positive_cdm(compiled, omega_nu):
+    from theory.bihalofit.variance import SharedVariance
+
+    tables, unused = u.comparison_inputs()
+    tables["omega_m"] = 0.3
+    engine = SharedVariance(compiled=compiled)
+    parameters = {"omega_b": 0.2, "h": 1.0}
+    with pytest.raises(ValueError, match="positive CDM density"):
+        engine.prepare(
+            tables=tables,
+            parameters=parameters,
+            metadata={"omega_nu_h2": omega_nu},
+            z=tables["z"],
+        )
+
+
 @pytest.mark.parametrize(
     "variance_source,variance_growth",
     [
@@ -1003,6 +1158,19 @@ def test_actual_theory_base_and_provider_contract(
         dependency_params=[provider.sigma8],
     )
     baseline = theory.get_matter_bispectrum()
+    cached_variance = theory._variance_engine._latest
+    # A direct repeat that bypasses Cobaya's state cache still reuses the
+    # variance inputs and the producer's large table, with its own metadata.
+    repeated = {}
+    theory.calculate(state=repeated)
+    second = repeated["matter_bispectrum"]
+    assert theory._variance_engine._latest is cached_variance
+    assert second is not baseline
+    assert second["native"] is baseline["native"]
+    assert second["metadata"] is not baseline["metadata"]
+    assert second["metadata"] == baseline["metadata"]
+    producer_result = theory._producer._latest_cache[1]
+    assert "linear_power_normalization" not in producer_result["metadata"]
     sampled = theory.get_matter_bispectrum_background()
     expected = (provider.get_Omega_b(z=background)
                 + provider.get_Omega_cdm(z=background)
