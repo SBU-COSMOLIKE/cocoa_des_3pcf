@@ -674,6 +674,57 @@ def test_producer_rechecks_edited_axes(native):
     assert producer.prepare(tables=tables, **settings) is saved
 
 
+@pytest.mark.parametrize("native", [False, True])
+def test_producer_normalizes_replaced_axes_and_boost(native):
+    """Own edited axes and validate controls before returning cached results."""
+    _, tables = u.comparison_inputs()
+    producer = make_producer(boost=1)
+    producer.use_native_table = native
+    settings = dict(fit_nz=9, variance_nodes=64, slope_nodes=64, table_boost=2)
+    saved = producer.prepare(tables=tables, **settings)
+    for boost in (True, np.bool_(True), 0, -1, 1.5, np.nan, np.inf, 2**31):
+        producer.boost = boost
+        with pytest.raises(ValueError, match="baseline boost"):
+            producer.prepare(tables=tables, **settings)
+    producer.boost = 2**30
+    with pytest.raises(ValueError, match="Dense baseline axis"):
+        producer.prepare(tables=tables, **settings)
+    for boost in (1.0, np.int32(1)):
+        producer.boost = boost
+        assert producer.prepare(tables=tables, **settings) is saved
+        assert type(producer.boost) is int
+
+    for name in ("z", "logk", "logu", "v"):
+        original = getattr(producer, name)
+        replacement = np.empty(original.size * 2)[::2]
+        replacement[:] = original
+        setattr(producer, name, replacement)
+        assert producer.prepare(tables=tables, **settings) is saved
+        owned = getattr(producer, name)
+        assert owned.dtype == np.float64 and owned.flags.c_contiguous
+        assert not np.shares_memory(owned, replacement)
+        assert not np.shares_memory(owned, saved["native"][name])
+        replacement[:] = np.nan
+        assert producer.prepare(tables=tables, **settings) is saved
+        assert getattr(producer, name) is owned
+
+    # Exactly representable uniform coordinates in the lower precision.
+    producer.z = np.array([0.0, 0.5, 1.0, 1.5], dtype=np.float32)
+    replacement = producer.z
+    changed = producer.prepare(tables=tables, **settings)
+    assert changed is not saved
+    assert producer.z.dtype == changed["native"]["z"].dtype == np.float64
+    assert not np.shares_memory(producer.z, replacement)
+    np.testing.assert_array_equal(producer.z, replacement)
+    assert not np.shares_memory(producer.z, changed["native"]["z"])
+    producer.boost = 2
+    refined = producer.prepare(tables=tables, **settings)
+    assert refined is not changed
+    assert refined["native"]["boost"] == 2
+    np.testing.assert_array_equal(refined["native"]["log_bispectrum"],
+                                  changed["native"]["log_bispectrum"])
+
+
 def test_native_leg_interpolation_tracks_grid_and_power():
     """The cell positions depend on k, while the slopes depend on P(k)."""
     _, tables = u.comparison_inputs()
@@ -729,6 +780,13 @@ def test_native_table_binding_rejects_shape_and_dtype():
     # positive. Each input below is independent of the valid example.
     legacy = fill(**inputs)
     assert legacy.shape == (4, 5, 5, 5) and np.isfinite(legacy).all()
+    for planes in (3, 7):
+        for plane in range(3):
+            for value in (np.inf, -np.inf, np.nan):
+                shape = np.ones((planes, 4, 5, 5))
+                shape[plane, 0, 0, 0] = value
+                with pytest.raises(ValueError, match="invalid"):
+                    fill(**{**inputs, "shape": shape})
     for key in ("middle", "small", "large", "coefficients"):
         invalid = inputs[key].copy()
         invalid.flat[1] = -1.0
