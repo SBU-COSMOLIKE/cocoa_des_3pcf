@@ -496,6 +496,53 @@ def test_bridge_replacement_clear_and_owned_lifetime(compiled):
     core.initial_setup()
 
 
+def test_bridge_variance_certification_and_unrelated_sampling(compiled):
+    """Recertification is required only for grids the supplied B may use."""
+    inputs = u.physical_inputs()
+    core = u.install_state(compiled=compiled, supplied=True)
+    first = core.model_from_core()
+    sides = np.array([[0.3, 0.4, 0.5]])
+    redshifts = np.array([0.4])
+    expected = first.matter(sides=sides, redshifts=redshifts)
+    sampling = core.variance_sampling()
+
+    # A two-point-only setting may invalidate the bridge's assembly, but
+    # must leave the installed absolute matter bispectrum certified.
+    compiled.init_ntable_ell_internal(nell_internal=40)
+    np.testing.assert_array_equal(
+        core.model_from_core().matter(sides=sides, redshifts=redshifts),
+        expected,
+    )
+    refined = dict(sampling, gaussian_radius_nodes=sampling["gaussian_radius_nodes"] + 1)
+    # SharedVariance temporarily changes the shared grids, then restores
+    # them. Returning to the certified counts must also retain the B.
+    core.set_variance_sampling(**refined)
+    core.set_variance_sampling(**sampling)
+    np.testing.assert_array_equal(
+        core.model_from_core().matter(sides=sides, redshifts=redshifts),
+        expected,
+    )
+    # This analytic B is independent of variance sampling, so identical
+    # values can be certified against the new grids and remain unchanged.
+    core.set_variance_sampling(**refined)
+    core.set_baseline_bispectrum(
+        baseline=u.baseline_input(varying=False),
+        omega_m_z=np.full(inputs["z"].shape, 0.3),
+        sigma8=0.8,
+    )
+    current = core.model_from_core()
+    np.testing.assert_array_equal(
+        current.matter(sides=sides, redshifts=redshifts),
+        expected,
+    )
+    assert core.model_from_core() is current
+    np.testing.assert_array_equal(
+        first.matter(sides=sides, redshifts=redshifts),
+        expected,
+    )
+    core.initial_setup()
+
+
 @pytest.mark.parametrize(
     "field",
     [
@@ -604,6 +651,11 @@ def test_every_supplied_bridge_value_invalidates(
         "missing_baseline",
         "cleared_baseline",
         "out_of_date_baseline",
+        "variance_sampling_mass_nodes",
+        "variance_sampling_scale_factor_nodes",
+        "variance_sampling_gaussian_radius_nodes",
+        "variance_sampling_gaussian_scale_factor_nodes",
+        "variance_sampling_gaussian_inverse_nodes",
         "domain",
         "nonfinite",
         "background_size",
@@ -636,6 +688,11 @@ def test_supplied_refusals_in_fresh_process(
         "missing_baseline": "theory-supplied matter bispectrum",
         "cleared_baseline": "theory-supplied matter bispectrum",
         "out_of_date_baseline": "supplied matter bispectrum is out of date",
+        "variance_sampling_mass_nodes": "supplied matter bispectrum is out of date",
+        "variance_sampling_scale_factor_nodes": "supplied matter bispectrum is out of date",
+        "variance_sampling_gaussian_radius_nodes": "supplied matter bispectrum is out of date",
+        "variance_sampling_gaussian_scale_factor_nodes": "supplied matter bispectrum is out of date",
+        "variance_sampling_gaussian_inverse_nodes": "supplied matter bispectrum is out of date",
         # Matter operation accepts supplied B (0) and tree (1) only.
         # The interface rejects the unsupported components before lookup.
         "one_halo": "Invalid 3pcf operation component.",

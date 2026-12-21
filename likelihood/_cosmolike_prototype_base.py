@@ -432,6 +432,8 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         )
         ci.initial_setup()
         ci.set_omp_threads(n=self.omp_threads)
+        ci.init_fpt_internal_boost(internal_boost=self.fpt_internal_boost)
+        ci.init_ntable_ell_internal(nell_internal=self.ell_internal)
         ci.init_accuracy_boost(
             accuracy_boost=self.accuracyboost,
             integration_accuracy=self.integration_accuracy,
@@ -441,8 +443,6 @@ class _cosmolike_prototype_base(DataSetLikelihood):
                 1.0,
             ),
         )
-        ci.init_fpt_internal_boost(internal_boost=self.fpt_internal_boost)
-        ci.init_ntable_ell_internal(nell_internal=self.ell_internal)
         ci.init_probes(possible_probes="xi")
         ci.init_cosmo_runmode(is_linear=False)
         ci.init_include_halo_IA(include_halo_IA=0)

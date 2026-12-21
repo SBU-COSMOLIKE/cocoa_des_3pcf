@@ -218,7 +218,7 @@ def run_supplied_case(case):
         "missing_baseline",
         "cleared_baseline",
         "out_of_date_baseline",
-    ):
+    ) or case.startswith("variance_sampling_"):
         inputs = u.physical_inputs()
         u.install_bridge(
             compiled=compiled,
@@ -241,6 +241,11 @@ def run_supplied_case(case):
                 hubble=70.0,
                 omega_nu_h2=0.0,
             )
+        if case.startswith("variance_sampling_"):
+            sampling = compiled.core.variance_sampling()
+            axis = case.removeprefix("variance_sampling_")
+            sampling[axis] += 1
+            compiled.core.set_variance_sampling(**sampling)
         compiled.core.model_from_core()
         raise AssertionError("A missing or out-of-date B was accepted.")
     baseline = u.baseline_input()

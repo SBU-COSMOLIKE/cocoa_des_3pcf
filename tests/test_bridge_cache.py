@@ -419,6 +419,48 @@ def test_feedback_table_changes_still_rebuild(
 ALIAS_SOURCE = r"""
 #include <stddef.h>
 #include "cosmolike/3pcf/threepcf.h"
+#include "cosmolike/redshift_spline.h"
+#include "cosmolike/structs.h"
+
+// Direct C callers can select a reconstruction without the C++
+// initializer's automatic sample reload.
+void set_source_reconstruction(const int enabled)
+{
+  Ntable.photoz_histogram_akima = enabled;
+  Ntable.random = cosmolike_next_tag();
+}
+
+void warm_source(void)
+{
+  (void) nz_source_photoz(0.1, 0);
+}
+
+double source_bound(void)
+{
+  // Read the installed bound directly. Calling zmax_source_photoz here
+  // would warm the spline and could mask a missed update in the bridge.
+  return redshift.shear_zdist_zall[RANGE_MAX];
+}
+
+uint64_t source_stamp(void)
+{
+  return redshift.random_shear;
+}
+
+int ell_dense(void)
+{
+  return Ntable.N_ell[NODES_DENSE];
+}
+
+int ell_coarse(void)
+{
+  return Ntable.N_ell[NODES_COARSE];
+}
+
+double fpt_fraction(void)
+{
+  return Ntable.FPT_internal_accuracy_boost;
+}
 
 int resubmit_feedback_view(
   const int boost, // new dense-grid ratio; must differ from the installed one
@@ -519,7 +561,7 @@ def alias_helper(
                            linked.
         tmp_path_factory = pytest helper creating a temporary build directory.
     Returns:
-        ctypes library owner with three explicitly declared call signatures.
+        ctypes library owner with explicitly declared call signatures.
     Raises:
         FileNotFoundError if the configured C compiler is unavailable.
         CalledProcessError if compiling the observation helper fails.
@@ -582,7 +624,118 @@ def alias_helper(
     owner.resubmit_feedback_view.restype = ctypes.c_int
     owner.resubmit_source_view.restype = ctypes.c_int
     owner.resubmit_prefix_view.restype = ctypes.c_int
+    owner.set_source_reconstruction.argtypes = [ctypes.c_int]
+    owner.set_source_reconstruction.restype = None
+    owner.warm_source.argtypes = []
+    owner.warm_source.restype = None
+    owner.source_bound.argtypes = []
+    owner.source_bound.restype = ctypes.c_double
+    owner.source_stamp.argtypes = []
+    owner.source_stamp.restype = ctypes.c_uint64
     return owner
+
+
+def test_bridge_restores_source_bounds_after_convention_switch(compiled, alias_helper):
+    """Reinstalling an unchanged histogram must restore midpoint bounds."""
+    core = compiled.core
+    core.initial_setup()
+    compiled.init_photoz_conventions(interpolation_type=0, zmid_convention=1)
+    core.set_source_sample_size(ntomo=1)
+    z = np.linspace(0.01, 2.0, 60)
+    table = np.column_stack([z, np.exp(-((z - 0.6) / 0.2)**2)])
+    core.set_source_sample(nofz=table)
+    midpoint_bound = alias_helper.source_bound()
+
+    alias_helper.set_source_reconstruction(1)
+    core.set_source_sample(nofz=table)
+    alias_helper.warm_source()
+    assert alias_helper.source_bound() != midpoint_bound
+
+    alias_helper.set_source_reconstruction(0)
+    core.set_source_sample(nofz=table)
+    assert alias_helper.source_bound() == midpoint_bound
+
+    # A caller may also use Akima between two bridge installs, returning
+    # to the same flags and input data before the next install.
+    stamp = alias_helper.source_stamp()
+    alias_helper.set_source_reconstruction(1)
+    alias_helper.warm_source()
+    assert alias_helper.source_bound() != midpoint_bound
+    alias_helper.set_source_reconstruction(0)
+    core.set_source_sample(nofz=table)
+    assert alias_helper.source_bound() == midpoint_bound
+    assert alias_helper.source_stamp() == stamp
+    core.set_source_sample(nofz=table)
+    assert alias_helper.source_stamp() == stamp
+    compiled.init_ntable_ell_internal(nell_internal=40)
+    core.set_source_sample(nofz=table)
+    assert alias_helper.source_stamp() == stamp
+
+
+# At accuracyboost=0.3 the default configured coarse grid is larger than
+# the boosted dense grid if the likelihood installs the former too late.
+# Isolate this case because the native initializer exits on invalid counts.
+GRID_SAMPLING = """
+import ctypes
+import math
+from pathlib import Path
+import sys
+
+binary = Path(sys.argv[1]).resolve()
+sys.path.insert(0, str(binary.parent))
+import cosmolike_des_3pcf_interface as compiled
+from cobaya.likelihoods.des_3pcf.joint_shear import joint_shear
+
+assert Path(compiled.__file__).resolve() == binary
+helper = ctypes.CDLL(sys.argv[2])
+helper.ell_dense.restype = ctypes.c_int
+helper.ell_coarse.restype = ctypes.c_int
+helper.fpt_fraction.restype = ctypes.c_double
+boost = float(sys.argv[4])
+ell = int(sys.argv[5])
+fpt = float(sys.argv[6])
+compiled.initial_setup()
+dense = helper.ell_dense()
+likelihood = joint_shear(info={
+    "path": sys.argv[3],
+    "data_file": "des_y3_joint3_sim.dataset",
+    "accuracyboost": boost,
+    "ell_internal": ell,
+    "fpt_internal_boost": fpt,
+    "omp_threads": 1,
+})
+expected = (math.ceil(dense * boost), math.ceil(ell * boost), fpt * boost)
+resolved = (helper.ell_dense(), helper.ell_coarse(), helper.fpt_fraction())
+assert resolved == expected, (resolved, expected)
+
+compiled.init_accuracy_boost(accuracy_boost=boost)
+repeated = (helper.ell_dense(), helper.ell_coarse(), helper.fpt_fraction())
+assert repeated == expected, (repeated, expected)
+"""
+
+
+@pytest.mark.parametrize("boost,ell,fpt", [
+    (2.0, 0, 0.4),
+    (2.0, 84, 0.4),
+    (0.3, 192, 0.5),
+    (0.25, 192, 0.5),
+])
+def test_likelihood_boost_scales_configured_grids(compiled, alias_helper, boost, ell, fpt):
+    """Check resolved native counts after initializing and repeating a boost."""
+    environment = dict(os.environ)
+    u.serial_blas(environment)
+    environment["OMP_NUM_THREADS"] = "1"
+    result = run_worker(
+        args=[sys.executable, "-B", "-c", GRID_SAMPLING,
+              compiled.__file__, alias_helper._name, str(u.PROJECT_DIR / "data"),
+              str(boost), str(ell), str(fpt)],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_native_feedback_view_survives_new_boost(
