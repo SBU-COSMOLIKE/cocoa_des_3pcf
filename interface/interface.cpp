@@ -1,9 +1,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <string>
 #include <vector>
+#include <spdlog/spdlog.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <pybind11/numpy.h>
@@ -754,8 +756,17 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
     );
 
   module.def("init_IA",
-      &cosmolike_interface::init_IA_fastpt,
-      "Init IA related options",
+      [](const int ia_model, const int ia_redshift_evolution,
+         const int ia_code) {
+        if (0 != ia_code) {
+          spdlog::critical("des_3pcf supports only IA_code = 0 "
+                           "(C-FAST-PT); got {}", ia_code);
+          std::exit(1);
+        }
+        cosmolike_interface::init_IA_fastpt(
+            ia_model, ia_redshift_evolution, ia_code);
+      },
+      "Init IA options; des_3pcf supports IA_code = 0 (C-FAST-PT)",
       py::arg("ia_model").none(false).noconvert(),
       py::arg("ia_redshift_evolution").none(false).noconvert(),
       py::arg("ia_code").none(false).noconvert()

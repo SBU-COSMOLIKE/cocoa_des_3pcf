@@ -197,6 +197,9 @@ xi_ell:
 xi_theta_count: 32
 
 # intrinsic alignments
+# IA_code: 0 selects C-FAST-PT, the backend supported by des_3pcf
+IA_code: 0
+
 # power_mode: the power spectrum of the Map3 intrinsic-alignment terms: 0 = linear P
 # times D(z)^2, 1 = the z = 0 nonlinear P times D(z)^2, 2 = the nonlinear P(k, z)
 power_mode: 2

@@ -419,6 +419,7 @@ def test_feedback_table_changes_still_rebuild(
 ALIAS_SOURCE = r"""
 #include <stddef.h>
 #include "cosmolike/3pcf/threepcf.h"
+#include "cosmolike/cosmo3D.h"
 #include "cosmolike/redshift_spline.h"
 #include "cosmolike/structs.h"
 
@@ -461,6 +462,34 @@ double fpt_fraction(void)
 {
   return Ntable.FPT_internal_accuracy_boost;
 }
+
+int distance_buckets_match(const int n, const double first_chi)
+{
+  if (Ntable.chi_nz != n || Ntable.chi_nbucket != 2*n ||
+      cosmology.chi_bucket == NULL ||
+      cosmology.chi_bucket_min != first_chi) { return 0; }
+  for (int b=0; b<Ntable.chi_nbucket; b++) {
+    if (cosmology.chi_bucket[b] < 0 ||
+        cosmology.chi_bucket[b] > n-2) { return 0; }
+  }
+  return 1;
+}
+
+double inverse_distance(const double chi_mpc_h)
+{
+  return a_chi(chi_mpc_h/cosmology.coverH0);
+}
+
+void select_python_ia_backend(void)
+{
+  nuisance.IA_code = 1;
+  nuisance.random_ia = cosmolike_next_tag();
+  nuisance.random_galaxy_bias = cosmolike_next_tag();
+}
+
+int ia_backend(void) { return nuisance.IA_code; }
+uint64_t ia_stamp(void) { return nuisance.random_ia; }
+uint64_t bias_stamp(void) { return nuisance.random_galaxy_bias; }
 
 int resubmit_feedback_view(
   const int boost, // new dense-grid ratio; must differ from the installed one
@@ -632,7 +661,93 @@ def alias_helper(
     owner.source_bound.restype = ctypes.c_double
     owner.source_stamp.argtypes = []
     owner.source_stamp.restype = ctypes.c_uint64
+    owner.distance_buckets_match.argtypes = [ctypes.c_int, ctypes.c_double]
+    owner.distance_buckets_match.restype = ctypes.c_int
+    owner.inverse_distance.argtypes = [ctypes.c_double]
+    owner.inverse_distance.restype = ctypes.c_double
+    owner.select_python_ia_backend.argtypes = []
+    owner.ia_backend.restype = ctypes.c_int
+    owner.ia_stamp.restype = ctypes.c_uint64
+    owner.bias_stamp.restype = ctypes.c_uint64
     return owner
+
+
+def test_distance_replacement_rebuilds_inverse_index(compiled, alias_helper):
+    """A shorter bridge distance table must replace a_chi's old index."""
+    core = compiled.core
+    core.initial_setup()
+    old_z = np.linspace(0.0, 2.0, 200)
+    old_chi = 100.0 + 3000.0 * old_z / (1.0 + old_z)
+    core.set_distances(z=old_z, chi=old_chi)
+    assert alias_helper.distance_buckets_match(200, old_chi[0])
+
+    z = np.linspace(0.0, 2.0, 50)
+    chi = 3000.0 * z / (1.0 + z)
+    core.set_distances(z=z, chi=chi)
+    assert alias_helper.distance_buckets_match(50, chi[0])
+    for i in (1, 12, 25, 48):
+        assert alias_helper.inverse_distance(chi[i]) == pytest.approx(
+            1.0 / (1.0 + z[i]), rel=2e-14,
+        )
+
+
+def test_ia_backend_reset_refreshes_both_cache_tags(compiled, alias_helper):
+    """The bridge's Python-to-C FAST-PT switch invalidates IA and bias."""
+    core = compiled.core
+    core.initial_setup()
+    core.init_IA(ia_model=1, ia_redshift_evolution=3, ia_code=0)
+    alias_helper.select_python_ia_backend()
+    before_ia = alias_helper.ia_stamp()
+    before_bias = alias_helper.bias_stamp()
+    core.init_IA(ia_model=1, ia_redshift_evolution=3, ia_code=0)
+    assert alias_helper.ia_backend() == 0
+    assert alias_helper.ia_stamp() != before_ia
+    assert alias_helper.bias_stamp() != before_bias
+    after_ia = alias_helper.ia_stamp()
+    after_bias = alias_helper.bias_stamp()
+    core.init_IA(ia_model=1, ia_redshift_evolution=3, ia_code=0)
+    assert alias_helper.ia_stamp() == after_ia
+    assert alias_helper.bias_stamp() == after_bias
+
+
+@pytest.mark.parametrize("entry", ["likelihood", "project", "core"])
+@pytest.mark.parametrize("ia_code", [0, 1, -1])
+def test_ia_backend_selection(compiled, entry, ia_code):
+    """Follow the likelihood option to native code and test each direct binding.
+
+    The unsupported backend ends the process. Run each choice in a worker
+    so a refusal is observable without terminating the rest of the suite.
+    """
+    program = """
+import sys
+sys.path.insert(0, sys.argv[1])
+import cosmolike_des_3pcf_interface as ci
+entry, code = sys.argv[2], int(sys.argv[3])
+if entry == "likelihood":
+    from cobaya.likelihoods.des_3pcf.joint_shear import joint_shear
+    joint_shear(info={"path": sys.argv[4], "data_file": "des_y3_joint3_sim.dataset",
+                      "IA_code": code, "omp_threads": 1})
+else:
+    ci.initial_setup()
+    target = ci.init_IA if entry == "project" else ci.core.init_IA
+    target(ia_model=1, ia_redshift_evolution=3, ia_code=code)
+print("IA initialization completed")
+"""
+    result = run_worker(
+        args=[sys.executable, "-B", "-c", program,
+              str(Path(compiled.__file__).parent), entry, str(ia_code),
+              str(u.PROJECT_DIR / "data")],
+        capture_output=True, text=True, check=False, timeout=60,
+    )
+    output = result.stdout + result.stderr
+    if 0 == ia_code:
+        assert result.returncode == 0, output
+        assert "IA initialization completed" in output
+    else:
+        assert result.returncode == 1, output
+        assert "IA initialization completed" not in output
+        assert ("3pcf bridge" if entry == "core" else "des_3pcf") in output
+        assert "IA_code = 0" in output and "C-FAST-PT" in output
 
 
 def test_bridge_restores_source_bounds_after_convention_switch(compiled, alias_helper):

@@ -714,7 +714,7 @@ def install_alignment(
         values["ct"] = 0.0
     if changed is not None:
         values[changed] += 0.15
-    core.init_IA(ia_model=1, ia_redshift_evolution=3)
+    core.init_IA(ia_model=1, ia_redshift_evolution=3, ia_code=0)
     core.set_nuisance_ia(
         A1=np.array(object=[values["a1"], values["eta1"]]),
         A2=np.array(object=[values["a2"], values["eta2"]]),

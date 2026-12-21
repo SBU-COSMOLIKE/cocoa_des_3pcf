@@ -57,6 +57,7 @@ fitting formula.
 """
 
 import json
+import numbers
 import os
 from pathlib import Path
 import sys
@@ -129,6 +130,12 @@ def _resolve_omp_threads(configured, environment):
     if type(configured) is not int or configured < 1 or configured > 2**31 - 1:
         raise ValueError("omp_threads must be a positive integer.")
     return configured
+
+
+def _validate_ia_code(value):
+    """Reject YAML values that int() would silently truncate or coerce."""
+    if isinstance(value, bool) or not isinstance(value, numbers.Integral):
+        raise ValueError("IA_code must be an integer (0 = C-FAST-PT).")
 
 
 def _map3_model_inputs(inputs):
@@ -227,6 +234,8 @@ class _cosmolike_prototype_base(DataSetLikelihood):
       xi_theta_count   = angular nodes per bin of the xi bin average
       power_mode       = IA power-spectrum prescription selector of the
                          Map3 model (meanings in the yaml)
+      IA_code          = IA loop backend; 0 selects the supported C-FAST-PT
+                         implementation
       velocity_shear_nk, velocity_shear_nq, velocity_shear_nmu = node
                          counts of the one-loop velocity-shear spectra of
                          the xi rows (output wavenumbers, loop wavenumbers
@@ -463,11 +472,13 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # Intrinsic alignments: ia_model = 1 selects the TATT expansion
         # (tidal alignment and tidal torquing), ia_redshift_evolution = 3
         # the power-law A(z) = a * ((1 + z)/(1 + zpivot))^eta, and
-        # ia_code = 0 the C FAST-PT implementation.
+        # IA_code = 0 selects the C FAST-PT implementation. Reject types
+        # that int() would silently truncate before calling native code.
+        _validate_ia_code(self.IA_code)
         ci.init_IA(
             ia_model=1,
             ia_redshift_evolution=3,
-            ia_code=0,
+            ia_code=int(self.IA_code),
         )
         # Node counts of the velocity-shear loop spectra that
         # ci.velocity_shear_power_rows adds to the xi rows when DES_CT_1

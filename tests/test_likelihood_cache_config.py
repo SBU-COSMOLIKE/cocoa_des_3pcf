@@ -3,9 +3,11 @@
 import numpy as np
 import pytest
 
+from cobaya.likelihoods.des_3pcf.joint_shear import joint_shear
 from cobaya.likelihoods.des_3pcf._cosmolike_prototype_base import (
     _map3_model_inputs,
     _resolve_omp_threads,
+    _validate_ia_code,
 )
 
 
@@ -40,6 +42,19 @@ def test_openmp_count_resolves_before_native_call(configured, environment, expec
 def test_openmp_count_rejects_invalid_values(configured, environment):
     with pytest.raises(ValueError, match="positive integer"):
         _resolve_omp_threads(configured, environment)
+
+
+def test_ia_code_yaml_value_requires_an_integer():
+    _validate_ia_code(0)
+    _validate_ia_code(1)
+    for value in (0.5, 1.5, "0", True, None):
+        with pytest.raises(ValueError, match="IA_code must be an integer"):
+            _validate_ia_code(value)
+
+
+def test_joint_shear_yaml_selects_supported_ia_backend():
+    # Cobaya resolves the !defaults includes in joint_shear.yaml.
+    assert joint_shear.get_defaults()["IA_code"] == 0
 
 
 def test_map3_cache_refuses_changed_array_layout_and_malformed_baseline():
