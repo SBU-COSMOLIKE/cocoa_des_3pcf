@@ -133,9 +133,11 @@ def _resolve_omp_threads(configured, environment):
 
 
 def _validate_ia_code(value):
-    """Reject YAML values that int() would silently truncate or coerce."""
+    """Validate the YAML type and native C int range before initialization."""
     if isinstance(value, bool) or not isinstance(value, numbers.Integral):
         raise ValueError("IA_code must be an integer (0 = C-FAST-PT).")
+    if not -2**31 <= int(value) < 2**31:
+        raise ValueError("IA_code must fit in a signed 32-bit integer.")
 
 
 def _map3_model_inputs(inputs):
@@ -439,6 +441,7 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         self.omp_threads = _resolve_omp_threads(
             self.omp_threads, os.environ.get("OMP_NUM_THREADS"),
         )
+        _validate_ia_code(self.IA_code)
         ci.initial_setup()
         ci.set_omp_threads(n=self.omp_threads)
         ci.init_fpt_internal_boost(internal_boost=self.fpt_internal_boost)
@@ -472,9 +475,8 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # Intrinsic alignments: ia_model = 1 selects the TATT expansion
         # (tidal alignment and tidal torquing), ia_redshift_evolution = 3
         # the power-law A(z) = a * ((1 + z)/(1 + zpivot))^eta, and
-        # IA_code = 0 selects the C FAST-PT implementation. Reject types
-        # that int() would silently truncate before calling native code.
-        _validate_ia_code(self.IA_code)
+        # IA_code = 0 selects the C FAST-PT implementation. The native
+        # initializer rejects unsupported integer backend choices.
         ci.init_IA(
             ia_model=1,
             ia_redshift_evolution=3,

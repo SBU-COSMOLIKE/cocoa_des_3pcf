@@ -711,7 +711,7 @@ def test_ia_backend_reset_refreshes_both_cache_tags(compiled, alias_helper):
 
 
 @pytest.mark.parametrize("entry", ["likelihood", "project", "core"])
-@pytest.mark.parametrize("ia_code", [0, 1, -1])
+@pytest.mark.parametrize("ia_code", [0, 1, -1, -2**31, 2**31 - 1])
 def test_ia_backend_selection(compiled, entry, ia_code):
     """Follow the likelihood option to native code and test each direct binding.
 

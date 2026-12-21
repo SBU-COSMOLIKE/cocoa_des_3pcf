@@ -44,12 +44,24 @@ def test_openmp_count_rejects_invalid_values(configured, environment):
         _resolve_omp_threads(configured, environment)
 
 
-def test_ia_code_yaml_value_requires_an_integer():
-    _validate_ia_code(0)
-    _validate_ia_code(1)
-    for value in (0.5, 1.5, "0", True, None):
-        with pytest.raises(ValueError, match="IA_code must be an integer"):
-            _validate_ia_code(value)
+@pytest.mark.parametrize("value", [0, 1, -1, -2**31, 2**31 - 1, np.int64(0)])
+def test_ia_code_yaml_value_requires_an_integer(value):
+    _validate_ia_code(value)
+
+
+@pytest.mark.parametrize("value", [0.5, 1.5, "0", True, None, -2**31 - 1, 2**31, 2**32])
+def test_ia_code_yaml_value_is_validated_before_native_setup(compiled, value):
+    """An invalid option must leave the previous model's grids intact."""
+    compiled.initial_setup()
+    try:
+        sampling = compiled.core.variance_sampling()
+        sampling["gaussian_radius_nodes"] += 1
+        compiled.core.set_variance_sampling(**sampling)
+        with pytest.raises(ValueError, match="IA_code must"):
+            joint_shear(info={"IA_code": value, "omp_threads": 1})
+        assert compiled.core.variance_sampling() == sampling
+    finally:
+        compiled.initial_setup()
 
 
 def test_joint_shear_yaml_selects_supported_ia_backend():
