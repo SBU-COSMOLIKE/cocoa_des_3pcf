@@ -12,6 +12,8 @@
 #include <gsl/gsl_integration.h>
 #include <gsl/gsl_spline.h>
 #include "cosmolike/generic_interface.hpp"
+#include "cosmolike/pt_cfastpt_wrapper.hpp"
+#include "cosmolike/cosmo3D_wrapper.hpp"
 #include "cosmolike/cosmo2D.h"
 #include "cosmolike/cosmo2D_wrapper.hpp"
 namespace py = pybind11;
@@ -630,6 +632,12 @@ static py::array_t<double> velocity_shear_power_rows(
 // three-point kernels. Both probes use this project's native state.
 PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
 {
+  cosmolike_interface::bind_pt_cfastpt(module);
+  module.def("growfac", &cosmolike_interface::growfac_cpp,
+      "Linear growth factor D(a), normalized to D(1) = 1.", py::arg("a"));
+  module.def("p_lin", &cosmolike_interface::p_lin_cpp,
+      "Linear power in (c/H0)^3 at k in H0/c.", py::arg("k"), py::arg("a"));
+
   module.doc() =
       "Physical shear bispectra, transforms and aperture covariance.";
   cosmolike_interface::bind_threepcf(module);

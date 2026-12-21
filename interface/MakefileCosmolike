@@ -95,6 +95,7 @@ OBJECTS += $(BUILD)/cosmo2D_interface.o
 OBJECTS += $(BUILD)/pt_cfastpt_interface.o
 OBJECTS += $(BUILD)/bias_interface.o
 OBJECTS += $(BUILD)/bias_wrapper.o
+OBJECTS += $(BUILD)/pt_cfastpt_wrapper.o
 OBJECTS += $(BUILD)/IA_interface.o
 OBJECTS += $(BUILD)/halo_ia_wrapper.o
 OBJECTS += $(BUILD)/baryons_interface.o
@@ -180,6 +181,9 @@ $(BUILD)/bias_interface.o: $(CORE)/cosmolike/bias_interface.cpp | $(BUILD)
 	$(compile_cpp)
 
 $(BUILD)/bias_wrapper.o: $(CORE)/cosmolike/bias_wrapper.cpp | $(BUILD)
+	$(compile_cpp)
+
+$(BUILD)/pt_cfastpt_wrapper.o: $(CORE)/cosmolike/pt_cfastpt_wrapper.cpp | $(BUILD)
 	$(compile_cpp)
 
 $(BUILD)/IA_interface.o: $(CORE)/cosmolike/IA_interface.cpp | $(BUILD)
