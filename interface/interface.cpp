@@ -236,9 +236,9 @@ static void velocity_shear_loop_spectra(void)
 
   // radial nodes: the table range of the linear power, extended
   const double table_min = std::pow(10.0,
-    cosmology.lnPL[0][cosmology.lnPL_nz]);
+    cosmology.lnPL[0][Ntable.lnPL_nz]);
   const double table_max = std::pow(10.0,
-    cosmology.lnPL[cosmology.lnPL_nk - 1][cosmology.lnPL_nz]);
+    cosmology.lnPL[Ntable.lnPL_nk - 1][Ntable.lnPL_nz]);
   const double lnq_min = std::log(table_min*coverH0/VELOCITY_SHEAR_EXTEND);
   const double lnq_max = std::log(table_max*coverH0*VELOCITY_SHEAR_EXTEND);
   const double dlnq = (lnq_max - lnq_min)/(nq - 1);
