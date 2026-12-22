@@ -1393,8 +1393,10 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # turn them into the binned xi_+ (E + B) and xi_- (E - B) rows,
         # with the (1 + m_i)(1 + m_j) calibration applied per row. A
         # nonzero velocity-shear amplitude adds its one-loop terms to the
-        # E-mode spectra, at the same multipoles and line-of-sight nodes;
-        # it has no B mode. With ct = 0 the native call is skipped and
+        # E-mode spectra, at the same multipoles and, as in the shipped
+        # DES Y3 setup (zero_at_measured_edges, zmax = 3.1,
+        # DES_DZ_S* <= 0.1), the same line-of-sight nodes; it has no
+        # B mode. With ct = 0 the native call is skipped and
         # the spectra are the TATT ones, unchanged.
         # ------------------------------------------------------------------
         even, odd = ci.shear_power_rows(

@@ -379,15 +379,21 @@ static py::dict velocity_shear_spectra(void)
 // ---------------------------------------------------------------------------
 // E-mode shear power added by the velocity-shear operator, for the
 // requested source-bin pairs: the Limber integral of the increment written
-// at the top of this block, on the quadrature of the core's shear spectra
-// (C_ss_tomo_limber_nointerp_ells): the same Gauss-Legendre nodes in the
-// scale factor between the far edge of the shifted source sample and
-// z = max(first table redshift, 1e-6), the same kernels W_kappa and
-// W_source, the same amplitudes IA_A1_Z1, IA_A2_Z1 and IA_BTA_Z1, the
+// at the top of this block. It follows the core's shear spectra
+// (C_ss_tomo_limber_nointerp_ells): Gauss-Legendre nodes in the scale
+// factor between the far edge of the shifted source sample and
+// z = min(max(first table redshift, 1e-6), 0.01), the same kernels W_kappa
+// and W_source, the same amplitudes IA_A1_Z1, IA_A2_Z1 and IA_BTA_Z1, the
 // Limber wavenumber k = (ell + 1/2)/chi and the curved-sky factor
 // ell (ell-1) (ell+1) (ell+2)/(ell + 1/2)^4. The likelihood adds the result
 // to the E-mode rows of shear_power_rows before the xi transform. The
 // B-mode rows receive nothing.
+//
+// The nodes and weights equal those of the core when the last n(z) sample
+// of every source bin is zero, as in the shipped DES Y3 setup
+// (zero_at_measured_edges, zmax = 3.1, DES_DZ_S* <= 0.1). For a nonzero
+// last sample the core adapts its rule to the edge of n(z) (shear_nodes,
+// cosmo2D.c); this function does not.
 //
 // Call it after the cosmology, the source sample and set_nuisance_ia are
 // in place, as shear_power_rows is.
@@ -470,8 +476,8 @@ static py::array_t<double> velocity_shear_power_rows(
   velocity_shear_loop_spectra();
 
   // ---------------------------------------------------------------------
-  // Quadrature nodes of the core's shear spectra: the order of the
-  // integration_accuracy ladder times integration_accuracy_ss.
+  // Quadrature nodes: the first order that the core's shear spectra try,
+  // the integration_accuracy ladder times integration_accuracy_ss.
   // ---------------------------------------------------------------------
   const int hdi = std::abs(Ntable.high_def_integration);
   const int szint = (0 == hdi) ? 96 :
@@ -692,7 +698,11 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
         spdlog::debug("{}: {}", "init_accuracy_boost",
                   cosmolike_interface::errends);
       },
-      "Init accuracy and sampling Boost (may slow down Cosmolike a lot)",
+      "accuracy_boost scales the tables; integration_accuracy selects the "
+      "quadrature level; integration_accuracy_<probe> multiplies the nodes "
+      "of one probe. internal_accuracyboost replaces, for this call only, "
+      "the stored C FAST-PT ratio of convolution grid to output grid. "
+      "Larger values are slower",
       (py::arg("accuracy_boost") = 1.0).none(false),
       (py::arg("integration_accuracy") = 0).none(false),
       (py::arg("integration_accuracy_ss") = 1.0).none(false),
@@ -729,7 +739,8 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
   module.def("init_include_halo_IA",
       &cosmolike_interface::init_include_halo_IA,
       "Cosmic shear and ggl: 0 = the init_IA model (default), 1 = "
-      "halo-model IA (Fortuna et al. 2021; NLA, Limber gs, no HOD)",
+      "halo-model IA (Fortuna et al. 2021; NLA, Limber gs, no HOD; "
+      "needs set_nuisance_ia_halo)",
       (py::arg("include_halo_IA") = 0).none(false)
     );
 
@@ -832,7 +843,9 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
         const auto power = cosmology_column(io_power, "lnP");
         set_non_linear_power_spectrum(logk, redshift, power);
       },
-      "Set ln P_nonlinear on the current log10(k), z grid in Fortran order",
+      "Set ln P_nonlinear, P in (Mpc/h)^3, on grids of log10 k (k in h/Mpc) "
+      "and z. lnP is flat with z varying fastest: "
+      "lnP[i*nz + j] = ln P(k_i, z_j)",
       py::arg("log10k").none(false),
       py::arg("z").none(false),
       py::arg("lnP").none(false)
@@ -878,9 +891,10 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
         set_distances(z_distance, distance);
         spdlog::debug("\x1b[90m{}\x1b[0m: Ends", "set_cosmology");
       },
-      "Set Cosmological Parameters, Distance, Matter Power Spectrum, Growth "
-      "Factor, and the massive-neutrino density and linear P_cb of the halo "
-      "model",
+      "Set the cosmology. H0 in km/s/Mpc; log10k_2D = log10 of k in h/Mpc; "
+      "lnP = ln of P in (Mpc/h)^3, with z as the fastest index; "
+      "G = D(z) (1 + z); chi in Mpc/h; omegan2 = Omega_nu h^2; "
+      "lnP_linear_cb = the linear power of cold dark matter + baryons",
        py::arg("omegam").none(false),
        py::arg("H0").none(false),
        py::arg("log10k_2D").none(false),
@@ -954,7 +968,8 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
       py::overload_cast<arma::Col<double>>(
         &cosmolike_interface::C_ss_tomo_limber_cpp),
       "Compute shear-shear (fourier - limber) data vector at all tomographic"
-      " bins and many ell (vectorized)",
+      " bins and many ell (vectorized). Returns (EE, BB); only the pairs "
+      "ni <= nj are filled, the others are 0",
       py::arg("l").none(false),
       py::return_value_policy::move
     );

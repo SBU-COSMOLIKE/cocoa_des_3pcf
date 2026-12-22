@@ -170,7 +170,9 @@ tidal-alignment coefficient: $`C_t = \texttt{DES\_CT\_1}\times C_1`$.
   function ([interface.cpp](../interface/interface.cpp)) builds the four
   one-loop spectra from the core's linear power and projects them on the
   line-of-sight nodes, kernels and amplitudes of the core's own shear
-  integral. The spectra are kept until the core's cosmology tables
+  integral. The nodes match the core's when the last n(z) sample of
+  every source bin is zero, as in the shipped DES Y3 setup
+  (`zero_at_measured_edges`, `zmax = 3.1`, `DES_DZ_S*` at most 0.1). The spectra are kept until the core's cosmology tables
   change, so a point that changes nuisance parameters only reuses them
   (with `external_baryon_response: true` the installed nonlinear table
   changes at every point, and so they are rebuilt at every point). With

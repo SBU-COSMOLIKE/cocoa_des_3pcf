@@ -180,6 +180,15 @@ calculation:
   it; repeated angular-bin geometry does not require a separate Bessel
   calculation for every source pair.
 
+The $`\xi_\pm`$ rows integrate their spectra on 2,048 logarithmic
+multipoles between $`\ell = 1`$ and $`\ell = 30{,}000`$ and average each
+separation bin over 64 annulus-area-weighted nodes, as
+[des_3pcf_covariance.py](des_3pcf_covariance.py) records. Against a grid
+of 4,096 multipoles and 128 nodes, the largest relative differences sit
+in the outermost $`\xi_-`$ bins: 0.02547% on the diagonal of the total
+matrix, 0.02550% on the Gaussian diagonal and 0.00445% in the stored
+model mean across the ten source-bin pairs.
+
 Check each returned family, their sum, its covariance modes and the
 final marginalized errors under refinement. A positive matrix alone
 does not establish accuracy, and a small negative eigenvalue is a
