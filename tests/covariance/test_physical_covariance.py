@@ -421,6 +421,67 @@ def test_halo_variance_against_independent_rule(
     )
 
 
+@pytest.mark.parametrize("small_k", [False, True])
+def test_halo_abundance_from_independent_variance_slope(
+    compiled,  # imported DES 3PCF extension exposing the native calculations
+    covariance_model,  # prepared physical model used to compute the covariance
+    small_k,  # isolate the small-argument top-hat Taylor branch
+):
+    """Differentiate returned variance to check the local mass-function slope.
+
+    halo_tables returns dn/dM, so convert the independent five-point slope
+    with the Sheth-Tormen multiplicity and rho_m/M^2. The small-k case keeps
+    every shifted mass inside the top-hat Taylor branch.
+    """
+    inputs = u.covariance_arguments()
+    step = 1.0e-3
+    if small_k:
+        inputs["k"], inputs["dk"] = u.logarithmic_rule(
+            lower=1.0e-4,
+            upper=1.4e-2,
+            count=64,
+        )
+        inputs["mass"] = np.asarray([1.0e11], dtype=np.float64)
+        inputs["dmass"] = np.asarray([1.0], dtype=np.float64)
+        # A small collapse threshold keeps the abundance measurable when
+        # the restricted k range makes the variance very small.
+        inputs["delta_c"] = 2.5e-3
+        step = 2.0e-2
+        largest_mass = inputs["mass"][0] * np.exp(2.0 * step)
+        radius = np.cbrt(3.0 * largest_mass / (4.0 * np.pi * MATTER_DENSITY))
+        assert np.max(inputs["k"]) * radius < 0.01
+    redshift = np.asarray([0.0, 0.7])
+    profile_wave = np.asarray([0.0])
+    baseline = compiled.production.halo_tables(
+        model=covariance_model,
+        inputs=inputs,
+        z=redshift,
+        k_profile=profile_wave,
+    )
+    sigma2, abundance = baseline[:2]
+    assert np.all(abundance > 0.0)
+
+    # The usual five-point denominator is 12 h. The extra factor two
+    # converts d ln(sigma^2) to d ln(sigma).
+    log_variance = {}
+    for shift in (-2, -1, 1, 2):
+        changed = dict(inputs)
+        changed["mass"] = inputs["mass"] * np.exp(shift * step)
+        log_variance[shift] = np.log(compiled.production.halo_tables(
+            model=covariance_model,
+            inputs=changed,
+            z=redshift,
+            k_profile=profile_wave,
+        )[0])
+    slope = (log_variance[-2] - 8.0 * log_variance[-1]
+             + 8.0 * log_variance[1] - log_variance[2]) / (24.0 * step)
+    apeak = inputs["st_a"] * inputs["delta_c"]**2 / sigma2
+    multiplicity = inputs["st_norm"] * np.sqrt(2.0 * apeak / np.pi)
+    multiplicity *= (1.0 + apeak**(-inputs["st_p"])) * np.exp(-0.5 * apeak)
+    expected = -MATTER_DENSITY / inputs["mass"][None, :]**2 * slope * multiplicity
+    np.testing.assert_allclose(abundance, expected, rtol=1.0e-7, atol=0.0)
+
+
 def test_joint_terms_noise_rules_and_area(
     compiled,  # imported DES 3PCF extension exposing the native calculations
     covariance_model,  # prepared physical model used to compute the covariance
