@@ -467,11 +467,11 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             zmid_convention=1,
         )
         ci.init_source_sample_size(Ntomo=self.source_ntomo)
-        # Cosmolike sizes its tomographic bin-pair tables assuming at least
-        # one lens bin exists. This likelihood evaluates no lens observable,
-        # so set_source_related later fills the mandatory slot with the
-        # first source n(z); the shear statistics never read it.
+        # Retain the existing one-bin lens layout. Shear never reads it.
         ci.init_lens_sample_size(Ntomo=1)
+        # Bin pairs depend on the counts, independent of the photo-z shifts.
+        # Recounting at each prediction would invalidate all sampled tables.
+        ci.init_ntomo_powerspectra()
         # Intrinsic alignments: ia_model = 1 selects the TATT expansion
         # (tidal alignment and tidal torquing), ia_redshift_evolution = 3
         # the power-law A(z) = a * ((1 + z)/(1 + zpivot))^eta, and
@@ -1135,14 +1135,12 @@ class _cosmolike_prototype_base(DataSetLikelihood):
 
         # ------------------------------------------------------------------
         # Native samples. The table is one column of redshifts followed by
-        # one n(z) column per bin. The one-bin lens sample only fills the
-        # mandatory slot of cosmolike's pair bookkeeping (see initialize);
-        # its first two columns are z and the first source curve.
+        # one n(z) column per bin. Reuse the first source curve for the
+        # unused lens bin declared in initialize.
         # ------------------------------------------------------------------
         source_table = np.column_stack((self.source_z, self.sources.T))
         ci.set_source_sample(nofz=source_table)
         ci.set_lens_sample(nofz=source_table[:, :2].copy())
-        ci.init_ntomo_powerspectra()
 
         # These sources already contain the shift, and the multiplicative
         # calibration (1 + m_i) is applied in Python after projection, once
