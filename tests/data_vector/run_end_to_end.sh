@@ -272,6 +272,8 @@ fi
 mkdir -p "${RUN_DIR:?}/logs" || { error 'cannot create logs/'; return 1; }
 PROGRESS="${RUN_DIR:?}/progress.txt"
 SUMMARY="${RUN_DIR:?}/summary.txt"
+source "${CORE_DIR:?}/shared_test_units/run_options.sh" --with-regression || return 1
+
 if [ ! -f "${SUMMARY:?}" ]; then
   printf 'step\tstatus\tseconds\n' > "${SUMMARY:?}" \
     || { error 'cannot create summary.txt'; return 1; }
