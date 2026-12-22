@@ -488,7 +488,7 @@ static py::array_t<double> velocity_shear_power_rows(
   }
   const double amin = 1.0/(zmax_source_photoz() + 1.0);
   const double amax = 1.0/(1.0 +
-    fmax(redshift.shear_zdist_zall[RANGE_MIN], 1.0e-6));
+    fmin(fmax(redshift.shear_zdist_zall[RANGE_MIN], 1.0e-6), 0.01));
   if (!std::isfinite(amin) || !std::isfinite(amax) || !(amin < amax)) {
     throw py::value_error("velocity_shear_power_rows: invalid source "
       "integration interval.");
