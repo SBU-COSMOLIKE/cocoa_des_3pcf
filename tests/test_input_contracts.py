@@ -180,6 +180,27 @@ def test_notebook_route_converts_int64(compiled):
     )
 
 
+def test_reconstructed_dtype_and_integer_notebook_multipoles(compiled):
+    """Serialization changes dtype identity without changing its meaning."""
+    import pickle
+
+    inputs = {}
+    exec(INPUTS, inputs)
+    args = dict(
+        dell=inputs["dell"], theta=inputs["theta"], theta_weight=inputs["weight"],
+        spectra_e=inputs["spectra_e"], spectra_b=inputs["spectra_b"],
+        sign=np.array([1, -1], dtype=np.int32),
+    )
+    ell = np.arange(2., 66.)
+    restored = pickle.loads(pickle.dumps(ell))
+    for route in (compiled.production, compiled.notebook):
+        expected = route.xi_from_power(ell=ell, **args)
+        np.testing.assert_array_equal(route.xi_from_power(ell=restored, **args), expected)
+    np.testing.assert_array_equal(
+        compiled.notebook.xi_from_power(ell=ell.astype(int), **args), expected,
+    )
+
+
 CHILD = """
 import shared_test_units.worker_process
 import numpy as np
@@ -262,15 +283,19 @@ def test_covariance_inputs_rejects_complex_before_grid_preparation(compiled):
         )
 
 
-def test_joint_data_rejects_mask_before_state_reset(compiled):
-    """A masked data vector fails before init_joint_data mutates its state."""
-    data = np.ma.array([1.0], mask=[True])
+def test_masked_joint_data_leaves_no_dataset(compiled):
+    """A masked data vector clears the previous dataset before refusal."""
+    valid = dict(
+        data=np.ones(1), covariance=np.eye(1),
+        indices=np.array([0], dtype=np.int32),
+        compression=np.empty((0, 0)),
+    )
+    compiled.init_joint_data(**valid)
+    masked = dict(valid, data=np.ma.array([1.0], mask=[True]))
     with pytest.raises(ValueError, match="MaskedArray"):
-        compiled.init_joint_data(
-            data=data, covariance=np.eye(1),
-            indices=np.array([0], dtype=np.int32),
-            compression=np.empty((0, 0)),
-        )
+        compiled.init_joint_data(**masked)
+    with pytest.raises(ValueError, match="Initialize joint data"):
+        compiled.compute_joint_chi2(prediction=np.ones(1))
 
 
 def test_transform_rejects_mask_and_non_real_notebook_dtype(compiled):
