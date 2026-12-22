@@ -187,7 +187,7 @@ def configuration(neutrino_model="massless"):
             "ell": {
                 "lower": 1.0,
                 "upper": 30000.0,
-                "count": 64,
+                "count": 2048,
                 "logarithmic": True,
             },
             "window_ell": {
@@ -231,7 +231,7 @@ def configuration(neutrino_model="massless"):
 
         # Separation nodes per xi bin, weighted by the area of the annulus
         # ("uniform_area"), as the likelihood weights its xi bins.
-        "theta_count": 16,
+        "theta_count": 64,
         "pair_weight": "uniform_area",
     }
 

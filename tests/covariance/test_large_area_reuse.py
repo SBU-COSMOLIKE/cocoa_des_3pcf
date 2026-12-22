@@ -116,3 +116,42 @@ def test_large_area_quadratic_offsets_are_irrelevant(
     # Bit-for-bit comparison through the integer view, as in the test above.
     for value, reference in zip(actual, expected):
         np.testing.assert_array_equal(value.view(np.uint64), reference.view(np.uint64))
+
+
+def test_xi_only_skips_unused_triangle_extent_and_reuses_shapes(
+    compiled,  # native covariance calculation with selectable OpenMP threads
+    model,  # physical model shared by the compared calculations
+):
+    """A large-area xi request ignores phi even above the triangle limit.
+
+    Duplicate xi shapes use different source pairs. The small phi rule is
+    an independent reference for the large unused rule. Exact output across
+    one and four threads also checks that each shared kernel is complete
+    before other rows copy it.
+    """
+    inputs = u.covariance_arguments()
+    for name in ("row_kind", "row_fields", "theta", "theta_weight"):
+        rows = np.ascontiguousarray(inputs[name][1:3])
+        inputs[name] = np.ascontiguousarray(np.concatenate((rows, rows)))
+    inputs["row_fields"][2:, :2] = [[2, 2], [3, 3]]
+    inputs["ell"], inputs["dell"] = u.logarithmic_rule(
+        lower=10.0,
+        upper=8000.0,
+        count=1536,
+    )
+    try:
+        compiled.set_omp_threads(nthreads=1)
+        expected = compiled.production.physical_covariance(model=model, inputs=inputs)
+        nphi = 1024
+        assert inputs["ell"].size**2 * nphi > np.iinfo(np.int32).max
+        inputs["phi"] = (np.arange(nphi) + 0.5) * (2.0 * np.pi / nphi)
+        inputs["dphi"] = np.full(shape=nphi, fill_value=2.0 * np.pi / nphi)
+        for nthreads in (1, 4):
+            compiled.set_omp_threads(nthreads=nthreads)
+            actual = compiled.production.physical_covariance(model=model, inputs=inputs)
+            for value, reference in zip(actual, expected):
+                np.testing.assert_array_equal(
+                    value.view(np.uint64), reference.view(np.uint64)
+                )
+    finally:
+        compiled.set_omp_threads(nthreads=1)
