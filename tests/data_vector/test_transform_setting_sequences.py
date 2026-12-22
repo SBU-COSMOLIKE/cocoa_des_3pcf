@@ -2,7 +2,7 @@
 
 A notebook repeatedly changes grids and samples without restarting its C
 extension. Agreement with a newly constructed object in that same process
-alone would miss a shared stale table. Each reference below therefore comes
+alone would miss a shared out-of-date table. Each reference below therefore comes
 from a separate interpreter that performs only the requested calculation.
 Every compared numerical element must agree bit for bit.
 

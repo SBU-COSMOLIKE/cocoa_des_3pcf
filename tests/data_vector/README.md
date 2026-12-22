@@ -203,7 +203,7 @@ explains which controls must be refined independently.
 | `test_bihalofit_python.py` | The Python BiHalofit equation against the C code on saved copies of every input, plus quadrature, special-function tails, the explicit background input, block-table layout and cache ownership. |
 | `test_bihalofit_python.py` | Very squeezed triangles with a nonzero gap: an 80-digit reconstruction of F2 from each route's own power values bounds the rounding the tree terms amplify. |
 | `test_bihalofit_joint.py` | A supplied bispectrum B in a small fixed joint two- and three-point covariance metric: on a finer B table the $`\Delta\chi^2`$ against the archived full vector must fall, and stay below $`5\times10^{-5}`$, while the two-point rows stay bit for bit unchanged. |
-| [test_joint_accuracy.py](test_joint_accuracy.py) | Cheap checks of joint point coordinates, isolated controls, the retained-basis metric and its shear–Map3 cross term, MPI row order, all three accuracy gates and stale-scan refusal. |
+| [test_joint_accuracy.py](test_joint_accuracy.py) | Cheap checks of joint point coordinates, isolated controls, the retained-basis metric and its shear–Map3 cross term, MPI row order, all three accuracy gates and the refusal of out-of-date scans. |
 | [check_accuracy.py](check_accuracy.py) | The slower numbered-example check: fixed joint draws, isolated native refinements, a combined reference and 75-point scoring. Run it through [run_end_to_end.sh](run_end_to_end.sh). |
 | `test_piecewise_physics.py` | Power interpolation at the joins of the redshift grid pieces, on an analytic spectrum, with the Python and native piecewise growth preparation compared. |
 | [test_emul2.py](test_emul2.py) | The pytest entry point of the [matter-spectrum emulator accuracy test](#matter-spectrum-emulator-accuracy-test), plus its joint-metric checks on a toy covariance. |
@@ -449,7 +449,7 @@ predictions; its creation is not an accuracy pass. The example, data files,
 native extension and sources, BiHalofit theory, metric harness, test code
 and Fisher proposal contribute to the input fingerprint. The saved scan
 also carries that fingerprint and the exact point-file hash; `nmodels`
-refuses stale scan predictions before appending its held rows. Each
+refuses out-of-date scan predictions before appending its held rows. Each
 executed stage refuses a changed fingerprint; the launcher also refuses
 a different case selection on resume. There are
 no committed scan outcomes to quote here.

@@ -10,7 +10,7 @@ function docstring defines it) and requires bitwise restoration.
 
 Passing means the rules agree with the references at rounding level
 (atol 3e-15 to 2e-11, growing with the node count) and the native
-transform never reuses stale quadrature weights. A second check edits the
+transform never reuses out-of-date quadrature weights. A second check edits the
 borrowed xi quadratures in place and compares with a fresh native process.
 
 To run (from the Cocoa/ folder, cocoa environment active, start_cocoa.sh

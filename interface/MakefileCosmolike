@@ -61,7 +61,7 @@ COMMON += -fsignaling-nans
 endif
 
 # Match LSST Y1: omit covariance generators and their Python bindings.
-# Separate object directories prevent stale defines when switching modes.
+# Separate object directories avoid reusing objects built for the other mode.
 ifdef IGNORE_COSMOLIKE_DES_3PCF_COVARIANCE
 CXXFLAGS += -DCOSMOLIKE_NO_COVARIANCE
 BUILD := $(BUILD)/no_covariance

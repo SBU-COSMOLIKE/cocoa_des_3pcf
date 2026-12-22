@@ -88,7 +88,7 @@ def changed_case(
 
 
 def sequence_cases(family):
-    """Build transitions that expose stale prepared arrays or cached results.
+    """Build transitions that expose out-of-date prepared arrays or cached results.
 
     Each family starts at one baseline, changes one part of the input, and
     returns to the baseline. Rebuilding after release checks the lifetime of
