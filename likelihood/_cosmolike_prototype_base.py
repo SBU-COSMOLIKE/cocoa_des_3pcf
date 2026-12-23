@@ -105,6 +105,13 @@ survey = "DES"
 # Refinement of z_interp_2D that gives the 1D grid z_interp_1D (initialize).
 Z_1D_REFINE = 8
 
+_UNSUPPORTED_COBAYA_FEEDBACK_STAGES = (
+    "feedback_z_boost",
+    "feedback_k_boost",
+    "feedback_u_boost",
+    "feedback_v_boost",
+)
+
 
 def _resolve_omp_threads(configured, environment):
     """Resolve one process-wide OpenMP count before calling the C interface.
@@ -442,6 +449,21 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             self.omp_threads, os.environ.get("OMP_NUM_THREADS"),
         )
         _validate_ia_code(self.IA_code)
+        # self.accuracy = the resolved three-point accuracy preset; the
+        # ci.accuracy_* helpers below turn it into node counts and
+        # quadrature settings for each numerical stage.
+        self.accuracy = ci.init_3pcf_accuracy(value=self.threepcf_accuracy)
+        unsupported = [
+            key for key in _UNSUPPORTED_COBAYA_FEEDBACK_STAGES
+            if 1.0 != self.accuracy[key]
+        ]
+        if unsupported:
+            raise ValueError(
+                f"Cobaya does not support non-unity {', '.join(unsupported)}. "
+                "Refine the coarse BACCO grid with "
+                "theory.bacco_bispectrum.response_settings (nz, nk, nu, nv). "
+                "feedback_table_boost and accuracy_boost still refine the dense C reader.",
+            )
         ci.initial_setup()
         ci.set_omp_threads(n=self.omp_threads)
         ci.init_fpt_internal_boost(internal_boost=self.fpt_internal_boost)
@@ -504,10 +526,6 @@ class _cosmolike_prototype_base(DataSetLikelihood):
             mock_count=ini.int("mock_count", 0),
             parameter_count=ini.int("parameter_count", 0),
         )
-        # self.accuracy = the resolved three-point accuracy preset; the
-        # ci.accuracy_* helpers below turn it into node counts and
-        # quadrature settings for each numerical stage.
-        self.accuracy = ci.init_3pcf_accuracy(value=self.threepcf_accuracy)
 
         # ------------------------------------------------------------------
         # Interpolation grids. z_interp_2D and log10k_interp_2D are the

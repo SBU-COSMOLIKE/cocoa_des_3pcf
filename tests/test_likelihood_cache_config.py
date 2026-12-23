@@ -64,6 +64,72 @@ def test_ia_code_yaml_value_is_validated_before_native_setup(compiled, value):
         compiled.initial_setup()
 
 
+@pytest.mark.parametrize("external_baryon_response", [False, True])
+@pytest.mark.parametrize("keys", [
+    ("feedback_z_boost",),
+    ("feedback_k_boost",),
+    ("feedback_u_boost",),
+    ("feedback_v_boost",),
+    ("feedback_z_boost", "feedback_k_boost", "feedback_u_boost", "feedback_v_boost"),
+])
+def test_coarse_feedback_boosts_rejected_before_native_setup(
+    compiled, keys, external_baryon_response,
+):
+    compiled.initial_setup()
+    try:
+        sampling = compiled.core.variance_sampling()
+        sampling["gaussian_radius_nodes"] += 1
+        compiled.core.set_variance_sampling(**sampling)
+        compiled.init_joint_data(
+            data=np.array([1.0, 2.0]),
+            covariance=np.eye(2),
+            indices=np.array([0, 1], dtype=np.int32),
+            compression=np.empty((0, 0)),
+            mock_count=0,
+            parameter_count=0,
+        )
+        prediction = np.array([3.0, 4.0])
+        chi2 = compiled.compute_joint_chi2(prediction=prediction)
+        with pytest.raises(
+            ValueError,
+            match=r"theory\.bacco_bispectrum\.response_settings",
+        ) as error:
+            joint_shear(info={
+                "threepcf_accuracy": {key: 2.0 for key in keys},
+                "external_baryon_response": external_baryon_response,
+                "omp_threads": 1,
+            })
+        for key in keys:
+            assert key in str(error.value)
+        assert compiled.core.variance_sampling() == sampling
+        assert compiled.compute_joint_chi2(prediction=prediction) == chi2
+    finally:
+        compiled.initial_setup()
+
+
+@pytest.mark.parametrize("controls", [
+    {},
+    {"feedback_table_boost": 2.0},
+    {"accuracy_boost": 1.1},
+    {"feedback_table_boost": 2.0, "accuracy_boost": 1.1},
+])
+def test_cobaya_accepts_full_accuracy_dictionary(compiled, controls):
+    accuracy = compiled.init_3pcf_accuracy(value=controls)
+    assert len(accuracy) == 31
+    try:
+        likelihood = joint_shear(info={
+            "threepcf_accuracy": accuracy,
+            "external_baryon_response": True,
+            "omp_threads": 1,
+        })
+        try:
+            assert likelihood.accuracy == accuracy
+        finally:
+            likelihood.close()
+    finally:
+        compiled.initial_setup()
+
+
 def test_joint_shear_yaml_selects_supported_ia_backend():
     # Cobaya resolves the !defaults includes in joint_shear.yaml.
     assert joint_shear.get_defaults()["IA_code"] == 0
