@@ -2593,3 +2593,84 @@ def test_squeezed_all_shape_components(
         rtol=2.0e-12,
         atol=2.0e-15,
     )
+
+
+def test_tatt_aperture_is_invariant_when_two_legs_move_with_radii(compiled):
+    """Move the first two radii with their bins on a square angular grid."""
+    inputs = u.physical_inputs()
+    sources = inputs["sources"]
+    inputs["sources"] = np.vstack((sources, 0.3 * sources[0] + sources[1]))
+    model = reference_physics_model(factory=compiled.PhysicsModel, **inputs)
+    parameters = dict(a1=0.8, a2=-1.3, bta=0.9)
+    bins = np.array([0, 1, 2], dtype=np.int32)
+    swap = [1, 0, 2]
+    filters = np.array([
+        [0.003, 0.002, 0.001],
+        [0.002, 0.002, 0.002],
+    ])
+
+    ell = np.geomspace(20., 3000., 24)
+    dln = np.log(ell[1]/ell[0])
+    dphi = np.pi/6.
+    phi = (np.arange(6) + 0.5) * dphi
+    plan = compiled.production.TransformPlan(
+        ell=ell,
+        phi=phi,
+        indices=np.array([7, 9, 11, 13], dtype=np.int32),
+        lmax=4,
+        mmax=4,
+        dlnt=dln,
+        dphi=dphi,
+        npsi=20,
+        convention="treecorr",
+        ordered_legs=True,
+    )
+    side = plan.theta * np.exp(0.5*dln)
+    weights = [
+        compiled.production.aperture_weights(
+            d2=side,
+            d3=side,
+            phi=phi,
+            dlnd=dln,
+            dphi=dphi,
+            filters=np.ascontiguousarray(radii),
+        )
+        for radii in (filters, filters[:, swap])
+    ]
+    # Check both the full signal and the nonzero TATT residual alone.
+    for component in (0, 2):
+        multipoles = [
+            model.multipoles(
+                ell=ell,
+                bins=np.ascontiguousarray(source_bins),
+                parameters=parameters,
+                lmax=4,
+                nmu=12,
+                component=component,
+            )
+            for source_bins in (bins, bins[swap])
+        ]
+        assert np.any(multipoles[0] != 0.)
+        np.testing.assert_allclose(
+            multipoles[1],
+            multipoles[0].transpose(0, 2, 1),
+            rtol=1.0e-12,
+            atol=1.0e-30,
+        )
+        apertures = [
+            plan.aperture_from_multipoles(
+                b_l=b_l,
+                weights_real=wr,
+                weights_imag=wi,
+            )
+            for b_l, (wr, wi) in zip(multipoles, weights)
+        ]
+        assert np.any(apertures[0] != 0.)
+        # A small transform tests leg order, without asserting survey
+        # convergence of the finite moment to the full Fourier integral.
+        np.testing.assert_allclose(
+            apertures[1],
+            apertures[0],
+            rtol=2.0e-3,
+            atol=0.0,
+        )

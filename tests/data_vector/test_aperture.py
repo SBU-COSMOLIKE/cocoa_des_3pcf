@@ -273,3 +273,60 @@ def test_thread_count_and_repeated_call(compiled):
             )
             np.testing.assert_array_equal(weights, baseline)
             np.testing.assert_array_equal(actual, reference)
+
+
+def test_aperture_weights_follow_triangle_vertex_permutations(compiled):
+    """Relabel the physical vertices, radii and conjugated-shear components."""
+    from itertools import permutations
+
+    d2 = np.array([0.001, 0.00133, 0.00187])
+    d3 = np.array([0.00063, 0.000971])
+    phi = np.array([0.18, 0.94, 2.36])
+    filters = np.array([
+        [0.001, 0.001, 0.001],
+        [0.003, 0.002, 0.001],
+        [0.001, 0.003, 0.002],
+    ])
+    widths = dict(dlnd=0.23, dphi=0.15)
+
+    for adapter in (compiled.production, compiled.notebook):
+        wr, wi = adapter.aperture_weights(
+            d2=d2, d3=d3, phi=phi, filters=filters, **widths,
+        )
+        original = (wr + 1j * wi).reshape(
+            len(filters), 4, len(d2), len(d3), len(phi),
+        )
+        for i, j, k in np.ndindex(len(d2), len(d3), len(phi)):
+            first, second, opening = d2[i], d3[j], phi[k]
+            # Physical radii R1, R2, R3 belong to the two ends
+            # of the side lengths and their common vertex.
+            vertices = np.array([first, second * np.exp(1j * opening), 0.])
+            for order in permutations(range(3)):
+                vertices_new = vertices[list(order)]
+                leg1, leg2 = vertices_new[:2] - vertices_new[2]
+                angle_new = np.angle(leg2 / leg1)
+                d2_new, d3_new = abs(leg1), abs(leg2)
+
+                wr, wi = adapter.aperture_weights(
+                    d2=np.array([d2_new]),
+                    d3=np.array([d3_new]),
+                    phi=np.array([abs(angle_new)]),
+                    filters=np.ascontiguousarray(filters[:, order]),
+                    **widths,
+                )
+                # Components 1, 2, 3 conjugate the shear at
+                # vertices R3, R2, R1 respectively.
+                components = [0] + [3-leg for leg in order[::-1]]
+                expected = original[:, components, i, j, k]
+                if angle_new < 0.:
+                    expected = expected.conj()
+                # The Cartesian triangle measure is invariant.
+                # Its log-side-bin factor d2^2 d3^2 changes
+                # when we choose a different common vertex.
+                expected = expected * ((d2_new*d3_new)/(first*second))**2
+                np.testing.assert_allclose(
+                    (wr + 1j * wi)[:, :, 0],
+                    expected,
+                    rtol=WEIGHT_RTOL,
+                    atol=WEIGHT_ATOL,
+                )
