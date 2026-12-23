@@ -114,6 +114,96 @@ def reset_after_case(compiled):
     compiled.core.initial_setup()
 
 
+def test_growth_rate_survives_both_setter_orders(compiled):
+    """Both setters must leave the shared growth-rate table ready to read."""
+    z = np.linspace(0.0, 2.0, 101)
+    growth = (1.0 + z) ** 0.1  # D = G/(1+z) = (1+z)^-0.9.
+    log10k = np.linspace(-2.0, 0.0, 8)
+    power = (1.0 + z[:, None]) ** -1.8 * 10.0 ** (-log10k[None, :])
+    log_power = np.log(power).ravel(order="F")
+    distance = 3000.0 * z / (1.0 + 0.2 * z)
+
+    def set_two_point():
+        # The project's public two-point route calls set_growth from here.
+        compiled.set_cosmology(
+            omegam=0.3,
+            H0=70.0,
+            log10k_2D=log10k,
+            z_2D=z,
+            lnP_linear=log_power,
+            lnP_nonlinear=log_power,
+            G=growth,
+            z_1D=z,
+            chi=distance,
+            omegab=0.05,
+            z_G=z,
+        )
+
+    native = ctypes.CDLL(name=compiled.__file__)
+    native.f_growth.argtypes = [ctypes.c_double]
+    native.f_growth.restype = ctypes.c_double
+    compiled.initial_setup()
+    values = []
+
+    set_two_point()
+    values.append(native.f_growth(0.5))
+    compiled.core.set_growth(z=z, G=growth)
+    values.append(native.f_growth(0.5))
+    compiled.core.set_growth(z=z, G=1.01 * growth)
+    values.append(native.f_growth(0.5))
+
+    compiled.initial_setup()
+    compiled.core.set_growth(z=z, G=growth)
+    values.append(native.f_growth(0.5))
+    set_two_point()
+    values.append(native.f_growth(0.5))
+
+    for row, value in enumerate(values, start=1):
+        print(f"growth row {row}: {value:.4f}")
+    # Scaling G cancels in dlnD/dlna up to rounding. Identical inputs
+    # must also give exactly the same rate, whichever setter ran first.
+    np.testing.assert_allclose(values, 0.9, rtol=0.0, atol=2.0e-7)
+    assert values[0] == values[1] == values[3] == values[4]
+
+
+INVALID_GROWTH = """
+from pathlib import Path
+import sys
+import numpy as np
+
+binary = Path(sys.argv[1]).resolve()
+sys.path.insert(0, str(binary.parent))
+import cosmolike_des_3pcf_interface as compiled
+
+assert Path(compiled.__file__).resolve() == binary
+z = np.linspace(0.0, 2.0, 101)
+growth = (1.0 + z) ** 0.1
+growth[5] = float(sys.argv[2])
+compiled.core.initial_setup()
+compiled.core.set_growth(z=z, G=growth)
+"""
+
+
+@pytest.mark.parametrize("bad_growth", [0.0, -1.0])
+def test_bridge_growth_refuses_nonpositive_values(compiled, bad_growth):
+    """The native growth setter must stop before dividing by G <= 0."""
+    environment = dict(os.environ)
+    u.serial_blas(environment)
+    environment["OMP_NUM_THREADS"] = "1"
+    result = run_worker(
+        args=[sys.executable, "-B", "-c", INVALID_GROWTH,
+              compiled.__file__, str(bad_growth)],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=20,
+    )
+    message = result.stdout + result.stderr
+    assert result.returncode == 1, message
+    assert "growth table must be finite with G > 0" in message
+
+
 @pytest.mark.parametrize("supplied", [False, True])
 @pytest.mark.parametrize("changed", [
     "a1",
