@@ -10,6 +10,12 @@
 # and is therefore selected explicitly. --with-fisher adds the separate
 # w0wa FoM ladder after the data-vector checks. --with-regression adds the
 # existing physical data-vector pytest sector, excluding the optional E5.
+#
+# A failed scan or nmodels step, for example a failed accuracy verdict,
+# only warns; the launcher goes on with the next step and the next case.
+# Every other failed step stops the launcher. The launcher returns 1
+# while any failed step has not passed, also when that step failed
+# before a --resume.
 
 if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
   printf '%s\n' 'SOURCE this script from Cocoa/; do not run it with bash.' >&2
@@ -328,9 +334,16 @@ for CASE in ${CASES:?}; do
   run_step "case${CASE}_draw" "${LAUNCHER[@]}" "${PYTHON:?}" -u -m mpi4py "${RANK_ENTRY}" \
     "${SCRIPT:?}" draw --case "${CASE}" --output "${RUN_DIR:?}/case${CASE}" --mpi \
     || { error "draw failed for case ${CASE}"; return 1; }
+  # A failed scan or nmodels step only warns, so the later cases still run.
+  # The step stays at 0 in progress.txt, so --resume runs it again.
   run_step "case${CASE}_scan" "${LAUNCHER[@]}" "${PYTHON:?}" -u -m mpi4py "${RANK_ENTRY}" \
     "${SCRIPT:?}" scan --case "${CASE}" --output "${RUN_DIR:?}/case${CASE}" --mpi \
     || warning "TEST FAILED: case${CASE}_scan"
+  # nmodels reads scan_predictions.npz. The scan saves that file before it
+  # scores the points, so nmodels also runs after a failed scan verdict.
+  # When the scan stopped before it saved the file, nmodels cannot run:
+  # record it as failed (0 in progress.txt, status 1 in summary.txt) and
+  # go on with the next case.
   if [ ! -f "${RUN_DIR:?}/case${CASE}/scan_predictions.npz" ]; then
     warning "SKIP case${CASE}_nmodels: scan_predictions.npz is missing"
     printf 'case%s_nmodels 0\n' "${CASE}" >> "${PROGRESS:?}" \
@@ -354,6 +367,15 @@ if [ "${WITH_FISHER}" = 1 ]; then
 fi
 
 printf 'SUMMARY: %s\n' "$(display_run_path "${SUMMARY:?}")"
+# The final status is 1 when a step failed in this attempt, or when
+# summary.txt holds a failure (status not 0) of a step that has not
+# passed since. summary.txt keeps the lines of every attempt, so a step
+# that failed before a --resume and was not run again still counts. The
+# header line "step", the provenance lines "#" and empty lines are not
+# steps. For example, when summary.txt has a case1_scan line with status
+# 1 from an earlier attempt:
+#   last progress.txt line "case1_scan 0" (not passed since) -> 1
+#   last progress.txt line "case1_scan 1" (passed on resume) -> no change
 END_STATUS=0
 if [ "${FAILED:-0}" -ne 0 ]; then
   END_STATUS=1

@@ -514,6 +514,21 @@ source projects/des_3pcf/tests/data_vector/run_end_to_end.sh \
   --resume projects/des_3pcf/chains/data_vector_tests/RUN_NAME
 ```
 
+**When a check fails.** A failed `scan` or `nmodels` step, for example a
+failed accuracy verdict, prints a warning, and the launcher goes on with
+the next step and the next case. Any other failed step stops the
+launcher.
+
+- `nmodels` still runs after a failed `scan` verdict, because `scan`
+  saves `scan_predictions.npz` before it scores the points.
+- When `scan` stops before it saves that file, `nmodels` of that case
+  cannot run; the launcher records it as failed and goes on.
+- A failed step stays unfinished in `progress.txt`, so `--resume` runs
+  it again.
+- The launcher returns status 1 while any failed step has not passed,
+  including failures from before a `--resume`; `summary.txt` lists the
+  status of every attempt.
+
 `--with-regression` also runs the data-vector pytest sector;
 `--with-fisher` adds the separate
 w0wa FoM ladder. Neither option changes the 75-point accuracy protocol.
