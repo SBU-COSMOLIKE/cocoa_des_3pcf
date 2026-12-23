@@ -23,17 +23,20 @@ import mpmath
 import numpy as np
 import pytest
 from scipy.integrate import quad, simpson
+from scipy.optimize import brentq
 from native_inputs import check_bispectrum
 from shared_test_units.worker_process import run_worker
 from theory.bihalofit.bihalofit import bihalofit
 from theory.bihalofit.model import (
     BiHalofit,
     BiHalofitProducer,
+    _Curve,
     _simpson_uniform,
     _upper_gamma,
     bispectrum_axes,
     fit_redshifts,
     input_hashes,
+    reference_smoothed_variance,
 )
 # Load the project harness tests/cocoa_test_utils.py by path, once per
 # process, under a des_3pcf-specific module name.
@@ -384,6 +387,138 @@ def test_gaussian_tail_without_positive_shape_assumption(shape):
         rtol=2.0e-11,
         atol=2.0e-12,
     )
+
+
+@pytest.mark.parametrize("slope", [-3.0, -2.0, 0.0, 0.3])
+def test_slope_window_tail_integral(slope):
+    """Compare the window-2 tail of a power law with direct quadrature."""
+    end = np.log(100.0)
+    count = 9
+    nodes = np.linspace(start=end - 4.0, stop=end, num=count)
+    linear = _Curve(x=nodes, y=(slope - 3.0) * (nodes - end) - 3.0 * end)
+    radii = np.asarray([0.005, 0.01, 0.02])
+    growth_squared = np.asarray([1.0, 0.4, 0.1])
+    options = dict(
+        linear=linear,
+        radius=radii,
+        growth_squared=growth_squared,
+        window=2,
+        logk_min=nodes[0],
+        count=count,
+    )
+    full = reference_smoothed_variance(**options, tail=True)
+    finite = reference_smoothed_variance(**options, tail=False)
+    expected = []
+    for radius, growth in zip(radii, growth_squared):
+        def integrand(logk):
+            kr = radius * np.exp(logk)
+            return (growth * np.exp(slope * (logk - end) - kr**2)
+                    * kr**2 / (2.0 * np.pi**2))
+
+        value, _ = quad(
+            func=integrand,
+            a=end,
+            b=np.log(30.0 / radius),
+            epsabs=1.0e-14,
+            epsrel=2.0e-12,
+        )
+        expected.append(value)
+    np.testing.assert_allclose(full - finite, expected, rtol=2.0e-11, atol=0.0)
+
+
+@pytest.mark.parametrize("window,tail", [
+    (-1, False),
+    (3, False),
+    (-1, True),
+    (3, True),
+    (0, True),
+])
+def test_invalid_smoothing_window(window, tail):
+    nodes = np.linspace(start=-4.0, stop=5.0, num=10)
+    linear = _Curve(x=nodes, y=-2.5 * nodes)
+    with pytest.raises(ValueError, match="window"):
+        reference_smoothed_variance(
+            linear=linear,
+            radius=0.02,
+            growth_squared=1.0,
+            window=window,
+            logk_min=nodes[0],
+            count=1000,
+            tail=tail,
+        )
+
+
+@pytest.mark.parametrize("window", [1, 2])
+@pytest.mark.parametrize("radius", [0.0, -0.02, np.asarray([0.02, -0.01])])
+def test_gaussian_tail_requires_positive_radius(window, radius):
+    nodes = np.linspace(start=-4.0, stop=5.0, num=10)
+    linear = _Curve(x=nodes, y=-2.5 * nodes)
+    with pytest.raises(ValueError, match="radius"):
+        reference_smoothed_variance(
+            linear=linear,
+            radius=radius,
+            growth_squared=1.0,
+            window=window,
+            logk_min=nodes[0],
+            count=1000,
+            tail=True,
+        )
+
+
+@pytest.mark.parametrize("sigma8", [0.3, 0.4])
+@pytest.mark.parametrize("source_readers", [False, True])
+def test_weak_structure_slope_and_bispectrum(sigma8, source_readers):
+    """Compare the fit at its last redshift anchor with adaptive integration."""
+    _, supplied = u.comparison_inputs(source_readers=source_readers)
+    supplied["sigma8"] = sigma8
+    model = BiHalofit(**supplied, source_readers=source_readers)
+    redshift = supplied["z"][-1]
+    growth_squared = supplied["growth"][-1]**2
+
+    def gaussian(radius, window):
+        # Integrate the analytic toy spectrum of physical_inputs directly.
+        def integrand(logk):
+            k = np.exp(logk)
+            power = 2.0e4 * k / (1.0 + (k / 0.15)**2)**1.8
+            kr = k * radius
+            return (model.power_normalization * growth_squared * k**3 * power
+                    * np.exp(-kr**2) * kr**(2 * (window - 1))
+                    / (2.0 * np.pi**2))
+
+        value, _ = quad(
+            func=integrand,
+            a=np.log(1.0e-4),
+            b=np.log(30.0 / radius),
+            epsabs=1.0e-12,
+            epsrel=1.0e-10,
+        )
+        return value
+
+    radius = np.exp(brentq(
+        f=lambda log_radius: gaussian(np.exp(log_radius), 1) - 1.0,
+        a=np.log(1.0e-3),
+        b=np.log(50.0),
+        xtol=1.0e-12,
+    ))
+    neff = -3.0 + 2.0 * gaussian(radius, 2)
+    assert radius < 0.025
+    np.testing.assert_allclose(model.radius_anchors[-1], radius, rtol=1.0e-5)
+    np.testing.assert_allclose(model.neff_anchors[-1], neff, rtol=0.0, atol=5.0e-5)
+
+    variance = dict(
+        z=model.fit_anchors,
+        rnl=model.radius_anchors.copy(),
+        neff=model.neff_anchors.copy(),
+        sigma8=model.sigma8_anchors,
+    )
+    variance["rnl"][-1] = radius
+    variance["neff"][-1] = neff
+    supplied["p_linear0"] = supplied["p_linear0"] * model.power_normalization
+    exact = BiHalofit(**supplied, source_readers=source_readers, variance=variance)
+    for k in (1.0, 3.0):
+        actual = model.evaluate(k1=k, k2=k, k3=k, z=redshift)
+        expected = exact.evaluate(k1=k, k2=k, k3=k, z=redshift)
+        np.testing.assert_allclose(actual, expected, rtol=2.0e-4, atol=0.0)
 
 
 @pytest.mark.parametrize(
