@@ -83,6 +83,7 @@ likelihood:
       count: 4096
       logarithmic: true
     xi_theta_count: 32
+    IA_code: 0
     power_mode: 2
     velocity_shear_nk: 128
     velocity_shear_nq: 384
