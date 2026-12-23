@@ -353,7 +353,7 @@ gives the count formulas and the meaning of each stage.
 | Varied one at a time (10) | The ten controls in the next table |
 | Global multipliers, held at example values (2) | `accuracy_boost`, `integration_accuracy_boost` |
 | Shared variance tables, held (4) | `variance_mass_boost`, `variance_a_boost`, `variance_radius_boost`, `variance_inverse_boost` |
-| Optional paired baryon response, off in these examples (5) | `feedback_table_boost`, `feedback_z_boost`, `feedback_k_boost`, `feedback_u_boost`, `feedback_v_boost` |
+| Optional paired baryon response, off in these examples; the four axis keys must be one in Cobaya (5) | `feedback_table_boost`, `feedback_z_boost`, `feedback_k_boost`, `feedback_u_boost`, `feedback_v_boost` |
 | Direct full-filter aperture route, outside this prepared route (2) | `aperture_ell_boost`, `aperture_phi_boost` |
 | Halo profiles and covariance calculation, outside the fixed-mean score (8) | `profile_boost`, `profile_upsample_boost`, `covariance_ell_boost`, `covariance_window_boost`, `covariance_phi_boost`, `covariance_radius_boost`, `covariance_k_boost`, `covariance_mass_boost` |
 
@@ -388,6 +388,16 @@ BiHalofit block either, so the supplied B table needs its
 own producer-axis test. The feedback multipliers need the optional BACCO
 route. The profile and covariance multipliers concern a newly computed
 covariance, whereas this comparison fixes the dataset covariance.
+
+Of the five feedback keys, only `feedback_table_boost` acts in Cobaya: the
+likelihood applies it to the dense C reader of the response.
+`feedback_z_boost`, `feedback_k_boost`, `feedback_u_boost` and
+`feedback_v_boost` refine the coarse response axes only in a direct
+`BaccoFeedback.prepare(..., accuracy=...)` call. In Cobaya the likelihood
+refuses any of these four with a value other than one. It stops before it
+resets the live native model, even with feedback off. To refine the coarse
+BACCO grid in Cobaya, set `nz`, `nk`, `nu` and `nv` in
+`theory.bacco_bispectrum.response_settings`.
 
 Other resolutions sit outside `threepcf_accuracy`: the likelihood's
 `integration_accuracy_ss`, `ell_internal`, `fpt_internal_boost`,
