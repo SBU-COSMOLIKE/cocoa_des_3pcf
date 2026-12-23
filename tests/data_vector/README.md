@@ -93,7 +93,7 @@ question about the C implementation:
 | Eighty-digit squeezed-triangle equations | Does stable double-precision geometry retain terms lost by squared-side cancellation? |
 | Cartesian Gaussian shear moments | Are the natural-component signs, phases and ordered Fourier legs correct independently of fastnc? |
 | Analytic and independently evaluated Mellin transforms | Are FFTLog normalization, Bessel order, taper and radial-bin averaging correct? |
-| Pinned aperture kernels and direct complex contractions | Are unequal radii, mirrored terms, bin measures and component order correct? |
+| Pinned aperture kernels and direct complex contractions | Are unequal radii, the reflected triangle, bin measures and component order correct? |
 
 Source agreement is not an independent proof of a source formula. The
 squeezed-triangle checks deliberately use unrearranged equations at
@@ -115,16 +115,38 @@ a whole-array absolute tolerance until a discrepancy disappears.
 The saved [reference weights](reference_aperture_weights.json) come from
 the `_calculateT` method in fastnc commit
 `7b2336ce37a909bed51f07f32a2a4f096e71b6ce`. The generator verifies the source
-file's SHA256 before extracting that method. It adds the finite SAS bin
-measure, mirrored-radius sum and factor one quarter. The file stores every
-input coordinate, width and radius, plus its source and NumPy version.
+file's SHA256 before extracting that method. The radii sit with the
+source bins: $`R_1`$ at the far end of $`d_2`$, $`R_2`$ at the far end of
+$`d_3`$ and $`R_3`$ at the common vertex. The generator evaluates the
+kernel in its vertex order $`(R_3,R_2,R_1)`$ and adds the finite SAS bin
+measure in units of $`R_3`$, twice the direct kernel and the factor one
+quarter. The factor two is the reflected triangle, which keeps each
+radius at its vertex; it is not the mirror sum of fastnc's
+`calculateMap3`, which exchanges radii two and three. The file stores
+every input coordinate, width and radius, plus its source, method and
+NumPy version.
 
 The comparison includes equal and unequal radii, unequal side grids and
-nonzero complex weights. The equal-radius upstream branch uses the
-simplified Jarvis–Bernstein–Jain expression, while the C implementation
-uses the general cyclic formula. Further checks exercise complex
-contraction, angular rescaling, changed coordinates with unchanged array
-dimensions, noncontiguous notebook inputs and repeated calls.
+nonzero complex weights. Filter 0 has equal radii, so it does not depend
+on the vertex order; filters 1 and 2 have unequal radii and test it. The
+equal-radius upstream branch uses the simplified Jarvis–Bernstein–Jain
+expression, while the C implementation uses the general cyclic formula.
+Further checks exercise complex contraction, angular rescaling, changed
+coordinates with unchanged array dimensions, noncontiguous notebook
+inputs and repeated calls.
+
+Two tests relabel the triangle vertices. In `test_aperture.py`, the
+weights of every triangle must follow all six vertex permutations, with
+their radii and conjugated components; the test allows only the
+conjugation of a reversed orientation and the change of the logarithmic
+bin factor $`d_2^2d_3^2`$. In `test_physics_model.py`, a TATT aperture
+moment on equal side grids must stay the same, within the tolerance of
+its small transform, when the first two source bins move with their
+radii; the test checks the full signal and the TATT residual alone. Both
+tests check the vertex and leg order only. The finite grid limits the
+two sides that meet at the common vertex, so a finite moment need not
+equal the unrestricted Fourier integral or keep its full permutation
+symmetry.
 
 The reference tolerance is $`2\times10^{-12}`$ relative with an absolute
 floor $`2\times10^{-15}`$. This permits rounding differences between the
@@ -178,7 +200,7 @@ explains which controls must be refined independently.
 |---|---|
 | `test_physics_model.py` | Matter fit, the nineteen intrinsic-shape terms, baseline/residual separation, NLA power and aperture normalization against analytic limits and the pinned fastnc reference. |
 | `test_physics_model.py` | Squeezed-triangle geometry against eighty-digit, unrearranged Decimal equations. |
-| `test_physics_model.py` | Physical IA operators independently and through the aperture integral, including the equilateral torque-to-tensor identity. |
+| `test_physics_model.py` | Physical IA operators independently and through the aperture integral, including the equilateral torque-to-tensor identity and a TATT aperture moment whose first two legs move with their radii. |
 | `test_piecewise_physics.py` | Signed NLA tables against direct radial projections, including a negative projected baseline. |
 | `test_piecewise_physics.py` | The signed TATT residual after dividing by the positive equal-side gravitational amplitude. |
 | `test_combined_projection_modes.py` | The optional stretched PUV shape coordinate at well-conditioned coarse knots, with direct radial projection as the reference. |
@@ -187,7 +209,7 @@ explains which controls must be refined independently.
 | `test_transform.py` | Angular and FFTLog transforms against NumPy/SciPy Mellin references and direct integration of the coupling integral. |
 | `test_transform.py` | Spin phases and normalization against exact polynomial-Gaussian moments of an analytic scalar bispectrum. |
 | `test_multipole_lane_invariance.py` | Bitwise ownership of the smallest angular-mode schedules, including the shared M = ±1 inverse transforms. |
-| `test_aperture.py` | Finite-grid aperture weights against the pinned external kernel, plus complex multiplication, layout and linearity. |
+| `test_aperture.py` | Finite-grid aperture weights against the pinned external kernel, plus complex multiplication, layout, linearity and vertex permutations. |
 | `test_combined_projection_modes.py` | Simultaneous signed-baseline and scaled-residual preparation keeps each GGG table with its source labels. |
 | `test_grid_transform_reuse.py` | Which state a reused projected-grid interpolation map may keep, and which changes require a new map. |
 | `test_multipole_lane_invariance.py` | Read the same multipole coefficient after adding a query or retaining another Legendre order. |
@@ -906,10 +928,15 @@ cannot pass them.
 
 The frozen [reference weights](reference_aperture_weights.json) are the
 reference. The file records its source commit
-(`7b2336ce37a909bed51f07f32a2a4f096e71b6ce`), every input coordinate,
+(`7b2336ce37a909bed51f07f32a2a4f096e71b6ce`), its method (the radius
+order $`(R_3,R_2,R_1)`$, the bin measure in units of $`R_3`$, twice the
+direct kernel and the factor one quarter), every input coordinate,
 width and radius, and the NumPy version, and the tests read it without
 running fastnc. No generator ships, because this project never imports or
 runs the codes it was ported from; the saved file is the only record of
 the upstream `_calculateT` values. A changed reference requires an
 explained source or convention change; it must not hide a failed C
-comparison. The core module keeps the source notices.
+comparison. The radius order and the radii of the reflected triangle
+matter only for unequal radii, so a change of either must leave the
+equal-radius filter 0 unchanged bit for bit. The core module keeps the
+source notices.
