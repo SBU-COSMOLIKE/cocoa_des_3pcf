@@ -343,7 +343,7 @@ different test.
 
 ### Controls and coverage <a name="joint-accuracy-controls"></a>
 
-The native `init_3pcf_accuracy` resolver recognizes **33 keys**, all with
+The native `init_3pcf_accuracy` resolver recognizes **31 keys**, all with
 default multiplier one. The table accounts for every key, grouped by
 where it enters. The core control guide (`cosmolike/3pcf/README.md` in the CosmoLike core, section "Accuracy controls")
 gives the count formulas and the meaning of each stage.
@@ -352,13 +352,13 @@ gives the count formulas and the meaning of each stage.
 | --- | --- |
 | Varied one at a time (10) | The ten controls in the next table |
 | Global multipliers, held at example values (2) | `accuracy_boost`, `integration_accuracy_boost` |
-| Supplied B and physical-model preparation, held (6) | `bispectrum_boost`, `fit_z_boost`, `variance_mass_boost`, `variance_a_boost`, `variance_radius_boost`, `variance_inverse_boost` |
+| Shared variance tables, held (4) | `variance_mass_boost`, `variance_a_boost`, `variance_radius_boost`, `variance_inverse_boost` |
 | Optional paired baryon response, off in these examples (5) | `feedback_table_boost`, `feedback_z_boost`, `feedback_k_boost`, `feedback_u_boost`, `feedback_v_boost` |
 | Direct full-filter aperture route, outside this prepared route (2) | `aperture_ell_boost`, `aperture_phi_boost` |
 | Halo profiles and covariance calculation, outside the fixed-mean score (8) | `profile_boost`, `profile_upsample_boost`, `covariance_ell_boost`, `covariance_window_boost`, `covariance_phi_boost`, `covariance_radius_boost`, `covariance_k_boost`, `covariance_mass_boost` |
 
 Each isolated trial multiplies one resolved factor and leaves the other
-32 alone. The combined reference uses every multiplier in the middle
+30 alone. The combined reference uses every multiplier in the middle
 column; the finer setting uses every multiplier in the next column.
 Together with ordinary, these make 13 settings per case. A multiplier
 changes its listed numerical quantity, with the global factors held at
@@ -378,20 +378,20 @@ recommendations.
 | `angular_boost` | 1.25 | 1.5 | Bispectrum angular quadrature |
 | `fft_boost` | 1.25 | 1.5 | Minimum FFT length before angular alignment |
 
-The remaining keys are not covered by the ten trials. `fit_z_boost`
-is accepted but changes no calculation, while the BiHalofit example
-has its own `baseline_boost`, four coarse B axes, `fit_nz`, `table_boost`,
+The remaining keys are not covered by the ten trials. The supplied B
+table comes from the separate BiHalofit theory block, which has its own
+`baseline_boost`, four coarse B axes, `fit_nz`, `table_boost`,
 `variance_nodes`, `slope_nodes` and `radius_rtol`. The example uses
 `variance_source: local`, so the four native shared-variance multipliers
-do not refine that producer. The driver does not pass `bispectrum_boost`
-to the separate BiHalofit theory block; the supplied B table needs its
+do not refine that producer. The scan sends no multiplier to the
+BiHalofit block either, so the supplied B table needs its
 own producer-axis test. The feedback multipliers need the optional BACCO
 route. The profile and covariance multipliers concern a newly computed
 covariance, whereas this comparison fixes the dataset covariance.
 
 Other resolutions sit outside `threepcf_accuracy`: the likelihood's
 `integration_accuracy_ss`, `ell_internal`, `fpt_internal_boost`,
-`power_nz`, `power_nk`, `source_nz`, `los_nz`, `kernel_nz`, `fit_nz`,
+`power_nz`, `power_nk`, `source_nz`, `los_nz`, `kernel_nz`,
 `table_boost`, `xi_ell.count` and `xi_theta_count`; the projection's
 `nr`, `nu`, `nv`, `np`, `npu_log`, `npu_linear`, `nshape`, `nell`,
 `npsi_log`, `npsi_linear`, `npsi`, `nmu_log` and `nmu_linear`; and the
