@@ -25,6 +25,10 @@ NONLINEAR = COCOA / "external_modules/data/emultrf/emulmps/w0wa_mead2020"
     not (NONLINEAR / "emulator_mead2020.keras").is_file(),
     reason="the mead2020 matter emulator is not installed",
 )
+@pytest.mark.skipif(
+    not (PROJECT / "chains/independent_pilot_compression.npz").is_file(),
+    reason="independent_pilot_compression.npz not present",
+)
 def test_emul2_route_matches_camb_mead2020():
     """Every point's EMUL2-versus-CAMB Delta chi2 is finite and below 0.2."""
     # Load the study by path (tests/studies is not a package).

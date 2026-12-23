@@ -34,7 +34,7 @@ unset_env_vars () {
 }
 
 unset_env_funcs () {
-  unset -f error step_done run_step display_run_path
+  unset -f error warning step_done run_step display_run_path
   unset -f unset_env_vars unset_env_funcs
 }
 
@@ -49,6 +49,10 @@ unset_all () {
 error () {
   fail_script_msg "$(basename "${BASH_SOURCE[0]}")" "${1}"
   unset_all 1
+}
+
+warning () {
+  warning_script_msg "$(basename "${BASH_SOURCE[0]}")" "${1}"
 }
 
 display_run_path () {
@@ -225,6 +229,8 @@ esac
 
 OUTPUT_ROOT="${PROJECT_DIR:?}/chains/data_vector_tests"
 mkdir -p "${OUTPUT_ROOT:?}" || { error "cannot create ${OUTPUT_ROOT}"; return 1; }
+OUTPUT_ROOT="$(cd "${OUTPUT_ROOT:?}" && pwd -P)" \
+  || { error "cannot resolve ${OUTPUT_ROOT}"; return 1; }
 if [ -n "${RESUME:-}" ]; then
   RUN_DIR="$(cd "${RESUME:?}" && pwd -P)" \
     || { error "run folder does not exist: ${RESUME}"; return 1; }
@@ -324,10 +330,20 @@ for CASE in ${CASES:?}; do
     || { error "draw failed for case ${CASE}"; return 1; }
   run_step "case${CASE}_scan" "${LAUNCHER[@]}" "${PYTHON:?}" -u -m mpi4py "${RANK_ENTRY}" \
     "${SCRIPT:?}" scan --case "${CASE}" --output "${RUN_DIR:?}/case${CASE}" --mpi \
-    || { error "scan failed for case ${CASE}"; return 1; }
+    || warning "TEST FAILED: case${CASE}_scan"
+  if [ ! -f "${RUN_DIR:?}/case${CASE}/scan_predictions.npz" ]; then
+    warning "SKIP case${CASE}_nmodels: scan_predictions.npz is missing"
+    printf 'case%s_nmodels 0\n' "${CASE}" >> "${PROGRESS:?}" \
+      || { error "cannot record case${CASE}_nmodels failure"; return 1; }
+    printf 'case%s_nmodels\t1\t0\n' "${CASE}" >> "${SUMMARY:?}" \
+      || { error "cannot summarize case${CASE}_nmodels failure"; return 1; }
+    CHECKED=$((CHECKED + 1))
+    FAILED=$((FAILED + 1))
+    continue
+  fi
   run_step "case${CASE}_nmodels" "${LAUNCHER[@]}" "${PYTHON:?}" -u -m mpi4py "${RANK_ENTRY}" \
     "${SCRIPT:?}" nmodels --case "${CASE}" --output "${RUN_DIR:?}/case${CASE}" --mpi \
-    || { error "nmodels failed for case ${CASE}"; return 1; }
+    || warning "TEST FAILED: case${CASE}_nmodels"
 done
 
 if [ "${WITH_FISHER}" = 1 ]; then
@@ -338,5 +354,17 @@ if [ "${WITH_FISHER}" = 1 ]; then
 fi
 
 printf 'SUMMARY: %s\n' "$(display_run_path "${SUMMARY:?}")"
-unset_all 0
+END_STATUS=0
+if [ "${FAILED:-0}" -ne 0 ]; then
+  END_STATUS=1
+fi
+while IFS=$'\t' read -r STEP STATUS STEP_SECONDS; do
+  case "${STEP}" in
+    ""|step|\#*) continue ;;
+  esac
+  if [ "${STATUS}" != "0" ] && ! step_done "${STEP}"; then
+    END_STATUS=1
+  fi
+done < "${SUMMARY:?}"
+unset_all "${END_STATUS}"
 )
