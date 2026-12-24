@@ -216,8 +216,9 @@ Cocoa maintenance skill (fixed scripted order, local controls first, 10% rule
 on committed times); timings taken during a run never select.
 Timings are descriptive across machines; apply YAML changes explicitly.
 Start the Fisher screen at those ordinary controls with the same cap and
-both early exits disabled. Use a short global High/Higher/Highest ladder
-and the approximate FoM from selected refined derivatives only.
+all active non-Limber early exits disabled (Cocoa maintenance golden
+rule 2). Use a short global High/Higher/Highest ladder and the
+approximate FoM from selected refined derivatives only.
 
 Follow Cocoa's [emulator accuracy and cheap FoM guidance](../../../../../../.claude/skills/cocoa-maintenance/SKILL.md#emulator-accuracy-and-cheap-fom-tests-keep-their-purposes-separate):
 the benchmark protocol, the EMUL2 rules, the cheap FoM recipe and the
