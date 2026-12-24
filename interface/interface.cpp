@@ -414,8 +414,10 @@ static py::dict velocity_shear_spectra(void)
 // linear power is installed.
 // ---------------------------------------------------------------------------
 static py::array_t<double> velocity_shear_power_rows(
-    const py::array_t<double, py::array::c_style|py::array::forcecast>& ell, // multipoles [nell]
-    const py::array_t<int, py::array::c_style|py::array::forcecast>& bins, // bin pairs [rows,2]
+    const py::array_t<double, py::array::c_style |
+      py::array::forcecast>& ell, // multipoles [nell]
+    const py::array_t<int, py::array::c_style |
+      py::array::forcecast>& bins, // bin pairs [rows,2]
     const double ct // velocity-shear amplitude C_t/C_1
   )
 {
@@ -423,11 +425,11 @@ static py::array_t<double> velocity_shear_power_rows(
     throw py::value_error("velocity_shear_power_rows: call "
       "init_velocity_shear first.");
   }
-  if (ell.ndim() != 1 || ell.shape(0) == 0) {
+  if (1 != ell.ndim() || 0 == ell.shape(0)) {
     throw py::value_error("velocity_shear_power_rows: ell must be a "
       "nonempty one-dimensional array.");
   }
-  if (bins.ndim() != 2 || bins.shape(1) != 2 || bins.shape(0) == 0) {
+  if (2 != bins.ndim() || 2 != bins.shape(1) || 0 == bins.shape(0)) {
     throw py::value_error("velocity_shear_power_rows: shear pairs require "
       "a nonempty [row,2] array.");
   }
@@ -442,7 +444,7 @@ static py::array_t<double> velocity_shear_power_rows(
     throw py::value_error("velocity_shear_power_rows: the halo-model IA "
       "branch replaces the TATT integrand; set include_halo_IA = 0.");
   }
-  const auto max_count = std::numeric_limits<int>::max();
+  const int max_count = std::numeric_limits<int>::max();
   if (bins.shape(0) > max_count || ell.shape(0) > max_count) {
     throw py::value_error("velocity_shear_power_rows: input shape exceeds "
       "the native index range.");
@@ -838,9 +840,10 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
         using namespace cosmolike_interface;
         // These views borrow the NumPy columns until the setter copies
         // the feedback spectrum into the core's own power table.
-        const auto logk = cosmology_column(io_logk, "log10k");
-        const auto redshift = cosmology_column(io_z, "z");
-        const auto power = cosmology_column(io_power, "lnP");
+        const std::span<const double> logk =
+            cosmology_column(io_logk, "log10k");
+        const std::span<const double> redshift = cosmology_column(io_z, "z");
+        const std::span<const double> power = cosmology_column(io_power, "lnP");
         set_non_linear_power_spectrum(logk, redshift, power);
       },
       "Set ln P_nonlinear, P in (Mpc/h)^3, on grids of log10 k (k in h/Mpc) "
@@ -869,16 +872,23 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
         spdlog::debug("\x1b[90m{}\x1b[0m: Begins", "set_cosmology");
         using namespace cosmolike_interface;
         // Validate every view before changing any cosmological state.
-        const auto logk = cosmology_column(io_log10k_2D, "log10k_2D");
-        const auto z_power = cosmology_column(io_z_2D, "z_2D");
-        const auto linear = cosmology_column(io_lnP_linear, "lnP_linear");
-        const auto cb = cosmology_column(io_lnP_linear_cb, "lnP_linear_cb");
-        const auto nonlinear =
+        const std::span<const double> logk =
+            cosmology_column(io_log10k_2D, "log10k_2D");
+        const std::span<const double> z_power =
+            cosmology_column(io_z_2D, "z_2D");
+        const std::span<const double> linear =
+            cosmology_column(io_lnP_linear, "lnP_linear");
+        const std::span<const double> cb =
+            cosmology_column(io_lnP_linear_cb, "lnP_linear_cb");
+        const std::span<const double> nonlinear =
             cosmology_column(io_lnP_nonlinear, "lnP_nonlinear");
-        const auto growth = cosmology_column(io_G, "G");
-        const auto z_growth = cosmology_column(io_z_G, "z_G");
-        const auto z_distance = cosmology_column(io_z_1D, "z_1D");
-        const auto distance = cosmology_column(io_chi, "chi");
+        const std::span<const double> growth = cosmology_column(io_G, "G");
+        const std::span<const double> z_growth =
+            cosmology_column(io_z_G, "z_G");
+        const std::span<const double> z_distance =
+            cosmology_column(io_z_1D, "z_1D");
+        const std::span<const double> distance =
+            cosmology_column(io_chi, "chi");
 
         set_cosmological_parameters(omega_matter, omega_baryon, hubble,
                                     omega_nu_h2);
@@ -909,7 +919,8 @@ PYBIND11_MODULE(cosmolike_des_3pcf_interface, module)
        // Omega_nu h^2 of the massive neutrinos (CAMB's omnuh2)
        py::arg("omegan2").none(false) = 0.0,
        // ln P_cb [(Mpc/h)^3], flattened as lnP_linear; empty = none
-       py::arg("lnP_linear_cb").none(false) = cosmolike_interface::CosmologyArray(0),
+       py::arg("lnP_linear_cb").none(false) =
+         cosmolike_interface::CosmologyArray(0),
        py::return_value_policy::move
     );
 
