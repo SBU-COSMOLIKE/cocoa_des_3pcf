@@ -28,7 +28,10 @@ fi
 if [ -z "${ROOTDIR:-}" ]; then
   source start_cocoa.sh || return 1
 fi
-( source "${ROOTDIR:?}/installation_scripts/flags_check.sh" ) || return 1
+( source ./installation_scripts/flags_check.sh --test-root ) || return 1
+# A filter in PYTEST_ADDOPTS can shrink the suite even with -o addopts=.
+# Clear it in this subshell only. The caller keeps its own pytest options.
+unset PYTEST_ADDOPTS || return 1
 
 unset_env_vars () {
   unset -v PROJECT_DIR CORE_DIR RANK_ENTRY TESTS_DIR DATA_VECTOR_DIR SCRIPT PYTHON MPIRUN
@@ -195,9 +198,6 @@ PYTHON="${ROOTDIR%/}/.local/bin/python"
 MPIRUN="${CONDA_PREFIX:-}/bin/mpirun"
 RANKS="${COCOA_RANKS:-1}"
 THREADS="${OMP_NUM_THREADS:-}"
-if [ "${PWD%/}" != "${ROOTDIR%/}" ]; then
-  error 'source this script from the Cocoa/ folder'; return 1
-fi
 if [ ! -x "${PYTHON:?}" ] || [ ! -x "${MPIRUN:?}" ]; then
   error 'activate Cocoa so .local Python and conda mpirun exist'; return 1
 fi
@@ -276,7 +276,9 @@ else
   elif [ -e "${RUN_DIR:?}" ]; then
     error "run folder exists; use --resume: ${RUN_DIR}"; return 1
   fi
-  mkdir -p "${RUN_DIR:?}/logs" || { error "cannot create ${RUN_DIR}"; return 1; }
+  # Only the process that creates the folder may initialize the case
+  # list and progress log. A resume uses the existing folder instead.
+  mkdir "${RUN_DIR:?}" || { error "cannot create ${RUN_DIR}"; return 1; }
   printf '%s\n' "${CASES}" > "${RUN_DIR:?}/cases.txt" \
     || { error 'cannot save case selection'; return 1; }
   : > "${RUN_DIR:?}/progress.txt" || { error 'cannot create progress.txt'; return 1; }

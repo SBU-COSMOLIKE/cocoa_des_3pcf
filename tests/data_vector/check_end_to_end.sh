@@ -13,7 +13,10 @@ fi
 if [ -z "${ROOTDIR:-}" ]; then
   source start_cocoa.sh || return 1
 fi
-( source "${ROOTDIR:?}/installation_scripts/flags_check.sh" ) || return 1
+( source ./installation_scripts/flags_check.sh --test-root ) || return 1
+# A filter in PYTEST_ADDOPTS can shrink the suite even with -o addopts=.
+# Clear it in this subshell only. The caller keeps its own pytest options.
+unset PYTEST_ADDOPTS || return 1
 
 unset_env_vars () {
   unset -v PROJECT_DIR TESTS_DIR DATA_VECTOR_DIR SCRIPT PYTHON CHECK_DIR
@@ -90,9 +93,6 @@ TESTS_DIR="${PROJECT_DIR:?}/tests"
 DATA_VECTOR_DIR="${TESTS_DIR:?}/data_vector"
 SCRIPT="${DATA_VECTOR_DIR:?}/check_accuracy.py"
 PYTHON="${ROOTDIR%/}/.local/bin/python"
-if [ "${PWD%/}" != "${ROOTDIR%/}" ]; then
-  error 'source this script from the Cocoa/ folder'; return 1
-fi
 if [ ! -x "${PYTHON:?}" ]; then
   error 'activate Cocoa so .local Python exists'; return 1
 fi
