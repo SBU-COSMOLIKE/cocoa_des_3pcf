@@ -210,6 +210,8 @@ explains which controls must be refined independently.
 | `test_transform.py` | Spin phases and normalization against exact polynomial-Gaussian moments of an analytic scalar bispectrum. |
 | `test_multipole_lane_invariance.py` | Bitwise ownership of the smallest angular-mode schedules, including the shared M = ±1 inverse transforms. |
 | `test_aperture.py` | Finite-grid aperture weights against the pinned external kernel, plus complex multiplication, layout, linearity and vertex permutations. |
+| `test_aperture_table.py` | The fixed-table aperture route (`aperture_method: table`) against the FFT route on small NLA and TATT grids: the default and a misspelled method, table rebuilds after a new pixel window, weight or filter count, A/B/A sequences and 1 versus 8 workers bit for bit, the unordered-leg fallback, and a small synthetic sky scored with the DES covariance. |
+| `test_aperture_table_focused.py` | Opt-in with `COCOA_TEST_APERTURE_FOCUSED=1`: cases 3 (NLA) and 4 (TATT) with CAMB at the 26 points of the saved w0wa Fisher reference (its center and 25 focused points); table and FFT moments from the same projected grids must give $`\Delta\chi^2 < 0.2`$ at every point. |
 | `test_combined_projection_modes.py` | Simultaneous signed-baseline and scaled-residual preparation keeps each GGG table with its source labels. |
 | `test_grid_transform_reuse.py` | Which state a reused projected-grid interpolation map may keep, and which changes require a new map. |
 | `test_multipole_lane_invariance.py` | Read the same multipole coefficient after adding a query or retaining another Legendre order. |
@@ -223,6 +225,7 @@ explains which controls must be refined independently.
 | `test_bacco_feedback.py` | The BACCO neutrino closure, continuation and dynamic response cache, with analytic component sums. |
 | [test_photoz_conventions.py](test_photoz_conventions.py) | Change the native reader of the prepared source redshifts and compare the cosmic-shear and joint predictions. |
 | `test_bihalofit_python.py` | The Python BiHalofit equation against the C code on saved copies of every input, plus quadrature, special-function tails, the explicit background input, block-table layout and cache ownership. |
+| `test_bihalofit_python.py` | `baseline_mode: fit`: the exported curves without a four-dimensional table, the recorded fallback to the table for `source_readers` or segmented curves, and the Cobaya theory contract in both modes. |
 | `test_bihalofit_python.py` | Very squeezed triangles with a nonzero gap: an 80-digit reconstruction of F2 from each route's own power values bounds the rounding the tree terms amplify. |
 | `test_bihalofit_joint.py` | A supplied bispectrum B in a small fixed joint two- and three-point covariance metric: on a finer B table the $`\Delta\chi^2`$ against the archived full vector must fall, and stay below $`5\times10^{-5}`$, while the two-point rows stay bit for bit unchanged. |
 | [test_joint_accuracy.py](test_joint_accuracy.py) | Cheap checks of joint point coordinates, isolated controls, the retained-basis metric and its shear–Map3 cross term, MPI row order, all three accuracy gates and the refusal of out-of-date scans. |

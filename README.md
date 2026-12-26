@@ -1104,6 +1104,25 @@ array contract; the likelihood never runs a private CAMB or BiHalofit
 calculation. The fit equations, sampling and calibration limits belong to
 the theory guide, `cosmolike_core/theory/bihalofit/README.md`.
 
+Two independent settings choose how the Map3 mean is computed; neither
+changes the physical model:
+
+- `baseline_mode`, a key of the `bihalofit` theory block, decides how the
+  matter bispectrum reaches the C projection. The default `table`, which
+  the examples use, sends a $`\ln B`$ table that C interpolates. `fit`
+  sends the fit's one-dimensional curves, and C evaluates the fit at each
+  triangle.
+- `aperture_method`, under `transform_options` in
+  [likelihood/joint_shear.yaml](likelihood/joint_shear.yaml), decides how
+  the projected multipoles become aperture moments. The default `table`
+  contracts each projected grid with a fixed table prepared once; `fft`
+  keeps the per-triplet FFT route, the reference.
+
+`baseline_mode` acts before the line-of-sight projection and
+`aperture_method` after it. The core guide
+`cosmolike_core/cosmolike/3pcf/README.md` explains both (sections
+"A supplied matter bispectrum" and "Python and native responsibilities").
+
 ## FAQ: Which accuracy settings are available? <a name="accuracy"></a>
 
 [EXAMPLE_FISHER_ACCURACY.ipynb](EXAMPLE_FISHER_ACCURACY.ipynb) loads a

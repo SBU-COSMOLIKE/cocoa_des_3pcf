@@ -207,6 +207,7 @@ The scientific calculations behind these are visible in
 | `test_bridge_cache.py` | Changing the intrinsic-alignment or feedback amplitudes, which belong to one query, must give a new prediction without rebuilding the model's power, background, source and bispectrum tables; physical scalar or table changes must rebuild them. |
 | `test_background_fraction.py` | Which expansion history the matter fit and halo covariance use (the pressureless $`H(z)`$ identity or an explicit provider table), and that an earlier model keeps its own fraction. |
 | `test_supplied_baseline.py` | Replace the absolute matter bispectrum B with analytic tables: check off-grid values, that the tree-level, power and intrinsic-alignment pieces stay unchanged, and that each covariance family scales with the supplied B. |
+| `test_supplied_baseline.py` | The direct-fit baseline (`baseline_mode: fit`) in the bridge: fit/table/fit replacement with owned copies, refusal of a malformed fit that keeps the installed model, and a fit-backed physical covariance. |
 | `test_shared_variance.py` | Shared smoothing through the project adapter on a controlled spectrum: state ownership, input selection and the numerical controls. |
 | `test_bridge_background_analytic.py` | The bridge's distance derivative against the analytic geometry $`\chi = Lz/(1+qz)`$, and its effect on the intrinsic-alignment projection. |
 | `test_bridge_sizes.py` | Refuse table counts whose product overflows a C int before any array is read. |

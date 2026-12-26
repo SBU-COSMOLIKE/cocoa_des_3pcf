@@ -38,8 +38,23 @@ tables. A change in a photo-z shift rebuilds the model. A change in
 intrinsic alignment keeps those tables and recomputes the projected
 moments. A shear-calibration-only step reuses the uncalibrated moments
 and applies one factor of $`1+m_i`$ for each source leg. This reuse
-requires identical inputs and a baseline boost of one. Feedback and
-internally refined tables follow the full construction path.
+requires identical inputs. With the default table baseline it also
+requires a baseline boost of one, and a model with paired feedback or an
+internally refined table follows the full construction path. With
+`baseline_mode: fit` in the `bihalofit` block, the fit curves and any
+paired feedback arrays enter the comparison by value, so that model is
+reused too.
+
+`transform_options` in [joint_shear.yaml](joint_shear.yaml) passes
+`aperture_method` to the aperture plan:
+
+- `table` (default): contract each projected grid with a fixed table of
+  the aperture weights, prepared once by the plan. The table holds no
+  cosmology.
+- `fft`: run the per-triplet FFT route, the reference for the table.
+
+This setting is independent of `baseline_mode`
+([the two settings](../README.md#theory)).
 
 # Files <a name="files"></a>
 
