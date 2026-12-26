@@ -684,6 +684,110 @@ def test_table_matches_direct_nodes_and_block_sizes():
     assert 0 == first["native"]["clamp"]
 
 
+def test_fit_export_owns_prepared_curves_and_preserves_table_mode():
+    """The fit product carries the refined readers without a four-dimensional table."""
+    unused, supplied = u.comparison_inputs()
+    fit_z = np.linspace(start=0.0, stop=2.0, num=5)
+    variance = {
+        "z": fit_z,
+        "rnl": np.full(shape=fit_z.shape, fill_value=3.0),
+        "neff": np.full(shape=fit_z.shape, fill_value=-2.0),
+        "sigma8": 0.8 / (1.0 + fit_z),
+    }
+    producer = make_producer(boost=1)
+    producer.baseline_mode = "fit"
+    fit = producer.prepare(
+        tables=supplied,
+        variance=variance,
+        fit_nz=5,
+        table_boost=2,
+    )
+    native = fit["native"]
+    assert set(native) == {
+        "mode", "z", "logk", "logu", "v", "boost", "clamp",
+        "fit_z", "growth_z", "growth", "radius", "neff", "sigma8",
+        "omega_m", "linear_logk", "linear_logp", "low_slope",
+        "high_slope", "ns",
+    }
+    assert native["mode"] == "fit"
+    assert fit["metadata"]["baseline_mode"] == "fit"
+    assert fit["metadata"]["table_builder"] == "fit"
+    model = BiHalofit(
+        **supplied,
+        variance=variance,
+        fit_nz=5,
+        table_boost=2,
+    )
+    for name, curve in (
+        ("growth", model._growth),
+        ("radius", model._radius),
+        ("neff", model._neff),
+        ("sigma8", model._sigma8z),
+        ("omega_m", model._omega),
+        ("linear_logp", model._linear),
+    ):
+        np.testing.assert_array_equal(native[name], curve.y)
+        assert native[name].dtype == np.float64
+        assert native[name].flags.c_contiguous
+        assert not np.shares_memory(native[name], curve.y)
+    np.testing.assert_array_equal(native["fit_z"], model._radius.x)
+    np.testing.assert_array_equal(native["growth_z"], model._growth.x)
+    np.testing.assert_array_equal(native["linear_logk"], model._linear.x)
+    assert native["low_slope"] == model._linear.low_slope
+    assert native["high_slope"] == model._linear.high_slope
+    assert native["ns"] == model.ns
+    assert producer.prepare(
+        tables=supplied,
+        variance=variance,
+        fit_nz=5,
+        table_boost=2,
+    ) is fit
+    producer.baseline_mode = "table"
+    table = producer.prepare(
+        tables=supplied,
+        variance=variance,
+        fit_nz=5,
+        table_boost=2,
+    )
+    assert set(table["native"]) == {
+        "z", "logk", "logu", "v", "log_bispectrum", "boost", "clamp",
+    }
+    assert table is not fit
+    assert table["metadata"]["input_sha256"] == fit["metadata"]["input_sha256"]
+
+
+@pytest.mark.parametrize("fallback", ["source_readers", "piecewise"])
+def test_fit_export_explicit_table_fallback(fallback):
+    """Unsupported spline boundaries and segmented fit axes retain table output."""
+    unused, supplied = u.comparison_inputs()
+    fit_z = np.linspace(start=0.0, stop=2.0, num=5)
+    variance = {
+        "z": fit_z,
+        "rnl": np.full(shape=fit_z.shape, fill_value=3.0),
+        "neff": np.full(shape=fit_z.shape, fill_value=-2.0),
+        "sigma8": 0.8 / (1.0 + fit_z),
+    }
+    controls = {"source_readers": False}
+    if "source_readers" == fallback:
+        controls["source_readers"] = True
+    else:
+        variance["z"] = np.array([0.0, 0.5, 1.2, 1.6, 2.0])
+    producer = make_producer(boost=1)
+    producer.baseline_mode = "fit"
+    result = producer.prepare(
+        tables=supplied,
+        variance=variance,
+        fit_nz=5,
+        table_boost=2,
+        **controls,
+    )
+    assert result["metadata"]["baseline_mode_requested"] == "fit"
+    assert result["metadata"]["baseline_mode"] == "table"
+    assert fallback in result["metadata"]["baseline_mode_fallback_reason"]
+    assert "log_bispectrum" in result["native"]
+    assert "mode" not in result["native"]
+
+
 @pytest.mark.parametrize("order", [("theory", "cobaya.theories"),
                                     ("cobaya.theories", "theory")])
 def test_native_table_imports_and_exits_cleanly(order):
@@ -1317,9 +1421,11 @@ def test_shared_variance_requires_positive_cdm(compiled, omega_nu):
         ("shared", "evolving"),
     ],
 )
+@pytest.mark.parametrize("baseline_mode", ["table", "fit"])
 def test_actual_theory_base_and_provider_contract(
     variance_source,  # choice between local variance and the shared native implementation
     variance_growth,  # choice of growth prescription used for the variance
+    baseline_mode,  # table or prepared-fit native representation
 ):
     """Exercise Cobaya's real Theory state management with explicit arrays."""
     background = np.linspace(
@@ -1359,6 +1465,7 @@ def test_actual_theory_base_and_provider_contract(
             "variance_source": variance_source,
             "variance_module": "cosmolike_des_3pcf_interface",
             "variance_growth": variance_growth,
+            "baseline_mode": baseline_mode,
         },
     )
     provider = ArrayProvider()
@@ -1372,6 +1479,13 @@ def test_actual_theory_base_and_provider_contract(
         dependency_params=[provider.sigma8],
     )
     baseline = theory.get_matter_bispectrum()
+    assert baseline["metadata"]["baseline_mode"] == baseline_mode
+    if "fit" == baseline_mode:
+        assert baseline["native"]["mode"] == "fit"
+        assert "log_bispectrum" not in baseline["native"]
+    else:
+        assert "mode" not in baseline["native"]
+        assert "log_bispectrum" in baseline["native"]
     cached_variance = theory._variance_engine._latest
     # A direct repeat that bypasses Cobaya's state cache still reuses the
     # variance inputs and the producer's large table, with its own metadata.
@@ -1409,10 +1523,9 @@ def test_actual_theory_base_and_provider_contract(
     if "shared" == variance_source:
         # This explicit provider changes only its sigma8 scalar. Its P and
         # normalized growth stay fixed, so shared smoothing keeps B fixed.
-        np.testing.assert_array_equal(
-            changed["native"]["log_bispectrum"],
-            baseline["native"]["log_bispectrum"],
-        )
+        for name, value in baseline["native"].items():
+            if type(value) is np.ndarray:
+                np.testing.assert_array_equal(changed["native"][name], value)
         record = theory.current_state["bihalofit_variance_record"]
         assert record["growth_mode"] == variance_growth
     assert 700.0 < provider.pk_requests[0]["extrap_kmax"]
@@ -1478,12 +1591,14 @@ def test_actual_theory_base_and_provider_contract(
         ):
             variance[name] = snapshot[name]
     expected_owner = theory._producer.prepare(tables=table, variance=variance)
-    np.testing.assert_allclose(
-        changed["native"]["log_bispectrum"],
-        expected_owner["native"]["log_bispectrum"],
-        rtol=2.0e-14,
-        atol=2.0e-14,
-    )
+    for name, value in expected_owner["native"].items():
+        if type(value) is np.ndarray:
+            np.testing.assert_allclose(
+                changed["native"][name],
+                value,
+                rtol=2.0e-14,
+                atol=2.0e-14,
+            )
 
 
 # Resolve floating-point conditioning in very squeezed nonzero-gap triangles.

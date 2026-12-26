@@ -47,12 +47,14 @@ def bacco_example(example):
         for name in BACCO_PARAMETERS:
             if line.startswith("  # " + name + ":"):
                 parameter = True
-        if theory_block or parameter or "# external_baryon_response:" in line:
+        if theory_block or parameter:
             line = line.replace(
                 "# ",
                 "",
                 1,
             )
+        elif line.strip() == "external_baryon_response: false":
+            line = line.replace("false", "true")
         enabled.append(line)
     info = yaml.safe_load("\n".join(enabled))
     # The un-commenting above matches the yaml's comment layout. If that
@@ -103,7 +105,11 @@ def main():
             np.testing.assert_array_equal(first, likelihood.get_datavector(**point))
             records.append(f"{mode} loglike = {score.loglikes[0]:.17g}")
             baseline = model.provider.get_result("matter_bispectrum")
-            saved_baseline = baseline["native"]["log_bispectrum"].copy()
+            # Both a dense table and a direct fit must survive a feedback change.
+            saved_baseline = {
+                name: value.copy() if isinstance(value, np.ndarray) else value
+                for name, value in baseline["native"].items()
+            }
             for parameter, step in (
                 ("eta_baccoemu", 0.05),
                 ("As_1e9", 0.01),
@@ -129,10 +135,11 @@ def main():
                     assert reused is baseline, (
                         f"{mode}: eta_baccoemu rebuilt the gravity-only bispectrum"
                     )
-                    np.testing.assert_array_equal(
-                        baseline["native"]["log_bispectrum"],
-                        saved_baseline,
-                    )
+                    assert baseline["native"].keys() == saved_baseline.keys()
+                    for name, saved in saved_baseline.items():
+                        np.testing.assert_array_equal(
+                            baseline["native"][name], saved,
+                        )
                 model.logposterior(params_values=point)
                 restored = likelihood.get_datavector(**point)
                 np.testing.assert_array_equal(restored, first)

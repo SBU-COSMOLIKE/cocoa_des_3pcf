@@ -1,7 +1,7 @@
 """Run a small real Cobaya/CAMB/BiHalofit provider graph, without a survey.
 
 This checks component requirements, units, provider background arrays and
-cosmology-cache replacement. Its tiny bispectrum table is not an accuracy
+cosmology-cache replacement. Its tiny baseline domain is not an accuracy
 choice for a likelihood. The likelihood is a validating consumer that
 returns zero. No data vector, covariance, mask or timing study is involved.
 Run from activated Cocoa:
@@ -31,8 +31,12 @@ def consume_baseline(_self):
     background = _self.provider.get_matter_bispectrum_background()
     if baseline["background_z"].shape != background["z"].shape:
         raise ValueError("The provider returned different background axes.")
-    if len(baseline["native"]["log_bispectrum"]) != 4**4:
-        raise ValueError("The test consumer expected its declared small table.")
+    native = baseline["native"]
+    if "fit" == baseline["metadata"]["baseline_mode"]:
+        if native.get("mode") != "fit" or "log_bispectrum" in native:
+            raise ValueError("The fit consumer expected prepared curves.")
+    elif len(native["log_bispectrum"]) != 4**4:
+        raise ValueError("The table consumer expected its declared small table.")
     return 0.0
 
 
@@ -133,70 +137,83 @@ def run(
     output.mkdir(parents=True, exist_ok=False)
     records = []
     arrays = {}
-    with get_model(info_or_yaml_or_file=info) as model:
-        requirements = model.theory[component].get_requirements()
-        kmax = requirements["Pk_interpolator"]["k_max"]
-        assert 5.0 == kmax, f"BiHalofit requested P(k) to k_max = {kmax}, not 5.0"
-        old = None
-        first = None
-        for label, amplitude in (
-            ("A", 2.1e-9),
-            ("A_cached", 2.1e-9),
-            ("B", 2.15e-9),
-            ("A_restored", 2.1e-9),
-        ):
-            loglike = model.loglike(params_values={"As": amplitude},
-                                    return_derived=False)
-            assert 0.0 == loglike, f"{label}: the consumer returned {loglike}"
-            baseline = model.provider.get_matter_bispectrum()
-            if "A" == label:
-                first = baseline
-            elif "A_cached" == label:
-                assert baseline is old, "the cached A evaluation rebuilt the table"
-            elif "B" == label:
-                assert baseline is not old, "a new A_s reused the cached table"
-                assert not np.array_equal(
-                    baseline["native"]["log_bispectrum"],
-                    old["native"]["log_bispectrum"],
-                ), (
-                    "a new A_s left the bispectrum table unchanged")
-            else:
-                np.testing.assert_array_equal(
-                    baseline["native"]["log_bispectrum"],
-                    first["native"]["log_bispectrum"],
+    for mode in ("table", "fit"):
+        mode_settings = dict(settings)
+        mode_settings["baseline_mode"] = mode
+        info["theory"][component] = mode_settings
+        with get_model(info_or_yaml_or_file=info) as model:
+            requirements = model.theory[component].get_requirements()
+            kmax = requirements["Pk_interpolator"]["k_max"]
+            assert 5.0 == kmax, f"BiHalofit requested P(k) to k_max = {kmax}, not 5.0"
+            old = None
+            first = None
+            changed_field = "linear_logp" if "fit" == mode else "log_bispectrum"
+            for label, amplitude in (
+                ("A", 2.1e-9),
+                ("A_cached", 2.1e-9),
+                ("B", 2.15e-9),
+                ("A_restored", 2.1e-9),
+            ):
+                loglike = model.loglike(
+                    params_values={"As": amplitude},
+                    return_derived=False,
                 )
-            for name, value in baseline["native"].items():
-                arrays[label + "__" + name] = value
-            arrays[label + "__background_z"] = baseline["background_z"]
-            arrays[label + "__omega_m_z"] = baseline["background_omega_m_z"]
-            records.append(
-                {
-                    "label": label,
-                    "As": amplitude,
-                    "loglike": float(loglike),
-                    "baseline": baseline["metadata"],
-                },
+                assert 0.0 == loglike, f"{mode}/{label}: consumer returned {loglike}"
+                baseline = model.provider.get_matter_bispectrum()
+                assert baseline["metadata"]["baseline_mode"] == mode
+                if "A" == label:
+                    first = baseline
+                elif "A_cached" == label:
+                    assert baseline is old, f"{mode}: cached A rebuilt the baseline"
+                elif "B" == label:
+                    assert baseline is not old, f"{mode}: new A_s reused the baseline"
+                    assert not np.array_equal(
+                        baseline["native"][changed_field],
+                        old["native"][changed_field],
+                    ), f"{mode}: new A_s left {changed_field} unchanged"
+                else:
+                    np.testing.assert_array_equal(
+                        baseline["native"][changed_field],
+                        first["native"][changed_field],
+                    )
+                for name, value in baseline["native"].items():
+                    arrays[mode + "__" + label + "__" + name] = value
+                arrays[mode + "__" + label + "__background_z"] = baseline["background_z"]
+                arrays[mode + "__" + label + "__omega_m_z"] = baseline[
+                    "background_omega_m_z"
+                ]
+                records.append(
+                    {
+                        "mode": mode,
+                        "label": label,
+                        "As": amplitude,
+                        "loglike": float(loglike),
+                        "baseline": baseline["metadata"],
+                    },
+                )
+                old = baseline
+            (
+                wave,
+                redshift,
+                power,
+            ) = model.theory["camb"].get_Pk_grid(
+                var_pair=("delta_tot", "delta_tot"),
+                nonlinear=False,
             )
-            old = baseline
-        (
-            wave,
-            redshift,
-            power,
-        ) = model.theory["camb"].get_Pk_grid(
-            var_pair=("delta_tot", "delta_tot"),
-            nonlinear=False,
-        )
-        assert 10.0 > wave[-1], f"CAMB returned P(k) up to k = {wave[-1]} 1/Mpc"
-        arrays["physical_power_k"] = wave
-        arrays["physical_power_z"] = redshift
-        arrays["physical_power"] = power
-        camb_version = model.theory["camb"].camb.__version__
+            assert 10.0 > wave[-1], f"CAMB returned P(k) up to k = {wave[-1]} 1/Mpc"
+            arrays[mode + "__physical_power_k"] = wave
+            arrays[mode + "__physical_power_z"] = redshift
+            arrays[mode + "__physical_power"] = power
+            camb_version = model.theory["camb"].camb.__version__
     array_path = output / "provider_arrays.npz"
     np.savez_compressed(file=array_path, **arrays)
     report = {
         "scope": "actual Cobaya provider graph, not a survey likelihood",
         "survey_data_covariance_mask": "none",
-        "theory_settings": settings,
+        "theory_settings": {
+            "table": {**settings, "baseline_mode": "table"},
+            "fit": {**settings, "baseline_mode": "fit"},
+        },
         "parameters": parameters,
         "requirements": requirements,
         "camb_version": camb_version,
@@ -217,7 +234,7 @@ def run(
             allow_nan=False,
         ) + "\n",
     )
-    print("Actual Cobaya/CAMB/BiHalofit A/A/B/A provider check passed.")
+    print("Actual Cobaya/CAMB/BiHalofit table and fit A/A/B/A checks passed.")
 
 
 if "__main__" == __name__:

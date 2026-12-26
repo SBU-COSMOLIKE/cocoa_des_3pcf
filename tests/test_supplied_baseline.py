@@ -83,6 +83,81 @@ def analytic_bispectrum(
     return np.exp(logarithm)
 
 
+def fit_baseline_input():
+    """Build controlled direct-fit curves independently of the Python producer.
+
+    The curves share the bridge's deterministic power and background. Fixed
+    smoothing snapshots isolate the native ownership and state changes
+    from the separate variance solver.
+
+    Returns:
+        Complete native fit dictionary with owned float64 arrays.
+    """
+    physical = u.physical_inputs()
+    domain = u.baseline_input(varying=False)
+    fit_z = np.linspace(start=0.0, stop=2.0, num=5)
+    linear_logk = np.log(physical["k"])
+    linear_logp = np.log(physical["p_linear0"])
+    low_slope = (linear_logp[1] - linear_logp[0]) / (
+        linear_logk[1] - linear_logk[0]
+    )
+    high_slope = (linear_logp[-1] - linear_logp[-2]) / (
+        linear_logk[-1] - linear_logk[-2]
+    )
+    return {
+        "mode": "fit",
+        "z": domain["z"],
+        "logk": domain["logk"],
+        "logu": domain["logu"],
+        "v": domain["v"],
+        "boost": domain["boost"],
+        "clamp": domain["clamp"],
+        "fit_z": fit_z,
+        "growth_z": physical["z"],
+        "growth": physical["growth"],
+        "radius": np.full(shape=fit_z.shape, fill_value=3.0),
+        "neff": np.full(shape=fit_z.shape, fill_value=-2.0),
+        "sigma8": 0.8 / (1.0 + fit_z),
+        "omega_m": np.full(shape=fit_z.shape, fill_value=0.3),
+        "linear_logk": linear_logk,
+        "linear_logp": linear_logp,
+        "low_slope": float(low_slope),
+        "high_slope": float(high_slope),
+        "ns": physical["ns"],
+    }
+
+
+def install_fit_bridge(
+    *,
+    compiled,  # DES extension exposing the core bridge
+    inputs,  # deterministic physical tables and line-of-sight settings
+):
+    """Install the shared physical tables with uniform direct-fit readers.
+
+    The generic bridge harness uses source readers for table comparisons.
+    Direct fit explicitly uses its uniformly refined one-dimensional curves.
+
+    Arguments:
+        compiled = DES extension exposing the core bridge.
+        inputs   = deterministic physical tables and line-of-sight settings.
+
+    Returns:
+        Core bridge with no supplied baseline yet.
+    """
+    u.install_bridge(
+        compiled=compiled,
+        inputs=inputs,
+        install_scalars=False,
+    )
+    core = compiled.core
+    core.set_resolution(
+        kernel_nz=101,
+        source_readers=0,
+        table_boost=8,
+    )
+    return core
+
+
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
 @pytest.mark.parametrize("boost", [1, 3])
 def test_off_grid_baseline_and_input_ownership(
@@ -494,6 +569,198 @@ def test_bridge_replacement_clear_and_owned_lifetime(compiled):
         y=expected,
     )
     core.initial_setup()
+
+
+def test_bridge_fit_table_fit_replacement_and_owned_lifetime(compiled):
+    """A fit/table/fit sequence preserves copied curves and reuses exact resends.
+
+    The input power change must rebuild only after it is resupplied. The
+    previous model and a later return to the original curves must agree.
+
+    Arguments:
+        compiled = DES extension exposing the core bridge.
+
+    Returns:
+        Nothing; assertions compare owners and matter bispectra.
+    """
+    inputs = u.physical_inputs()
+    inputs["nlos"] = 4
+    core = install_fit_bridge(compiled=compiled, inputs=inputs)
+    matter_fraction = np.full(shape=inputs["z"].shape, fill_value=0.3)
+    fit = fit_baseline_input()
+    original_fit = dict(fit)
+    original_fit["linear_logp"] = fit["linear_logp"].copy()
+    sides = np.array([
+        [0.3, 0.4, 0.5],
+        [0.2, 0.3, 0.4],
+    ])
+    redshifts = np.array([0.4, 1.1])
+    try:
+        core.set_baseline_bispectrum(
+            baseline=fit,
+            omega_m_z=matter_fraction,
+            sigma8=0.8,
+        )
+        first = core.model_from_core()
+        expected_fit = first.matter(sides=sides, redshifts=redshifts)
+        assert np.all(np.isfinite(expected_fit))
+        assert np.all(expected_fit > 0.0)
+        core.set_baseline_bispectrum(
+            baseline=fit,
+            omega_m_z=matter_fraction,
+            sigma8=0.8,
+        )
+        assert core.model_from_core() is first
+
+        fit["linear_logp"] += 0.1
+        np.testing.assert_array_equal(
+            first.matter(sides=sides, redshifts=redshifts),
+            expected_fit,
+        )
+        core.set_baseline_bispectrum(
+            baseline=fit,
+            omega_m_z=matter_fraction,
+            sigma8=0.8,
+        )
+        changed = core.model_from_core()
+        assert changed is not first
+        changed_fit = changed.matter(sides=sides, redshifts=redshifts)
+        assert np.any(changed_fit != expected_fit)
+        table = u.baseline_input(varying=False)
+        core.set_baseline_bispectrum(
+            baseline=table,
+            omega_m_z=matter_fraction,
+            sigma8=0.8,
+        )
+        selected_table = core.model_from_core()
+        assert selected_table is not first
+        np.testing.assert_allclose(
+            selected_table.matter(sides=sides, redshifts=redshifts),
+            7.0,
+            rtol=2.0e-14,
+        )
+        core.set_baseline_bispectrum(
+            baseline=original_fit,
+            omega_m_z=matter_fraction,
+            sigma8=0.8,
+        )
+        restored = core.model_from_core()
+        assert restored is not selected_table
+        np.testing.assert_array_equal(
+            restored.matter(sides=sides, redshifts=redshifts),
+            expected_fit,
+        )
+        core.set_baseline_bispectrum(
+            baseline=original_fit,
+            omega_m_z=matter_fraction,
+            sigma8=0.8,
+        )
+        assert core.model_from_core() is restored
+    finally:
+        core.initial_setup()
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "missing_curve",
+        "short_curve",
+        "nonmonotonic_fit_z",
+        "out_of_domain_axis",
+        "extra_table",
+        "wrong_mode",
+    ],
+)
+def test_bridge_rejects_malformed_fit_without_replacing_model(
+    compiled,  # DES extension exposing the core bridge
+    case,  # malformed field or contract error to refuse before C creation
+):
+    """A malformed fit raises ValueError and leaves the installed owner valid.
+
+    Arguments:
+        compiled = DES extension exposing the core bridge.
+        case     = one malformed fit field or dictionary contract error.
+
+    Returns:
+        Nothing; assertions check refusal and unchanged native state.
+    """
+    inputs = u.physical_inputs()
+    inputs["nlos"] = 4
+    core = install_fit_bridge(compiled=compiled, inputs=inputs)
+    matter_fraction = np.full(shape=inputs["z"].shape, fill_value=0.3)
+    valid = fit_baseline_input()
+    sides = np.array([[0.3, 0.4, 0.5]])
+    redshifts = np.array([0.4])
+    try:
+        core.set_baseline_bispectrum(
+            baseline=valid,
+            omega_m_z=matter_fraction,
+            sigma8=0.8,
+        )
+        owner = core.model_from_core()
+        expected = owner.matter(sides=sides, redshifts=redshifts)
+        malformed = dict(valid)
+        if "missing_curve" == case:
+            del malformed["radius"]
+        elif "short_curve" == case:
+            malformed["radius"] = malformed["radius"][:-1].copy()
+        elif "nonmonotonic_fit_z" == case:
+            malformed["fit_z"] = malformed["fit_z"][::-1].copy()
+        elif "out_of_domain_axis" == case:
+            malformed["v"] = np.linspace(start=0.0, stop=1.1, num=4)
+        elif "extra_table" == case:
+            malformed["log_bispectrum"] = u.baseline_input()["log_bispectrum"]
+        else:
+            malformed["mode"] = "table"
+        with pytest.raises(ValueError):
+            core.set_baseline_bispectrum(
+                baseline=malformed,
+                omega_m_z=matter_fraction,
+                sigma8=0.8,
+            )
+        assert core.model_from_core() is owner
+        np.testing.assert_array_equal(
+            owner.matter(sides=sides, redshifts=redshifts),
+            expected,
+        )
+    finally:
+        core.initial_setup()
+
+
+def test_bridge_fit_covariance_reads_arbitrary_redshift(compiled):
+    """The fit-backed physical covariance returns finite B-dependent terms.
+
+    The covariance queries matter B beyond the projection's prepared LOS
+    redshifts, so this checks the fit's independent redshift reader.
+
+    Arguments:
+        compiled = DES extension exposing the core bridge.
+
+    Returns:
+        Nothing; assertions inspect the returned covariance families.
+    """
+    inputs = u.physical_inputs()
+    inputs["nlos"] = 4
+    core = install_fit_bridge(compiled=compiled, inputs=inputs)
+    matter_fraction = np.full(shape=inputs["z"].shape, fill_value=0.3)
+    try:
+        core.set_baseline_bispectrum(
+            baseline=fit_baseline_input(),
+            omega_m_z=matter_fraction,
+            sigma8=0.8,
+        )
+        model = core.model_from_core()
+        mean, terms = compiled.production.physical_covariance(
+            model=model,
+            inputs=u.covariance_arguments(),
+        )
+        assert np.all(np.isfinite(mean))
+        for term in terms:
+            assert np.all(np.isfinite(term))
+        assert np.any(0.0 != terms[1])
+        assert np.any(0.0 != terms[3])
+    finally:
+        core.initial_setup()
 
 
 def test_bridge_variance_certification_and_unrelated_sampling(compiled):

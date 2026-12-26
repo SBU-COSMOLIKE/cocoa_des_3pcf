@@ -56,6 +56,7 @@ bispectrum. This class neither starts CAMB nor selects a matter-bispectrum
 fitting formula.
 """
 
+import hashlib
 import json
 import numbers
 import os
@@ -151,35 +152,73 @@ def _map3_model_inputs(inputs):
     """Save the small model inputs by value, or return None to build afresh.
 
     Cobaya can change IA or shear calibration while retaining cosmology
-    and source shifts. With boost one, the model owns an exact copy of
-    the supplied ln B, so C compares that large array without a second
-    231 MiB Python copy. Other arrays are saved by shape, dtype, and
-    bytes: type() excludes subclasses with different ownership, and the
-    layout checks prevent equal tobytes() values in a noncontiguous or
-    misaligned view from bypassing the native constructor's validation.
-    Feedback and internally refined baselines use that constructor anew.
+    and source shifts. With boost one, the table model owns an exact copy
+    of ln B, so C compares that large array without a second Python copy.
+    Fit curves and other arrays are saved by shape, dtype, and bytes:
+    layout checks prevent invalid views from bypassing native validation.
+    Only fit mode can cache a paired feedback response. Its large arrays
+    enter by content digest, so a modified response invalidates the model.
     """
     native = inputs.get("baseline")
     if not isinstance(native, dict):
         return None
-    log_b = native.get("log_bispectrum")
-    if (inputs["feedback"] or native.get("boost") != 1
-            or type(log_b) is not np.ndarray or log_b.ndim != 1
-            or log_b.dtype != np.float64 or not log_b.flags.c_contiguous
-            or not log_b.flags.aligned):
+    fit_mode = "fit" == native.get("mode")
+    feedback = inputs["feedback"]
+    if not isinstance(feedback, dict):
         return None
+    if feedback:
+        if not fit_mode or set(feedback) != {
+            "z", "logk", "logu", "v", "log_power", "log_bispectrum", "boost", "clamp",
+        }:
+            return None
+        for name in ("z", "logk", "logu", "v", "log_power", "log_bispectrum"):
+            value = feedback[name]
+            if (type(value) is not np.ndarray or value.ndim != 1
+                    or value.dtype != np.float64 or not value.flags.c_contiguous
+                    or not value.flags.aligned):
+                return None
+    if fit_mode:
+        required = {
+            "mode", "z", "logk", "logu", "v", "boost", "clamp",
+            "fit_z", "growth_z", "growth", "radius", "neff",
+            "sigma8", "omega_m", "linear_logk", "linear_logp",
+            "low_slope", "high_slope", "ns",
+        }
+        if set(native) != required:
+            return None
+        for name in (
+            "z", "logk", "logu", "v", "fit_z", "growth_z",
+            "growth", "radius", "neff", "sigma8", "omega_m",
+            "linear_logk", "linear_logp",
+        ):
+            value = native[name]
+            if (type(value) is not np.ndarray or value.ndim != 1
+                    or value.dtype != np.float64 or not value.flags.c_contiguous
+                    or not value.flags.aligned):
+                return None
+    else:
+        log_b = native.get("log_bispectrum")
+        if (native.get("boost") != 1
+                or type(log_b) is not np.ndarray or log_b.ndim != 1
+                or log_b.dtype != np.float64 or not log_b.flags.c_contiguous
+                or not log_b.flags.aligned):
+            return None
 
     fields = []
-    for block in (inputs, native):
+    for section, block in enumerate((inputs, native, feedback)):
         for name, value in block.items():
-            if name in ("baseline", "feedback", "log_bispectrum"):
+            if name in ("baseline", "feedback"):
+                continue
+            if block is native and name == "log_bispectrum":
                 continue
             if type(value) is np.ndarray:
                 if not value.flags.c_contiguous or not value.flags.aligned:
                     return None
-                fields.append((name, value.shape, value.dtype.str, value.tobytes()))
+                content = (hashlib.sha256(value).digest()
+                           if block is feedback else value.tobytes())
+                fields.append((section, name, value.shape, value.dtype.str, content))
             elif np.isscalar(value):
-                fields.append((name, type(value), value))
+                fields.append((section, name, type(value), value))
             else:
                 # Let the constructor validate unfamiliar array types.
                 return None
@@ -1283,12 +1322,15 @@ class _cosmolike_prototype_base(DataSetLikelihood):
         # reuse its uncalibrated Map3 vector when only shear calibration
         # changes; IA changes keep the model but recompute that vector.
         signature = _map3_model_inputs(inputs)
-        log_b = inputs["baseline"]["log_bispectrum"] if signature is not None else None
+        fit_mode = "fit" == inputs["baseline"].get("mode")
+        log_b = inputs["baseline"].get("log_bispectrum")
         previous = getattr(self, "_model_inputs", None)
         if (signature is None or previous is None or previous[0] != signature
                 or previous[1] is not self.model
-                or not hasattr(self.model, "matches_bispectrum")
-                or not self.model.matches_bispectrum(log_bispectrum=log_b)):
+                or (not fit_mode and (
+                    not hasattr(self.model, "matches_bispectrum")
+                    or not self.model.matches_bispectrum(log_bispectrum=log_b)
+                ))):
             self.model = ci.production.PhysicsModelWithBispectrum(**inputs)
             self._model_inputs = (
                 (signature, self.model) if signature is not None else None

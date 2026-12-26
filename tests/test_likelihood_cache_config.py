@@ -166,3 +166,63 @@ def test_map3_cache_refuses_changed_array_layout_and_malformed_baseline():
     assert _map3_model_inputs(inputs) is None
     inputs["baseline"] = None
     assert _map3_model_inputs(inputs) is None
+
+
+def test_map3_cache_value_hashes_fit_curves():
+    """Fit arrays enter the signature by value, including their layout."""
+    axis = np.linspace(start=0.0, stop=1.0, num=4)
+    baseline = {
+        "mode": "fit",
+        "z": axis.copy(),
+        "logk": axis.copy(),
+        "logu": axis.copy(),
+        "v": axis.copy(),
+        "boost": 1,
+        "clamp": 0,
+        "fit_z": axis.copy(),
+        "growth_z": axis.copy(),
+        "growth": axis.copy(),
+        "radius": axis.copy(),
+        "neff": axis.copy(),
+        "sigma8": axis.copy(),
+        "omega_m": axis.copy(),
+        "linear_logk": axis.copy(),
+        "linear_logp": axis.copy(),
+        "low_slope": 1.0,
+        "high_slope": 2.0,
+        "ns": 0.965,
+    }
+    inputs = {"baseline": baseline, "feedback": {}, "k": axis.copy()}
+    original = _map3_model_inputs(inputs)
+    assert original is not None
+    copied = dict(baseline)
+    copied["radius"] = baseline["radius"].copy()
+    inputs["baseline"] = copied
+    assert _map3_model_inputs(inputs) == original
+    copied["radius"][1] += 0.01
+    assert _map3_model_inputs(inputs) != original
+    copied["radius"] = np.repeat(axis, 2)[::2]
+    assert _map3_model_inputs(inputs) is None
+    copied["radius"] = axis.astype(np.float32)
+    assert _map3_model_inputs(inputs) is None
+    copied["radius"] = axis.copy()
+    del copied["linear_logp"]
+    assert _map3_model_inputs(inputs) is None
+    inputs["baseline"] = baseline
+    inputs["feedback"] = {"z": axis.copy()}
+    assert _map3_model_inputs(inputs) is None
+
+    inputs["feedback"] = {
+        "z": axis.copy(), "logk": axis.copy(), "logu": axis.copy(),
+        "v": axis.copy(), "log_power": np.zeros(16),
+        "log_bispectrum": np.zeros(256), "boost": 2, "clamp": 1,
+    }
+    paired = _map3_model_inputs(inputs)
+    assert paired is not None and paired != original
+    for field in ("log_power", "log_bispectrum"):
+        inputs["feedback"][field][1] = 0.01
+        assert _map3_model_inputs(inputs) != paired
+        inputs["feedback"][field][1] = 0.0
+        assert _map3_model_inputs(inputs) == paired
+    inputs["feedback"]["log_power"] = np.arange(32.)[::2]
+    assert _map3_model_inputs(inputs) is None
