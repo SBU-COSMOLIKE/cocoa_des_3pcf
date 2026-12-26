@@ -667,6 +667,7 @@ def test_bridge_fit_table_fit_replacement_and_owned_lifetime(compiled):
         "short_curve",
         "nonmonotonic_fit_z",
         "out_of_domain_axis",
+        "masked_curve",
         "extra_table",
         "wrong_mode",
     ],
@@ -708,6 +709,8 @@ def test_bridge_rejects_malformed_fit_without_replacing_model(
             malformed["fit_z"] = malformed["fit_z"][::-1].copy()
         elif "out_of_domain_axis" == case:
             malformed["v"] = np.linspace(start=0.0, stop=1.1, num=4)
+        elif "masked_curve" == case:
+            malformed["radius"] = np.ma.array(malformed["radius"], mask=True)
         elif "extra_table" == case:
             malformed["log_bispectrum"] = u.baseline_input()["log_bispectrum"]
         else:
@@ -725,6 +728,75 @@ def test_bridge_rejects_malformed_fit_without_replacing_model(
         )
     finally:
         core.initial_setup()
+
+
+@pytest.mark.parametrize(
+    "log_power, radius, error",
+    [
+        (-1000.0, 1.0e100, "non-positive projected baseline"),
+        (1000.0, 3.0, "is not representable"),
+    ],
+    ids=["zero-bispectrum", "nonfinite-bispectrum"],
+)
+def test_survey_aperture_reports_invalid_fit_as_value_error(
+    compiled, log_power, radius, error,
+):
+    """A rejected sample must leave the survey's prepared aperture callable."""
+    inputs = u.supplied_inputs()
+    inputs.update(nlos=4, source_readers=False)
+    baseline = fit_baseline_input()
+    bad = dict(
+        baseline,
+        linear_logp=np.full_like(baseline["linear_logp"], log_power),
+        radius=np.full_like(baseline["radius"], radius),
+        low_slope=0.0,
+        high_slope=0.0,
+    )
+    make_model = compiled.production.PhysicsModelWithBispectrum
+    bins = np.array([[0, 0, 0]], dtype=np.int32)
+    plan = compiled.production.TransformPlan.for_aperture(
+        bins=bins,
+        filters=np.full((1, 3), 0.004),
+        theta_lower=0.001*np.exp(0.3*np.arange(3)),
+        phi=(np.arange(4)+0.5)*np.pi/4,
+        dlnt=0.3,
+        dphi=np.pi/4,
+        ell_min=20.0,
+        ell_max=3000.0,
+        minimum_size=64,
+        lmax=2,
+        mmax=2,
+        nmu=8,
+        transform_options=dict(npsi=20, window=False),
+        projection_mode="prepared",
+        projection_settings=dict(nr=5, nu=5, nv=5, np=5, nshape=8, epmu=0.005,
+                                 signed_baseline=1),
+    )
+    arguments = dict(ia={"a1": 0.4}, calibration=np.zeros(2))
+    with pytest.raises(ValueError, match=error):
+        plan.aperture_vector(model=make_model(**inputs, baseline=bad), **arguments)
+    values = plan.aperture_vector(
+        model=make_model(**inputs, baseline=baseline), **arguments,
+    )
+    assert np.isfinite(values).all() and np.any(values != 0.0)
+
+
+def test_fit_model_signature_ignores_dictionary_order():
+    from cobaya.likelihoods.des_3pcf._cosmolike_prototype_base import _map3_model_inputs
+
+    inputs = dict(
+        baseline=fit_baseline_input(),
+        feedback={},
+        z=np.linspace(0.0, 2.0, num=5),
+        sigma8=0.8,
+    )
+    signature = _map3_model_inputs(inputs)
+    assert signature is not None
+    reordered = dict(reversed(list(inputs.items())))
+    reordered["baseline"] = dict(reversed(list(inputs["baseline"].items())))
+    assert _map3_model_inputs(reordered) == signature
+    reordered["baseline"]["radius"] = inputs["baseline"]["radius"] + 0.1
+    assert _map3_model_inputs(reordered) != signature
 
 
 def test_bridge_fit_covariance_reads_arbitrary_redshift(compiled):

@@ -206,7 +206,7 @@ def _map3_model_inputs(inputs):
 
     fields = []
     for section, block in enumerate((inputs, native, feedback)):
-        for name, value in block.items():
+        for name, value in sorted(block.items()):
             if name in ("baseline", "feedback"):
                 continue
             if block is native and name == "log_bispectrum":
