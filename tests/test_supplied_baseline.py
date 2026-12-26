@@ -773,12 +773,39 @@ def test_survey_aperture_reports_invalid_fit_as_value_error(
                                  signed_baseline=1),
     )
     arguments = dict(ia={"a1": 0.4}, calibration=np.zeros(2))
-    with pytest.raises(ValueError, match=error):
+    with pytest.raises(ValueError, match=error) as caught:
         plan.aperture_vector(model=make_model(**inputs, baseline=bad), **arguments)
+    assert "signed_baseline=1" not in str(caught.value)
     values = plan.aperture_vector(
         model=make_model(**inputs, baseline=baseline), **arguments,
     )
     assert np.isfinite(values).all() and np.any(values != 0.0)
+
+
+@pytest.mark.parametrize("notebook", [False, True])
+@pytest.mark.parametrize("batch", [False, True])
+def test_signed_hint_applies_only_to_the_projected_baseline(compiled, notebook, batch):
+    """A signed NLA projection is allowed when its gravity denominator is positive."""
+    adapter = compiled.notebook if notebook else compiled.production
+    inputs = u.supplied_inputs()
+    inputs.update(nlos=8, source_readers=False)
+    model = adapter.PhysicsModelWithBispectrum(
+        **inputs, baseline=u.baseline_input(varying=False, clamp=1),
+    )
+    bins = np.zeros((2, 3) if batch else (3,), dtype=np.int32)
+    if notebook:
+        build = model.projection_grids_notebook if batch else model.projection_grid_notebook
+    else:
+        build = model.projection_grids if batch else model.projection_grid
+    settings = dict(u.compact_grid_settings(reference_mode=0),
+                    ell_max=100.0, signed_baseline=0)
+    parameters = {"a1": 100.0}
+    with pytest.raises(ValueError, match="signed_baseline=1"):
+        build(bins=bins, parameters=parameters, settings=settings)
+    restored = build(
+        bins=bins, parameters=parameters, settings={**settings, "signed_baseline": 1},
+    )
+    assert len(restored) == 2 if batch else restored is not None
 
 
 def test_fit_model_signature_ignores_dictionary_order():
