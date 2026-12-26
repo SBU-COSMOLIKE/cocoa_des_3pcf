@@ -1625,6 +1625,8 @@ def make_plan(
         "ordered_legs",
     ):
         arguments[name] = settings[name]
+    if "aperture_method" in settings:
+        arguments["aperture_method"] = settings["aperture_method"]
     compiled.set_omp_threads(nthreads=settings["threads"])
     plan = compiled.production.TransformPlan(**arguments)
     return plan, arguments
@@ -1676,6 +1678,7 @@ def aperture_arguments(
 def plan_and_weights(
     compiled,  # imported DES 3PCF extension exposing the native calculations
     workers,  # number of workers used by the native calculation
+    aperture_method="fft",  # original route for exact two-step references
 ):
     """Use ten Fourier nodes with the established three-side/angle selection.
 
@@ -1688,6 +1691,7 @@ def plan_and_weights(
     # Fourier samples must follow the same arithmetic as its main blocks.
     settings["nell"] = 10
     settings["threads"] = workers
+    settings["aperture_method"] = aperture_method
     plan, arguments = make_plan(compiled=compiled, settings=settings)
     weight_arguments = aperture_arguments(plan=plan, settings=settings)
     weights = compiled.production.aperture_weights(**weight_arguments)

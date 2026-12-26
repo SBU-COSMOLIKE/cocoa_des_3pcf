@@ -146,6 +146,8 @@ map_nmu: 64
 
 # transform_options: settings passed through to the aperture-transform plan
 transform_options:
+  # Fixed dual table is the default aperture route; use fft for the original route.
+  aperture_method: table
   projection: centroid
   window: false
   npsi: 200

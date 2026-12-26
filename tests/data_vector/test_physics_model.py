@@ -1996,7 +1996,7 @@ def test_native_aperture_decomposition_closure_and_restoration(
         lmax=2,
         mmax=2,
         nmu=8,
-        transform_options={"npsi": 20},
+        transform_options={"npsi": 20, "aperture_method": "fft"},
         projection_mode=mode,
         projection_settings={
             "nr": 8,
@@ -2092,7 +2092,7 @@ def test_aperture_uncalibrated_cache_invalidation(compiled):
             lmax=2,
             mmax=2,
             nmu=8,
-            transform_options={"npsi": 20},
+            transform_options={"npsi": 20, "aperture_method": "fft"},
             projection_mode="prepared",
             projection_settings={
                 "nr": 8, "nu": 8, "nv": 8, "np": 8, "nshape": 8,
