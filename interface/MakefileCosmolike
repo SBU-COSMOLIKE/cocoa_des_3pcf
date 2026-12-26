@@ -119,6 +119,8 @@ endif
 # For the individual commands, use make -f MakefileCosmolike V=1.
 c_command   = $(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP
 cpp_command = $(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP
+built_c :=
+built_cpp :=
 ifeq ($(V),1)
 compile_c   = $(c_command) -c $< -o $@
 compile_cpp = $(cpp_command) -c $< -o $@
