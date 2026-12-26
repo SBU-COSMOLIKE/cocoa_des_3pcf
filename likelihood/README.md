@@ -38,8 +38,7 @@ tables. A change in a photo-z shift rebuilds the model. A change in
 intrinsic alignment keeps those tables and recomputes the projected
 moments. A shear-calibration-only step reuses the uncalibrated moments
 and applies one factor of $`1+m_i`$ for each source leg. This reuse
-requires identical inputs. With the default table baseline it also
-requires a baseline boost of one, and a model with paired feedback or an
+requires identical inputs. With a table baseline it also requires a baseline boost of one, and a model with paired feedback or an
 internally refined table follows the full construction path. With
 `baseline_mode: fit` in the `bihalofit` block, the fit curves and any
 paired feedback arrays enter the comparison by value, so that model is

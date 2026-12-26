@@ -378,6 +378,7 @@ def background_baseline(
     tables = dict(inputs)
     tables["omega_m_z"] = np.full(inputs["z"].shape, 0.3)
     producer = BiHalofitProducer(
+        baseline_mode="table",
         **bispectrum_axes(
             zmax=inputs["z"][-1],
             counts=(

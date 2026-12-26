@@ -93,7 +93,48 @@ def make_producer(
         ),
         block_size=block_size,
         boost=boost,
+        baseline_mode="table",
     )
+
+
+def archived_equation_native_inputs(generated):
+    """Read the original Mac float64 inputs already pinned by another test.
+
+    The four-row reference_bihalofit fixture saved the same physical_inputs
+    arrays used by the retired-C equation cases. Its own manifest authenticates
+    the NPZ. Comparing current generators numerically keeps their coverage;
+    the equation calculation receives the byte-pinned original inputs.
+    """
+    directory = Path(__file__).with_name("reference_bihalofit")
+    manifest = json.loads((directory / "manifest.json").read_text())
+    path = directory / "frozen_inputs.npz"
+    record = manifest["files"][path.name]
+    assert path.stat().st_size == record["size_bytes"]
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == record["sha256"]
+    with np.load(file=path, allow_pickle=False) as saved:
+        archived_names = {name.removeprefix("native__") for name in saved.files
+                          if name.startswith("native__")}
+        assert archived_names == set(generated)
+        pinned = {}
+        for name, current in generated.items():
+            value = saved["native__" + name]
+            if np.isscalar(current):
+                assert value.ndim == 0, name
+                pinned[name] = value.item()
+                if name not in ("source_readers", "fit_nz", "table_boost",
+                                "los_zmin", "nlos"):
+                    assert current == pinned[name], name
+            else:
+                assert isinstance(current, np.ndarray)
+                assert value.shape == current.shape and value.dtype == current.dtype, name
+                pinned[name] = value.copy()
+                # The new generator still has to reproduce the same physical
+                # inputs to tight floating-point accuracy on every platform.
+                # Exact archived bytes, not this tolerance, feed the equation.
+                np.testing.assert_allclose(current, pinned[name],
+                                           rtol=5.0e-14, atol=0.0,
+                                           err_msg=f"generated {name}")
+    return pinned
 
 
 @pytest.mark.parametrize("source_readers", [False, True])
@@ -116,9 +157,17 @@ def test_native_equation_with_pinned_inputs(
     root tolerance and preparation controls in both languages. Measured
     errors and all input hashes are retained beside each private test result.
     """
-    native, supplied = u.comparison_inputs(source_readers=source_readers,
-                                         fit_nz=fit_nz)
+    generated, supplied = u.comparison_inputs(source_readers=source_readers,
+                                               fit_nz=fit_nz)
+    native = archived_equation_native_inputs(generated)
+    # These control and LOS fields differ by case or by the four-row
+    # fixture's line of sight. LOS does not enter the equation and is
+    # excluded from the historical hash exactly as before.
+    for name in ("source_readers", "fit_nz", "los_zmin", "nlos"):
+        native[name] = generated[name]
     native["table_boost"] = table_boost
+    for name in ("k", "p_linear0", "z", "growth", "ns", "sigma8"):
+        supplied[name] = native[name]
     archive = json.loads(
         Path(__file__).with_name(
         "reference_retired_c_bihalofit.json").read_text(),
@@ -826,10 +875,10 @@ def test_small_native_table_matches_python_and_hash_modes():
     assert (axes["logu"][0], axes["logu"][-1]) == (-24.0, 0.0)
     assert (axes["v"][0], axes["v"][-1]) == (0.0, 1.0)
     controls = dict(fit_nz=9, table_boost=2, variance_nodes=64, slope_nodes=64)
-    python = BiHalofitProducer(**axes, use_native_table=False).prepare(
+    python = BiHalofitProducer(**axes, use_native_table=False, baseline_mode="table").prepare(
         tables=supplied, native_input_hash=False, **controls,
     )
-    producer = BiHalofitProducer(**axes, use_native_table=True)
+    producer = BiHalofitProducer(**axes, use_native_table=True, baseline_mode="table")
     native = producer.prepare(tables=supplied, native_input_hash=False, **controls)
     assert python["metadata"]["table_builder"] == "python"
     assert native["metadata"]["table_builder"] == "native"
@@ -854,12 +903,32 @@ def test_small_native_table_matches_python_and_hash_modes():
                                reference.ravel(), rtol=0.0, atol=1.e-12)
 
     # Switching to the reference must bypass the cached native table.
+    # Record the output of this producer's actual Python builder: two
+    # independent exp/log evaluations need not agree bit for bit.
+    python_builder = producer._python_table
+    built_tables = []
+
+    def record_python_table(model):
+        result = python_builder(model)
+        built_tables.append(result.copy())
+        return result
+
+    producer._python_table = record_python_table
     producer.use_native_table = False
     fallback = producer.prepare(tables=supplied, native_input_hash=True, **controls)
     assert fallback is not hashed
     assert fallback["metadata"]["table_builder"] == "python"
+    assert fallback["metadata"]["input_sha256"] == python["metadata"]["input_sha256"]
+    assert len(built_tables) == 1
+    np.testing.assert_allclose(
+        fallback["native"]["log_bispectrum"], reference.ravel(),
+        rtol=0.0, atol=1.e-12,
+    )
     np.testing.assert_array_equal(fallback["native"]["log_bispectrum"],
-                                  reference.ravel())
+                                  built_tables[0].ravel())
+    assert producer.prepare(tables=supplied, native_input_hash=True,
+                            **controls) is fallback
+    assert len(built_tables) == 1
 
 
 @pytest.mark.parametrize("nv", [4, 6, 7, 8, 9])
@@ -868,12 +937,12 @@ def test_native_shape_groups_and_reused_grid(nv):
     _, tables = u.comparison_inputs()
     axes = bispectrum_axes(zmax=2.0, counts=(4, 5, 6, nv))
     settings = dict(fit_nz=9, table_boost=2, variance_nodes=64, slope_nodes=64)
-    producer = BiHalofitProducer(**axes, use_native_table=True)
+    producer = BiHalofitProducer(**axes, use_native_table=True, baseline_mode="table")
     for start in (0.0, 0.1, 0.0):
         # A nonzero first v makes all three legs distinct. It must not
         # take the shortcut that reuses P(k) for the last leg at v=0.
         producer.v[:] = np.linspace(start, 1.0, nv)
-        expected = BiHalofitProducer(**dict(axes, v=producer.v)).prepare(
+        expected = BiHalofitProducer(**dict(axes, v=producer.v), baseline_mode="table").prepare(
             tables=tables, **settings,
         )
         actual = producer.prepare(tables=tables, **settings)
@@ -1479,6 +1548,7 @@ def test_actual_theory_base_and_provider_contract(
         dependency_params=[provider.sigma8],
     )
     baseline = theory.get_matter_bispectrum()
+    assert baseline["metadata"]["baseline_mode_requested"] == baseline_mode
     assert baseline["metadata"]["baseline_mode"] == baseline_mode
     if "fit" == baseline_mode:
         assert baseline["native"]["mode"] == "fit"
@@ -1547,7 +1617,10 @@ def test_actual_theory_base_and_provider_contract(
     assert actual_hash == raw_hash["p_linear0"]
     table = {
         "k": theory._power_k,
-        "p_linear0": ArrayPower(little_h=1.0).P(z=0.0, k=theory._power_k),
+        # Use the independently requested provider power in the same units
+        # and operation order as calculate; the analytic h=1 shortcut has a
+        # different k/h and h^3 rounding path at individual grid nodes.
+        "p_linear0": raw_power.copy(),
         "z": background,
         "growth": 1.0 / (1.0 + background),
         "omega_m_z": provider.get_Omega_b(z=theory._omega_z)

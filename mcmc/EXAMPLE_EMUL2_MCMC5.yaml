@@ -379,6 +379,7 @@ theory:
     # use_emulator: bispectrum inputs: 0 = the CAMB provider's Omega_X(z) fractions,
     # 2 = no CAMB (EMUL2): Omega_m(z) from the emulated H(z), omegam and mnu
     use_emulator: 2
+    baseline_mode: fit
     # bihalofit defaults, pinned so a bihalofit update cannot change them
     # baseline_nz, baseline_nk, baseline_nu, baseline_nv: node counts of the four
     # uniform axes of the ln B(z, ln k, ln u, v) baseline table

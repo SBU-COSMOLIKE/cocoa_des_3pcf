@@ -138,6 +138,7 @@ def test_supplied_full_mean_in_fixed_joint_covariance(
             ),
             boost=2,
             domain="error",
+            baseline_mode="table",
         )
         baseline = producer.prepare(
             tables=supplied,

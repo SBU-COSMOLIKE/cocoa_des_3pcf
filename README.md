@@ -1108,10 +1108,10 @@ Two independent settings choose how the Map3 mean is computed; neither
 changes the physical model:
 
 - `baseline_mode`, a key of the `bihalofit` theory block, decides how the
-  matter bispectrum reaches the C projection. The default `table`, which
-  the examples use, sends a $`\ln B`$ table that C interpolates. `fit`
-  sends the fit's one-dimensional curves, and C evaluates the fit at each
-  triangle.
+  matter bispectrum reaches the C projection. The default `fit`, which
+  the examples pin, sends the fit's one-dimensional curves, and C
+  evaluates the fit at each triangle. `table` sends a $`\ln B`$ table
+  that C interpolates.
 - `aperture_method`, under `transform_options` in
   [likelihood/joint_shear.yaml](likelihood/joint_shear.yaml), decides how
   the projected multipoles become aperture moments. The default `table`

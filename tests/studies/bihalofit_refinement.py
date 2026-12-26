@@ -189,6 +189,7 @@ def run(options):
             v=np.linspace(start=0.0, stop=1.0, num=counts[3]),
             boost=2,
             domain="error",
+            baseline_mode="table",
         )
         baseline = producer.prepare(
             tables=supplied,
