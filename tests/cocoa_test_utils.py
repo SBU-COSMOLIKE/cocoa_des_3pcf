@@ -19,7 +19,9 @@ Public names:
   - core bridge state: install_bridge, install_alignment, install_state;
   - covariance: joint_precision;
   - covariance inputs: make_covariance_model, model_inputs, base_inputs;
-  - BiHalofit comparison inputs: comparison_inputs, query_triangles;
+  - BiHalofit comparison inputs: comparison_inputs,
+    archived_equation_native_inputs, archived_legacy_variance_tables,
+    query_triangles;
   - scripts: script_module;
   - data_vector physical models: base_case, specified_physical_inputs;
   - data_vector transform plans: small_transform_inputs, configuration,
@@ -1115,6 +1117,107 @@ def base_inputs(size="base"):
 
 
 # ---- BiHalofit comparison inputs --------------------------------------------
+
+
+def _archived_bihalofit_inputs():
+    """Read the existing manifest-authenticated Mac physical input arrays.
+
+    The import stays here, not at module load: drivers import this harness
+    before NumPy so they can set BLAS thread variables first.
+    """
+    import hashlib
+    import numpy as np
+
+    directory = TESTS_DIR / "data_vector/reference_bihalofit"
+    manifest = json.loads((directory / "manifest.json").read_text())
+    path = directory / "frozen_inputs.npz"
+    record = manifest["files"][path.name]
+    assert path.stat().st_size == record["size_bytes"]
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == record["sha256"]
+    groups = {"native": {}, "supplied": {}}
+    with np.load(file=path, allow_pickle=False) as saved:
+        for key in saved.files:
+            group, separator, name = key.partition("__")
+            if separator and group in groups:
+                value = saved[key]
+                groups[group][name] = value.item() if value.ndim == 0 else value.copy()
+    return groups
+
+
+def archived_equation_native_inputs(generated):
+    """Use exact original equation inputs while checking the live generator.
+
+    The retired-C equation cases replace only their declared fit controls
+    after this call. Every archived per-field hash is still checked by the
+    owning test against reference_retired_c_bihalofit.json.
+    """
+    import numpy as np
+
+    pinned = _archived_bihalofit_inputs()["native"]
+    assert set(pinned) == set(generated)
+    for name, current in generated.items():
+        old = pinned[name]
+        if isinstance(current, np.ndarray):
+            assert isinstance(old, np.ndarray)
+            assert current.shape == old.shape and current.dtype == old.dtype, name
+            np.testing.assert_allclose(current, old, rtol=5.0e-14,
+                                       atol=0.0, err_msg=f"generated {name}")
+        elif name not in ("source_readers", "fit_nz", "table_boost",
+                          "los_zmin", "nlos"):
+            assert current == old, name
+    return pinned
+
+
+def archived_legacy_variance_tables(generated):
+    """Rebuild the legacy toy table from exact saved Mac physical inputs.
+
+    The toy's nonlinear power is P(k,0)/(1+z)^2, unlike the frozen four-row
+    fixture's nonlinear table. Evaluate its binary64 operations in the
+    original add/multiply/divide order, independent of NumPy vector loops.
+    The caller checks every legacy archive hash before fitting.
+    """
+    import numpy as np
+
+    groups = _archived_bihalofit_inputs()
+    native = groups["native"]
+    supplied = groups["supplied"]
+    fixed = {}
+    names = ("k", "p_linear0", "z", "chi", "dz_dchi", "growth",
+             "sources", "omega_m", "omega_de", "w0", "wa", "ns", "sigma8")
+    assert set(generated) == set(names) | {
+        "p_nonlinear", "omega_m_z", "los_zmin", "nlos"
+    }
+    for name in names:
+        old = native[name]
+        current = generated[name]
+        if isinstance(current, np.ndarray):
+            assert isinstance(old, np.ndarray)
+            assert current.shape == old.shape and current.dtype == old.dtype, name
+            np.testing.assert_allclose(current, old, rtol=5.0e-14,
+                                       atol=0.0, err_msg=f"generated {name}")
+            fixed[name] = old.copy()
+        else:
+            assert current == old, name
+            fixed[name] = old
+    fixed["los_zmin"] = generated["los_zmin"]
+    fixed["nlos"] = generated["nlos"]
+    np.testing.assert_array_equal(supplied["omega_m_redshift"], fixed["z"])
+    omega = supplied["omega_m_z"]
+    np.testing.assert_allclose(generated["omega_m_z"], omega,
+                               rtol=5.0e-14, atol=0.0,
+                               err_msg="generated omega_m_z")
+    fixed["omega_m_z"] = omega.copy()
+    power = np.empty((fixed["z"].size, fixed["k"].size), dtype=np.float64)
+    for row, redshift in enumerate(fixed["z"]):
+        denominator = 1.0 + float(redshift)
+        denominator = denominator*denominator
+        for column, amplitude in enumerate(fixed["p_linear0"]):
+            power[row, column] = float(amplitude)/denominator
+    np.testing.assert_allclose(generated["p_nonlinear"], power,
+                               rtol=5.0e-14, atol=0.0,
+                               err_msg="generated p_nonlinear")
+    fixed["p_nonlinear"] = power
+    return fixed
 
 
 def comparison_inputs(

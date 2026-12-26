@@ -81,7 +81,8 @@ def test_python_reference_can_supply_the_native_fit(
     """Check the Python fit against archived independent matter bispectra."""
     from theory.bihalofit.model import input_hashes
 
-    tables, unused = toy_tables()
+    generated, unused = toy_tables()
+    tables = u.archived_legacy_variance_tables(generated)
     # The reference values come from a separate native integrator that the
     # project does not ship; reference_legacy_variance.json is their only
     # record, pinned by the SHA-256 hashes of its inputs. Comparing two

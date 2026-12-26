@@ -97,46 +97,6 @@ def make_producer(
     )
 
 
-def archived_equation_native_inputs(generated):
-    """Read the original Mac float64 inputs already pinned by another test.
-
-    The four-row reference_bihalofit fixture saved the same physical_inputs
-    arrays used by the retired-C equation cases. Its own manifest authenticates
-    the NPZ. Comparing current generators numerically keeps their coverage;
-    the equation calculation receives the byte-pinned original inputs.
-    """
-    directory = Path(__file__).with_name("reference_bihalofit")
-    manifest = json.loads((directory / "manifest.json").read_text())
-    path = directory / "frozen_inputs.npz"
-    record = manifest["files"][path.name]
-    assert path.stat().st_size == record["size_bytes"]
-    assert hashlib.sha256(path.read_bytes()).hexdigest() == record["sha256"]
-    with np.load(file=path, allow_pickle=False) as saved:
-        archived_names = {name.removeprefix("native__") for name in saved.files
-                          if name.startswith("native__")}
-        assert archived_names == set(generated)
-        pinned = {}
-        for name, current in generated.items():
-            value = saved["native__" + name]
-            if np.isscalar(current):
-                assert value.ndim == 0, name
-                pinned[name] = value.item()
-                if name not in ("source_readers", "fit_nz", "table_boost",
-                                "los_zmin", "nlos"):
-                    assert current == pinned[name], name
-            else:
-                assert isinstance(current, np.ndarray)
-                assert value.shape == current.shape and value.dtype == current.dtype, name
-                pinned[name] = value.copy()
-                # The new generator still has to reproduce the same physical
-                # inputs to tight floating-point accuracy on every platform.
-                # Exact archived bytes, not this tolerance, feed the equation.
-                np.testing.assert_allclose(current, pinned[name],
-                                           rtol=5.0e-14, atol=0.0,
-                                           err_msg=f"generated {name}")
-    return pinned
-
-
 @pytest.mark.parametrize("source_readers", [False, True])
 @pytest.mark.parametrize("fit_nz,table_boost", [
     (17, 4),
@@ -159,7 +119,7 @@ def test_native_equation_with_pinned_inputs(
     """
     generated, supplied = u.comparison_inputs(source_readers=source_readers,
                                                fit_nz=fit_nz)
-    native = archived_equation_native_inputs(generated)
+    native = u.archived_equation_native_inputs(generated)
     # These control and LOS fields differ by case or by the four-row
     # fixture's line of sight. LOS does not enter the equation and is
     # excluded from the historical hash exactly as before.
