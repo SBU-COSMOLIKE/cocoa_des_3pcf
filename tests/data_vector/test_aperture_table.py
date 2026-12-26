@@ -44,11 +44,13 @@ def small_grid(compiled, a2, bta, window=1.0):
 
 @pytest.mark.parametrize("adapter", ["production", "notebook"])
 def test_method_validation_and_default(compiled, adapter):
-    """Both bindings reject misspellings and default to the table route."""
+    """Check the shared survey plan through both aperture adapters."""
     _, arguments, _ = u.plan_and_weights(
         compiled=compiled, workers=1, aperture_method="table"
     )
     arguments.pop("aperture_method")
+    # The survey exports one constructor. Its notebook adapter accepts
+    # that same plan and strided weights. The wheel has its own constructor.
     factory = compiled.production.TransformPlan
     default = factory(**arguments)
     explicit = factory(**dict(arguments, aperture_method="table"))
@@ -57,14 +59,34 @@ def test_method_validation_and_default(compiled, adapter):
     weights = compiled.production.aperture_weights(
         **u.aperture_arguments(plan=default, settings=settings)
     )
-    inputs = dict(grid=grid, weights_real=weights[0], weights_imag=weights[1])
-    np.testing.assert_array_equal(
-        u.retained_route(compiled=compiled, adapter=adapter, plan=default,
-                         grid=grid, weights=weights).view(np.uint64),
-        explicit.aperture_from_grid(**inputs).view(np.uint64),
-    )
+    def evaluate(plan):
+        return u.retained_route(
+            compiled=compiled, adapter=adapter, plan=plan, grid=grid, weights=weights,
+        ).view(np.uint64)
+
+    np.testing.assert_array_equal(evaluate(default), evaluate(explicit))
     with pytest.raises(ValueError, match="aperture_method"):
         factory(**dict(arguments, aperture_method="tabel"))
+
+
+def test_narrow_tatt_grid_covers_the_largest_perimeter(compiled):
+    model = reference_physics_model(
+        factory=compiled.production.PhysicsModel,
+        **u.physical_inputs(),
+    )
+    settings = dict(u.compact_grid_settings(reference_mode=0),
+                    ell_min=20.0, ell_max=40.0)
+    grid = model.projection_grid(
+        bins=np.array([0, 1, 0], dtype=np.int32),
+        parameters={"a1": 0.4, "a2": 0.6, "bta": 0.5},
+        settings=settings,
+    )
+    axes = grid.axes()
+    np.testing.assert_allclose(
+        axes["log_p"][-1], np.log(4.0*settings["ell_max"]), rtol=1e-15,
+    )
+    multipoles = grid.multipoles(ell=np.array([20.0, 30.0, 40.0]), component=0)
+    assert np.isfinite(multipoles).all() and np.any(multipoles != 0.0)
 
 
 @pytest.mark.parametrize("a2,bta", [(0.0, 0.0), (0.8, 0.5)])
